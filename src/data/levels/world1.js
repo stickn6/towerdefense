@@ -72,16 +72,16 @@ export const WORLD1_LEVELS = campaign(0, [
       },
     ],
     challenge: {
-      name: 'Bolts Only',
-      desc: 'Cannons are banned and enemies have 20% more health. Hold the crossing with Ballistae alone.',
-      modifiers: { bannedTowers: ['cannon'], enemyHp: 1.2 },
+      name: 'Three Bolts',
+      desc: 'No Cannons and no more than three towers, against enemies with 75% more health. Make every bolt count.',
+      modifiers: { bannedTowers: ['cannon'], maxTowers: 3, enemyHp: 1.75 },
     },
     tips: [
-      'Pick a tower from the build bar, then click a grass tile to build it. Enemies follow the road toward your Aether Core.',
-      'Ballistae fire fast and hit flyers. Cannons are slower but their shells splash a whole pack.',
-      'Click a tower to upgrade it — upgrades are often better value than a new tower.',
-      'Press Start when you are ready. Calling the next wave early pays bonus gold!',
-      'The glowing tile in the middle is a Power Node: towers built on it gain +15% damage and +10% range.',
+      'Pick a tower from the build bar, then click a grass tile to build it. The Hollow follow the road to your Aether Core.',
+      'Ballistae fire fast and can hit flyers. Cannons are slow, but every shell splashes the whole pack.',
+      'Click a tower to upgrade it. An upgrade is often better value than a brand-new tower.',
+      'Press Start when you are ready. Calling the next wave early, while its countdown runs, pays bonus gold!',
+      'The glowing tile is a Power Node: a tower built there gains +15% damage and +10% range.',
     ],
   },
 
@@ -150,12 +150,13 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Glass Bastion',
-      desc: 'Only 5 lives. Every leak hurts.',
-      modifiers: { livesMul: 0.25 },
+      desc: 'Only 5 lives, and enemies have 35% more health. Every leak hurts.',
+      modifiers: { livesMul: 0.25, enemyHp: 1.35 },
     },
     tips: [
       'Flyers ignore the road and head straight for the Core. Keep a few anti-air towers near their flight line.',
       'Frost Spires slow everything they hit and can target flyers. Pair them with Cannons for deadly kill zones.',
+      'Spells are your emergency tools: pick one from the spell bar, then click the battlefield. They recharge over time.',
       'The lake shore is prime real estate: towers there cover the road twice.',
     ],
   },
@@ -225,12 +226,13 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Swift Swarm',
-      desc: 'Enemies move 35% faster.',
-      modifiers: { enemySpeed: 1.35 },
+      desc: 'Enemies move 40% faster and have 20% more health. Blink and the switchbacks are behind them.',
+      modifiers: { enemySpeed: 1.4, enemyHp: 1.2 },
     },
     tips: [
       'Fully upgraded towers can choose one of two specializations — each branch changes how the tower plays.',
       'Select a tower to change its targeting: First, Last, Strongest, Weakest or Closest.',
+      'Your hero fights beside your towers: select them, then click the ground to move them. Heroes level up as enemies fall nearby and wield a powerful ability.',
       'Tesla Coils chain lightning between enemies and hit flyers. Superb against swarms.',
       'Towers between two switchbacks fire at both stretches of road.',
     ],
@@ -304,14 +306,14 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Austerity',
-      desc: 'No Aether Mines and 30% less starting gold.',
-      modifiers: { bannedTowers: ['mine'], startGoldMul: 0.7 },
+      desc: 'No Aether Mines, 30% less starting gold and 15% less gold per kill. Spend wisely.',
+      modifiers: { bannedTowers: ['mine'], startGoldMul: 0.7, bounty: 0.85 },
     },
     tips: [
       'Aether Mines earn gold at the start of every wave. Build them early — they pay for themselves.',
       'The road crosses itself: the walled-in field in the middle covers four stretches of road.',
       'Gales periodically blow flyers backwards — a little breathing room for your anti-air.',
-      'Your hero can be moved anywhere: select them and click the ground. Heroes level up as enemies fall nearby.',
+      'Grave Ghouls rise once after they fall. Splash and fast-firing towers put them down for good.',
     ],
   },
 
@@ -404,12 +406,12 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Thick Hides',
-      desc: 'Enemies have 60% more health.',
+      desc: 'The Hollow drank from the falls: enemies have 60% more health.',
       modifiers: { enemyHp: 1.6 },
     },
     tips: [
       'Two roads, one Core. The roads merge in the middle — towers there defend both.',
-      'Arcane Beacons empower every tower in range. Surround one with your best towers.',
+      'Arcane Beacons empower every tower in range — and reveal invisible enemies. Surround one with your best towers.',
       'Thornbloom: brambles sometimes burst from the road, slowing and scratching the swarm.',
       'Spells recharge over time. Save them for the big waves and dense packs.',
     ],
@@ -461,7 +463,7 @@ export const WORLD1_LEVELS = campaign(0, [
     lives: 20,
     waveDelay: 14,
     towers: T5,
-    events: ['gale', { id: 'thornbloom', interval: 28 }],
+    events: [{ id: 'gale', first: 40 }, { id: 'thornbloom', interval: 28 }],
     hpRamp: [1.1, 1.8, 1.4],
     waves: [
       ['20 scuttler /0.5', '10 runner /0.5 +8'],

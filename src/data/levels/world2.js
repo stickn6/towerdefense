@@ -77,8 +77,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Scorched Earth',
-      desc: 'Towers cannot be sold and cost 10% more.',
-      modifiers: { noSell: true, towerCost: { all: 1.1 } },
+      desc: 'Towers cannot be sold, cost 20% more, and the swarm has 15% more health. Choose every spot as if it were forever.',
+      modifiers: { noSell: true, towerCost: { all: 1.2 }, enemyHp: 1.15 },
     },
     tips: [
       'Flame Braziers spray a short cone of fire that burns everything inside. Perfect at a tight bend.',
@@ -158,8 +158,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Heat Stroke',
-      desc: 'No Frost Spires, and enemies move 20% faster.',
-      modifiers: { bannedTowers: ['frost'], enemySpeed: 1.2 },
+      desc: 'No Frost Spires; enemies move 20% faster and have 15% more health.',
+      modifiers: { bannedTowers: ['frost'], enemySpeed: 1.2, enemyHp: 1.15 },
     },
     tips: [
       'Sandstorms reduce tower range by 25% while they rage. A warning shows a few seconds before they hit.',
@@ -240,9 +240,9 @@ export const WORLD2_LEVELS = campaign(1, [
       },
     ],
     challenge: {
-      name: 'Heat Haze',
-      desc: 'All towers have 15% less range.',
-      modifiers: { towerRange: { all: 0.85 } },
+      name: 'Endless Storm',
+      desc: 'Sandstorms sweep the oasis three times as often, and enemies have 10% more health.',
+      modifiers: { eventRate: 3, enemyHp: 1.1 },
     },
     tips: [
       'Shades are invisible. An Arcane Beacon reveals them for every tower in its range — and empowers those towers too.',
@@ -402,7 +402,7 @@ export const WORLD2_LEVELS = campaign(1, [
     lives: 20,
     waveDelay: 14,
     towers: T8,
-    events: [{ id: 'sandstorm', interval: 44 }, { id: 'dustdevil', interval: 38 }],
+    events: [{ id: 'sandstorm', interval: 44 }, { id: 'dustdevil', interval: 38, first: 52 }],
     hpRamp: [1.1, 3.1, 1.5],
     waves: [
       ['14 scuttler /0.6 @0', '14 scuttler /0.6 @1 +3'],
@@ -443,8 +443,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Lights Out',
-      desc: 'No Arcane Beacons, and enemies have 20% more health. Slay the Lantern Bearers to unmask their escorts.',
-      modifiers: { bannedTowers: ['beacon'], enemyHp: 1.2 },
+      desc: 'No Arcane Beacons. Slay the Lantern Bearers to unmask their escorts — and let splash damage find the Shades.',
+      modifiers: { bannedTowers: ['beacon'] },
     },
     tips: [
       'Lantern Bearers make nearby allies invisible. Beacons see through it — or kill the bearer first.',
@@ -517,7 +517,7 @@ export const WORLD2_LEVELS = campaign(1, [
     lives: 20,
     waveDelay: 14,
     towers: T8,
-    events: [{ id: 'sandstorm', interval: 45 }, { id: 'dustdevil', interval: 40 }],
+    events: [{ id: 'sandstorm', interval: 45 }, { id: 'dustdevil', interval: 40, first: 55 }],
     hpRamp: [0.9, 2.65, 1.5],
     waves: [
       ['20 scuttler /0.5 @*', '6 harpy /0.8 @* +6'],
@@ -556,8 +556,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Wyrmslayer',
-      desc: 'Enemies have 25% more health and you may build at most 16 towers.',
-      modifiers: { enemyHp: 1.25, maxTowers: 16 },
+      desc: 'The Wyrm has fed well: every enemy has 20% more health.',
+      modifiers: { enemyHp: 1.2 },
     },
     tips: [
       'Boss level! The Dune Wyrm burrows through the sand — invulnerable while underground — and surfaces with Skitters.',

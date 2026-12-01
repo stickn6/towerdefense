@@ -6,6 +6,7 @@
  * so nothing leaks between games. Timing only advances while the game is 'playing', and a cycle
  * never *starts* while the battlefield is empty (no point in a sandstorm with nobody to shoot).
  * Jitter uses game.rng, so everything stays deterministic for a given seed.
+ * The optional mod `game.mods.eventRate` (> 1 = more often) scales every cycle's idle time.
  */
 
 /**
@@ -18,7 +19,7 @@
  */
 export function runCycle(game, ev, dt, cfg, hooks) {
   let c = ev._cycle;
-  if (!c) c = ev._cycle = { phase: 'idle', t: cfg.first ?? cfg.interval, n: 0, age: 0 };
+  if (!c) c = ev._cycle = { phase: 'idle', t: (cfg.first ?? cfg.interval) / eventRate(game), n: 0, age: 0 };
   if (game.state !== 'playing') return c;
   c.t -= dt;
   if (c.phase === 'active') {
@@ -40,7 +41,7 @@ export function runCycle(game, ev, dt, cfg, hooks) {
     begin(c, cfg, hooks);
   } else {
     c.phase = 'idle';
-    c.t = cfg.interval + (cfg.jitter ?? 0) * (game.rng.next() * 2 - 1);
+    c.t = (cfg.interval + (cfg.jitter ?? 0) * (game.rng.next() * 2 - 1)) / eventRate(game);
     hooks.end?.(c);
     c.n++;
   }
@@ -52,6 +53,15 @@ function begin(c, cfg, hooks) {
   c.t = cfg.duration;
   c.age = 0;
   hooks.start?.(c);
+}
+
+/**
+ * Optional game mod `eventRate` (modSpec number, multiplies; default 1): world events recur that many
+ * times as often. Used by Heroic challenges such as "Endless Storm".
+ */
+export function eventRate(game) {
+  const r = game.mods.eventRate;
+  return typeof r === 'number' && r > 0 ? r : 1;
 }
 
 /** are there enemies on the field (or about to spawn)? */
