@@ -31,6 +31,8 @@ export function defaultMods() {
     spellPower: 1,
     heroXp: 1,
     heroDamage: 1,
+    heroStartLevel: 0, // flat: hero starts each battle this many levels above 1 (star upgrade)
+    mineIncome: 1, // Aether Mine income multiplier
     // restrictions (challenges)
     bannedTowers: [], // tower ids that cannot be built
     maxTowers: Infinity,
@@ -59,7 +61,7 @@ export function mulMap(map, key, v) {
  *   { enemyHp: 1.2, towerDamage: { all: 0.9 }, bannedTowers: ['mine'], lives: -10, ... }
  * Numbers named in ADDITIVE are added; other numbers multiply; arrays concat; objects multiply per key.
  */
-const ADDITIVE = new Set(['startGold', 'lives', 'interest', 'maxTowers']);
+const ADDITIVE = new Set(['startGold', 'lives', 'interest', 'maxTowers', 'heroStartLevel']);
 const ASSIGN = new Set(['noSell', 'sellRatio', 'maxTowers']);
 export function applyModSpec(mods, spec) {
   if (!spec) return mods;

@@ -45,6 +45,9 @@ export class Hero {
     this.state = {};
     this.stats = {};
     this.alive = true;
+    // meta upgrade (Seasoned Veteran): start a few levels up
+    const startBonus = Math.floor(game.mods.heroStartLevel || 0);
+    if (startBonus > 0) this.level = Math.max(1, Math.min(this.maxLevel, 1 + startBonus));
     this.recompute();
     def.passive?.init?.(game, this);
   }
