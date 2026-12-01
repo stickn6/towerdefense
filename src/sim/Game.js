@@ -319,7 +319,10 @@ export class Game {
     if (!e.alive || e.untargetable || !(amount > 0)) return 0;
     let mul = e.dmgTakenMul;
     if (type === 'physical') {
-      const armor = clamp(e.armor + e.armorMod - (flags.armorPierce || 0), -0.5, 0.9);
+      // armor pierce ignores existing armor but never pushes it below 0 (shred can)
+      let armor = e.armor + e.armorMod;
+      if (flags.armorPierce && armor > 0) armor = Math.max(0, armor - flags.armorPierce);
+      armor = clamp(armor, -0.5, 0.9);
       mul *= 1 - armor;
       if (e.brittle) mul *= 1.25;
     } else if (type !== 'true') {
