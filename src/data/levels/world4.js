@@ -63,8 +63,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Lightless',
-        desc: 'The dark deepens: towers have a further -15% range and Arcane Beacons cannot be built.',
-        modifiers: { towerRange: { all: 0.85 }, bannedTowers: ['beacon'] },
+        desc: 'The dark deepens: towers have a further -10% range and Arcane Beacons cannot be built. Find the Shades by other means.',
+        modifiers: { towerRange: { all: 0.9 }, bannedTowers: ['beacon'] },
       },
       tips: [
         'Crystal Hollows: darkness reduces every tower’s range by 15%.',
@@ -127,8 +127,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Steel Only',
-        desc: 'Only physical-damage towers may be built (Ballista, Cannon, Mortar, Railgun) — and the Golems will adapt.',
-        modifiers: { bannedTowers: ['frost', 'tesla', 'flame', 'prism', 'venom', 'vortex', 'missile'] },
+        desc: 'Only physical-damage towers may be built (Ballista, Cannon, Mortar, Railgun) against enemies with +15% health — and the Golems will adapt.',
+        modifiers: { bannedTowers: ['frost', 'tesla', 'flame', 'prism', 'venom', 'vortex', 'missile'], enemyHp: 1.15 },
       },
       tips: [
         'Towers next to a crossing cover both roads — the most valuable tiles on the map.',
@@ -419,8 +419,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: "Titan's Wrath",
-        desc: 'Enemies have +20% health and you start with only 10 lives.',
-        modifiers: { enemyHp: 1.2, lives: -10 },
+        desc: 'The Titan’s light hardens its servants: enemies have +8% health and every tower costs 10% more.',
+        modifiers: { enemyHp: 1.08, towerCost: { all: 1.1 } },
       },
       tips: [
         'Every road joins the ring around the Core. Towers inside the ring can hit enemies on several sides of it.',

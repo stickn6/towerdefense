@@ -63,9 +63,9 @@ export const WORLD5_LEVELS = [
         },
       ],
       challenge: {
-        name: 'Void Walker',
-        desc: 'Enemies move 15% faster.',
-        modifiers: { enemySpeed: 1.15 },
+        name: 'Endless Rifts',
+        desc: 'Rift storms tear open twice as often, and the swarm moves 10% faster.',
+        modifiers: { eventRate: 2, enemySpeed: 1.1 },
       },
       tips: [
         'The Shattered Void: rifts tear open on the road and fling enemies forward. Do not leave the far end of a road undefended.',
@@ -133,8 +133,8 @@ export const WORLD5_LEVELS = [
       ],
       challenge: {
         name: 'Starved Stars',
-        desc: 'Enemies drop 35% less gold, but you start with 300 extra.',
-        modifiers: { bounty: 0.65, startGold: 300 },
+        desc: 'Enemies drop 25% less gold, but you start with 250 extra. Spend it wisely.',
+        modifiers: { bounty: 0.75, startGold: 250 },
       },
       tips: [
         'Flyers loop far out over the nebula before diving at the Core: anti-air along the edges gets extra shots.',
@@ -198,9 +198,9 @@ export const WORLD5_LEVELS = [
         },
       ],
       challenge: {
-        name: 'Minimalist',
-        desc: 'You may build at most 14 towers.',
-        modifiers: { maxTowers: 14 },
+        name: 'Sixteen Pillars',
+        desc: 'The broken causeway holds at most 16 towers.',
+        modifiers: { maxTowers: 16 },
       },
       tips: [
         'Both roads cross on the western shard — towers there cover two roads twice over.',
@@ -268,8 +268,8 @@ export const WORLD5_LEVELS = [
       ],
       challenge: {
         name: 'Inflation',
-        desc: 'All towers and upgrades cost 20% more.',
-        modifiers: { towerCost: { all: 1.2 } },
+        desc: 'All towers and upgrades cost 15% more.',
+        modifiers: { towerCost: { all: 1.15 } },
       },
       tips: [
         'The northern road bridges straight over the Maw — towers on both rims can reach it.',
@@ -348,8 +348,8 @@ export const WORLD5_LEVELS = [
       ],
       challenge: {
         name: 'Elemental Purge',
-        desc: 'Tesla Coils, Flame Braziers, Frost Spires and Venom Hives are banned.',
-        modifiers: { bannedTowers: ['tesla', 'flame', 'frost', 'venom'] },
+        desc: 'Tesla Coils, Flame Braziers, Frost Spires and Venom Hives are banned, and the court’s champions have +12% health.',
+        modifiers: { bannedTowers: ['tesla', 'flame', 'frost', 'venom'], enemyHp: 1.12 },
       },
       tips: [
         'All three roads join the royal avenue in the middle of the map: your strongest towers belong there.',
@@ -484,8 +484,8 @@ export const WORLD5_LEVELS = [
     ]),
     challenge: {
       name: 'The Last Light',
-      desc: 'Start with only 10 lives, and the dark of the Void shortens every tower’s range by 10%.',
-      modifiers: { lives: -15, towerRange: { all: 0.9 } },
+      desc: 'Only 20 lives — the Herald alone could end it — and the dark of the Void shortens every tower’s range by 5%.',
+      modifiers: { lives: -5, towerRange: { all: 0.95 } },
     },
     tips: [
       'Four roads converge on the Core: two long spiral arms from the corners and two short fault lines straight across from east and west.',
