@@ -439,6 +439,22 @@ section('achievements: real games (AutoPlayer)');
   ok(g4 !== null, 'restart game created');
 }
 
+section('endless: quitting keeps the record');
+{
+  const endless = LEVELS.find((l) => l.endless);
+  if (endless) {
+    const app = makeApp();
+    const p = app.profile;
+    const g = app.startLevel(endless, { difficulty: 'casual' });
+    play(g, { maxTime: 600, until: (gg) => gg.waves.number >= 4 && !gg.waves.remaining.has(2) });
+    const cleared = Math.min(g.waves.number, ...g.waves.remaining.keys());
+    app.exitLevel();
+    ok(p.endlessBest(endless.id) === cleared && cleared >= 3, `quit endless at wave ${g.waves.number}: best = ${cleared} cleared waves`);
+    ok(p.data.endlessStats[endless.id]?.runs === 1 && p.data.stats.endlessRuns === 1, 'endless run counted');
+    ok(p.data.stats.wins === 0 && p.data.stats.losses === 0, 'quitting endless is neither win nor loss');
+  }
+}
+
 section('achievements: synthetic battle events');
 {
   const app = makeApp();

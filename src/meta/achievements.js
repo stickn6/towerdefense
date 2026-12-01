@@ -349,7 +349,7 @@ export class AchievementTracker {
       const d = this._details(run, false);
       d.heroId = null; // an abandoned battle does not count as a hero outing
       p.recordRunDetails(d, { save: false });
-      p.recordAbandoned(run.game);
+      p.recordAbandoned(run.game, { mode: run.mode });
     } finally {
       this._busy = false;
     }

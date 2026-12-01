@@ -785,10 +785,22 @@ export class Profile {
    * Lifetime stats of a battle the player left before it ended (quit / restart). Kills, gold and
    * play time still count toward lifetime totals; wins/losses do not.
    */
-  recordAbandoned(game) {
+  recordAbandoned(game, ctx = {}) {
     if (!game || !isObj(game.stats)) return;
     this._accumulate(game.stats, game.time);
     this.data.stats.abandoned++;
+    // leaving an endless run still sets a record: count the waves fully cleared
+    const id = game.level?.id;
+    if ((ctx?.mode || game.mode) === 'endless' && typeof id === 'string' && SAFE_KEY.test(id) && game.waves) {
+      let cleared = nonNeg(game.waves.number);
+      for (const i of game.waves.remaining?.keys?.() || []) cleared = Math.min(cleared, i);
+      if (cleared > (this.data.endless[id] || 0)) this.data.endless[id] = cleared;
+      const es = this.data.endlessStats[id] || (this.data.endlessStats[id] = { runs: 0, bestKills: 0, bestTime: 0 });
+      es.runs++;
+      es.bestKills = Math.max(es.bestKills, nonNeg(game.stats.kills));
+      es.bestTime = Math.max(es.bestTime, Math.round(nonNeg(game.time)));
+      this.data.stats.endlessRuns++;
+    }
     this.save();
   }
 
