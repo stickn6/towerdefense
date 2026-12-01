@@ -57,7 +57,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T9,
     events: ['blizzard'],
-    hpRamp: [1.05, 4, 1.2],
+    hpRamp: [1.217, 4.636, 1.2],
     waves: [
       ['20 scuttler /0.5', '6 brute /1.8 +6'],
       {
@@ -155,7 +155,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T10,
     events: [{ id: 'blizzard', interval: 44 }],
-    hpRamp: [1, 3.5, 1.2],
+    hpRamp: [1.28, 4.48, 1.2],
     waves: [
       ['24 scuttler /0.45', '8 troll /1.6 +6'],
       {
@@ -246,7 +246,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T11,
     events: ['blizzard'],
-    hpRamp: [0.95, 3.6, 1.2],
+    hpRamp: [1.09, 4.131, 1.2],
     waves: [
       ['20 scuttler /0.5 @0', '6 troll /1.8 @1 +3'],
       ['10 charger /1 @*', '4 gargoyle /1.8 @* +5'],
@@ -338,7 +338,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T11,
     events: [{ id: 'blizzard', interval: 46 }, { id: 'avalanche', first: 55 }],
-    hpRamp: [1, 4.3, 1.2],
+    hpRamp: [1.305, 5.612, 1.2],
     waves: [
       ['16 charger /0.7', '10 harpy /0.5 +4'],
       ['10 troll /1.2', '10 frostborn /1.1 +4'],
@@ -450,7 +450,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 15,
     towers: T12,
     events: [{ id: 'aurora' }, { id: 'blizzard', interval: 50, first: 72 }],
-    hpRamp: [0.7, 3.2, 1.6],
+    hpRamp: [0.875, 4, 1.6],
     waves: [
       { g: ['16 scuttler /0.5 @0', '16 scuttler /0.5 @1 +2'], name: 'Two Fronts', message: 'They come from the east AND the west!' },
       ['8 troll /1.2 @0', '10 charger /0.9 @1 +2'],
@@ -557,7 +557,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 15,
     towers: T12,
     events: [{ id: 'blizzard', interval: 48 }, { id: 'avalanche', interval: 40, first: 60 }, { id: 'aurora', interval: 52, first: 95 }],
-    hpRamp: [0.95, 4.5, 1.3],
+    hpRamp: [1.119, 5.299, 1.3],
     waves: [
       ['24 scuttler /0.4 @*', '10 troll /1 @* +5'],
       ['14 charger /0.7 @*', '4 gargoyle /1.6 @* +5'],

@@ -38,7 +38,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l1',
-      hpScale: 1.15,
+      hpScale: 1.38,
+      bossScale: 1.2,
       world: 3,
       index: 0,
       name: 'Glimmering Descent',
@@ -101,7 +102,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l2',
-      hpScale: 2.0,
+      hpScale: 2.88,
+      bossScale: 1.44,
       world: 3,
       index: 1,
       name: 'Shatterglass Crossing',
@@ -165,7 +167,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l3',
-      hpScale: 1.9,
+      hpScale: 3.249,
+      bossScale: 1.71,
       world: 3,
       index: 2,
       name: 'Mirrormere',
@@ -229,7 +232,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l4',
-      hpScale: 1.65,
+      hpScale: 1.921,
+      bossScale: 1.164,
       world: 3,
       index: 3,
       name: 'Wyvern Roost',
@@ -308,7 +312,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l5',
-      hpScale: 1.35,
+      hpScale: 1.926,
+      bossScale: 1.426,
       world: 3,
       index: 4,
       name: 'The Deep Forge',
@@ -350,7 +355,7 @@ export const WORLD4_LEVELS = [
         },
       ],
       challenge: {
-        name: 'Iron Will',
+        name: "Forgemaster's Oath",
         desc: 'Towers cannot be sold and you may build at most 16 of them.',
         modifiers: { noSell: true, maxTowers: 16 },
       },
@@ -382,7 +387,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l6',
-      hpScale: ramp(1.2, 2.5),
+      hpScale: ramp(1.701, 3.544),
+      bossScale: 1.215,
       world: 3,
       index: 5,
       name: 'Heart of the Prism',

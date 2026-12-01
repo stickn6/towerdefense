@@ -170,14 +170,15 @@ function compress(tiles) {
 /**
  * Convenience: build a level def from a map + the rest of the level fields.
  *   mapLevel(MAP_ROWS, { id, world, index, name, ..., hpScale? })
- * `hpScale` (balance knob: a number or ramp(from, to)) multiplies the health of every non-boss group and is
- * not kept on the level.
+ * `hpScale` (balance knob: a number or ramp(from, to)) multiplies the health of every non-boss group and
+ * `bossScale` (a number) the health of every boss group; neither is kept on the level.
  */
 export function mapLevel(rows, def) {
   const m = parseMap(rows, { name: def.id });
-  const { hpScale, flyCut, ...rest } = def;
+  const { hpScale, bossScale, flyCut, ...rest } = def;
   const level = { size: m.size, terrain: m.terrain, paths: m.paths, ...rest };
   if (hpScale && hpScale !== 1 && level.waves) level.waves = scaleWaves(hpScale, level.waves);
+  if (bossScale && bossScale !== 1 && level.waves) level.waves = scaleBosses(bossScale, level.waves);
   if (flyCut && !level.flyPaths) level.flyPaths = m.paths.map(cutCorners);
   return level;
 }
@@ -205,6 +206,23 @@ export function scaleWaves(k, waves) {
     delete obj.groups;
     const ki = typeof k === 'function' ? k(i, waves.length) : k;
     obj.g = groups.map((g) => scaleGroup(g, +ki.toFixed(3)));
+    return obj;
+  });
+}
+
+/** multiply the health of every boss group (`boss_*`) of every wave by `k` (the boss-only balance knob) */
+export function scaleBosses(k, waves) {
+  return waves.map((w) => {
+    const obj = Array.isArray(w) ? { g: w } : { ...w };
+    const groups = obj.g || obj.groups || [];
+    delete obj.groups;
+    obj.g = groups.map((g) => {
+      if (typeof g !== 'string') return /^boss_/.test(g.enemy) ? { ...g, hpMul: +((g.hpMul ?? 1) * k).toFixed(3) } : g;
+      if (!/\bboss_/.test(g)) return g;
+      const m = g.match(/\s\*([\d.]+)/);
+      if (m) return g.replace(m[0], ` *${+(parseFloat(m[1]) * k).toFixed(3)}`);
+      return `${g} *${+k.toFixed(3)}`;
+    });
     return obj;
   });
 }

@@ -24,7 +24,8 @@
  *   --stars none|low|mid|high|<n>
  *                       star upgrades bought with the stars a player has earned by that level
  *                       (low/mid/high = 1.5 / 2.25 / 3 stars per cleared level, i.e. 9-18 per world)
- *                       or with exactly <n> stars; bought in a plausible order (see BUY_ORDER). Default none
+ *                       or r<x> = x stars per cleared level, or exactly <n> stars; bought in a plausible order
+ *                       (see BUY_ORDER). Default none
  *   --hp X              extra enemy health multiplier (calibration: find the level's breaking point)
  *   --jobs N            worker threads (default: CPU count, max 4)
  *   --maxTime S         give up after S simulated seconds (default 2400)
@@ -37,7 +38,7 @@
  */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { cpus } from 'node:os';
-import { writeFileSync } from 'node:fs';
+import { realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import '../src/content/index.js';
 import { Game } from '../src/sim/Game.js';
@@ -97,22 +98,24 @@ export function spellsAt(prog) {
 export function buyUpgrades(stars) {
   const ranks = {};
   let left = stars;
-  let progress = true;
-  while (progress) {
-    progress = false;
-    for (const id of BUY_ORDER) {
-      const u = UPGRADES_BY_ID[id];
-      if (!u) continue;
-      const r = ranks[id] || 0;
-      if (r >= u.maxRank) continue;
-      if (u.requires && !u.requires.every((q) => ranks[q] > 0)) continue;
-      const c = u.cost[r] ?? u.cost[u.cost.length - 1];
-      if (c > left) continue;
-      ranks[id] = r + 1;
-      left -= c;
-      progress = true;
-      break;
-    }
+  const buy = (id) => {
+    const u = UPGRADES_BY_ID[id];
+    if (!u) return false;
+    const r = ranks[id] || 0;
+    if (r >= u.maxRank) return false;
+    if (u.requires && !u.requires.every((q) => ranks[q] > 0)) return false;
+    const c = u.cost[r] ?? u.cost[u.cost.length - 1];
+    if (c > left) return false;
+    ranks[id] = r + 1;
+    left -= c;
+    return true;
+  };
+  // one rank per BUY_ORDER entry, then anything still affordable
+  for (const id of BUY_ORDER) buy(id);
+  let more = true;
+  while (more) {
+    more = false;
+    for (const id of Object.keys(UPGRADES_BY_ID)) if (buy(id)) more = true;
   }
   return ranks;
 }
@@ -180,12 +183,13 @@ if (!isMainThread) {
     }
     parentPort.postMessage({ id: job.id, row });
   });
-} else {
-  main();
+} else if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+  main(); // run as a script (importing this file only exposes the progression helpers)
 }
 
 // ------------------------------------------------------------------ main
 async function main() {
+  process.stdout.on('error', () => process.exit(0)); // e.g. piped into head
   const args = process.argv.slice(2);
   const opt = (n, d) => {
     const i = args.indexOf('--' + n);
@@ -206,7 +210,7 @@ async function main() {
   const seedOff = parseInt(opt('seed', '0'), 10);
   const verbose = flag('verbose');
   const jobsN = Math.max(1, parseInt(opt('jobs', String(Math.min(4, cpus().length))), 10));
-  const rate = STAR_RATE[starsArg] ?? null;
+  const rate = STAR_RATE[starsArg] ?? (/^r[\d.]+$/.test(starsArg) ? parseFloat(starsArg.slice(1)) : null);
   const fixedStars = rate == null ? parseInt(starsArg, 10) || 0 : null;
 
   // which levels

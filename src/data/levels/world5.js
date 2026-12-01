@@ -15,7 +15,7 @@
  *
  * Maps are drawn with lane letters (see mapTools.js). Wave DSL: "<count> <enemy> [/interval] [+delay] [@lane|@*] [*hpMul]".
  */
-import { mapLevel, ramp, scaleWaves } from './mapTools.js';
+import { mapLevel, ramp, scaleBosses, scaleWaves } from './mapTools.js';
 
 const ALL_TOWERS = ['ballista', 'cannon', 'frost', 'tesla', 'flame', 'mortar', 'prism', 'venom', 'mine', 'beacon', 'railgun', 'vortex', 'missile'];
 
@@ -41,7 +41,8 @@ export const WORLD5_LEVELS = [
       flyCut: true,
       world: 4,
       index: 0,
-      hpScale: 2.35,
+      hpScale: 3.553,
+      bossScale: 1.512,
       name: 'Edge of Everything',
       desc: 'Beyond the last cavern the world simply ends. Three shards of land hang over the starfield, joined by fragile bridges — and the Hollow swarm is born out there.',
       decor: 0.02,
@@ -105,7 +106,8 @@ export const WORLD5_LEVELS = [
       id: 'w5l2',
       world: 4,
       index: 1,
-      hpScale: 2.45,
+      hpScale: 3.793,
+      bossScale: 1.548,
       name: 'Moth Nebula',
       desc: 'A glittering nebula where invisible moths drift between dying stars. The stars fall often here — and when they do, they fall on the swarm.',
       decor: 0.02,
@@ -174,7 +176,8 @@ export const WORLD5_LEVELS = [
       flyCut: true,
       world: 4,
       index: 2,
-      hpScale: 1.3,
+      hpScale: 1.888,
+      bossScale: 1.452,
       name: 'Broken Causeway',
       desc: 'An ancient causeway, snapped in two by the Void. Two roads cross twice on the western shard and leap the chasm on narrow bridges. The rifts are restless here.',
       decor: 0.02,
@@ -241,7 +244,8 @@ export const WORLD5_LEVELS = [
       flyCut: true,
       world: 4,
       index: 3,
-      hpScale: 1.45,
+      hpScale: 2.175,
+      bossScale: 1.5,
       name: 'Abyssal Maw',
       desc: 'A gaping pit in the middle of the island breathes void. One road circles it, one bridges straight across its throat — and a rift has opened on the shore. Something huge lives down there.',
       decor: 0.02,
@@ -311,7 +315,8 @@ export const WORLD5_LEVELS = [
       id: 'w5l5',
       world: 4,
       index: 4,
-      hpScale: 1.5,
+      hpScale: 2.415,
+      bossScale: 1.61,
       name: 'Throne of Shards',
       desc: 'The shattered throne of a forgotten sky-king. Three roads become one long royal avenue — and the old tyrants of every world come to claim the seat.',
       decor: 0.02,
@@ -416,7 +421,7 @@ export const WORLD5_LEVELS = [
       { id: 'voidSurge', first: 70, every: 55, duration: 6 },
       { id: 'starfall', first: 25, every: 32, count: 2, damage: 80 },
     ],
-    waves: scaleWaves(ramp(0.9, 1.6), [
+    waves: scaleBosses(1.12, scaleWaves(ramp(1.159, 2.061), [
       { g: ['10 voidling /0.7 @0', '10 voidling /0.7 @1'], bonus: 30, message: 'This is the end of the world, Warden. Hold the Heart of the Void.' },
       { g: ['8 siphoner /0.5 @0', '8 siphoner /0.5 @1', '10 shardling /0.4 +4 @0', '10 shardling /0.4 +4 @1'], bonus: 32 },
       { g: ['4 golem /1.6 @0', '4 golem /1.6 @1', '6 harpy /0.6 +5 @0', '6 harpy /0.6 +5 @1'], bonus: 34 },
@@ -490,11 +495,11 @@ export const WORLD5_LEVELS = [
         name: 'The Void Herald',
         message: 'The Void Herald has come to claim the last Aether Core. Hold the line, Warden — this is the end of everything!',
       },
-    ]),
+    ])),
     challenge: {
       name: 'The Last Light',
       desc: 'Only 20 lives — the Herald alone could end it — and the dark of the Void shortens every tower’s range by 5%.',
-      modifiers: { lives: -5, towerRange: { all: 0.95 } },
+      modifiers: { lives: -5, livesCap: 20, towerRange: { all: 0.95 } },
     },
     tips: [
       'Four roads converge on the Core: two long spiral arms from the corners and two short fault lines straight across from east and west.',

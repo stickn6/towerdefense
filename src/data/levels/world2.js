@@ -50,7 +50,7 @@ export const WORLD2_LEVELS = campaign(1, [
     lives: 20,
     waveDelay: 14,
     towers: T6,
-    hpRamp: [1, 2.6, 1.5],
+    hpRamp: [1.3, 3.38, 1.5],
     waves: [
       ['16 scuttler /0.6', '8 runner /0.5 +8'],
       { g: ['4 brute /2.5', '14 scuttler /0.6 +4'], message: 'Flame Braziers roast whole packs at close range — try one at a bend.' },
@@ -125,7 +125,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T7,
     events: ['sandstorm'],
-    hpRamp: [1.05, 2.9, 1.5],
+    hpRamp: [1.575, 4.35, 1.5],
     waves: [
       ['14 scuttler /0.6', '6 splitter /1.5 +6'],
       {
@@ -213,7 +213,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T7,
     events: [{ id: 'sandstorm', interval: 42 }],
-    hpRamp: [0.9, 2.4, 1.5],
+    hpRamp: [1.35, 3.6, 1.5],
     waves: [
       { g: ['20 scuttler /0.5 @*', '8 harpy /0.8 +6'], name: 'The Fork', message: 'The road forks around the oasis — the swarm splits between both sides.' },
       ['4 ironclad /2.2 @*', '12 runner /0.5 @* +4'],
@@ -298,7 +298,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: ['dustdevil'],
-    hpRamp: [0.95, 2.6, 1.5],
+    hpRamp: [1.662, 4.55, 1.5],
     waves: [
       ['20 scuttler /0.5', '8 runner /0.5 +8'],
       {
@@ -404,7 +404,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: [{ id: 'sandstorm', interval: 44 }, { id: 'dustdevil', interval: 38, first: 52 }],
-    hpRamp: [1.3, 3.95, 1.5],
+    hpRamp: [1.475, 4.482, 1.5],
     waves: [
       ['14 scuttler /0.6 @0', '14 scuttler /0.6 @1 +3'],
       { g: ['8 harpy /0.6 @0', '8 harpy /0.6 @1 +4', '6 ironclad /2 @* +2'], name: 'Two Gates', message: 'The west gate and the north gate both open!' },
@@ -519,7 +519,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: [{ id: 'sandstorm', interval: 45 }, { id: 'dustdevil', interval: 40, first: 55 }],
-    hpRamp: [0.9, 2.65, 1.5],
+    hpRamp: [1.01, 2.974, 1.5],
     waves: [
       ['20 scuttler /0.5 @*', '6 harpy /0.8 @* +6'],
       ['8 ironclad /1.6 @*', '10 spellward /1.4 @* +4'],

@@ -198,7 +198,7 @@ export const WORLD1_LEVELS = campaign(0, [
     lives: 20,
     waveDelay: 15,
     towers: T3,
-    hpRamp: [1.1, 1.75, 1.2],
+    hpRamp: [1.21, 1.925, 1.2],
     waves: [
       ['12 scuttler /0.8'],
       ['6 runner /0.7', '6 wisp /1.3 +4', '6 runner /0.7 +9'],
@@ -277,7 +277,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T4,
     events: ['gale'],
-    hpRamp: [1.2, 2.1, 1.2],
+    hpRamp: [1.44, 2.52, 1.2],
     waves: [
       ['14 scuttler /0.7', '6 runner /0.6 +8'],
       ['10 wisp /0.9', '10 scuttler /0.9 +3'],
@@ -383,7 +383,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T5,
     events: ['thornbloom'],
-    hpRamp: [1.25, 2.3, 1.3],
+    hpRamp: [1.438, 2.645, 1.3],
     waves: [
       { g: ['10 scuttler /0.9 @0', '10 scuttler /0.9 @1 +4'], name: 'Two Roads', message: 'Enemies now come down both roads!' },
       ['8 runner /0.6 @0', '8 wisp /1 @1 +3'],
@@ -467,7 +467,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T5,
     events: [{ id: 'gale', first: 40 }, { id: 'thornbloom', interval: 28 }],
-    hpRamp: [1.25, 2.25, 1.4],
+    hpRamp: [1.5, 2.7, 1.4],
     waves: [
       ['20 scuttler /0.5', '10 runner /0.5 +8'],
       ['6 wisp /1.1', '30 swarmling /0.2 +4'],
