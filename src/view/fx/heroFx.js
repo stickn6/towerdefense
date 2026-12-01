@@ -485,7 +485,7 @@ FxHandlers.stormChain = (fx, d) => {
   const chain = pts.slice(1);
   bolt(fx, chain, '#ffffff', 0.3, 0.25);
   bolt(fx, chain, c, 0.4, 0.4);
-  for (let i = 0; i < chain.length - 1; i++) tube(fx, chain[i], chain[i + 1], 0.05, c, 0.3, 0.55);
+  for (let i = 0; i < chain.length - 1; i++) tube(fx, chain[i], chain[i + 1], 0.07, c, 0.35, 0.7);
   for (const p of chain) {
     fx.sparks.emit({ x: p.x, y: p.y, z: p.z, count: 10, color: '#ffffff', color2: c, size: 0.16, life: 0.4, speed: 2.6 });
     flash(fx, p.x, p.y, p.z, 0.4, c, 0.2);
