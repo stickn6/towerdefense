@@ -64,14 +64,14 @@ export function fireball(fx, x, y, z, size, color = '#ff8a1f', life = 0.6, cool 
     o.rotation.y += spin * dt;
     const u = o.material.uniforms;
     u.uHeat.value = 1.3 * Math.pow(1 - t, 1.3);
-    u.uDissolve.value = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 0.62);
+    u.uDissolve.value = t < 0.22 ? 0 : Math.min(1, (t - 0.22) / 0.68);
   });
   const u = m.material.uniforms;
   u.uHot.value.copy(rgb(HOT));
   u.uMid.value.copy(rgb(color));
   u.uCool.value.copy(rgb(cool));
   u.uHeat.value = 1.45;
-  u.uOpacity.value = 0.96;
+  u.uOpacity.value = 0.92;
   u.uDissolve.value = 0;
   u.uSeed.value = Math.random() * 50;
   m.position.set(x, y, z);
@@ -136,9 +136,9 @@ export function explosion(fx, x, y, z, radius = 1, color = '#ff8a1f', opts = {})
   const big = r >= 1.3;
   // fireball body (budgeted: many artillery shells at 3x speed stay cheap)
   if (fx.budget(big ? 2 : 1)) {
-    fireball(fx, x, y + 0.08, z, 0.2 + r * 0.32, color, 0.42 + r * 0.1);
+    fireball(fx, x, y + 0.08, z, 0.16 + r * 0.24, color, 0.4 + r * 0.08);
     if (big && fx.budget(1)) {
-      fireball(fx, x + rand(-0.3, 0.3) * r, y + 0.1, z + rand(-0.3, 0.3) * r, 0.15 + r * 0.2, color, 0.38 + r * 0.08);
+      fireball(fx, x + rand(-0.35, 0.35) * r, y + 0.1, z + rand(-0.35, 0.35) * r, 0.12 + r * 0.14, color, 0.34 + r * 0.06);
     }
   }
   flare(fx, x, y + 0.25, z, 0.25 + r * 0.32, color, 0.12 + r * 0.03, big, 1.3);
@@ -155,7 +155,7 @@ export function explosion(fx, x, y, z, radius = 1, color = '#ff8a1f', opts = {})
   }
   if (!air) {
     shockwave(fx, x, z, r * 1.2, color, 0.32 + r * 0.05);
-    if (big) ring(fx, x, z, r * 1.6, '#ffffff', 0.45, 0.06);
+    if (big) ring(fx, x, z, r * 1.3, color, 0.4, 0.06);
     if (!opts.noDecal && fx.budget(0.5)) fx.decals.add(x, z, 0.35 + r * 0.55, '#16110d', 0, 6 + r * 2, 0.5 + Math.min(0.25, r * 0.08));
   }
   if (opts.light !== false && r >= 0.9) fx.light(x, y + 0.6, z, color, 1 + r * 1.2, 2 + r * 1.6, 0.25 + r * 0.05);
