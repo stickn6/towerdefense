@@ -122,6 +122,7 @@ export class Renderer {
     this.width = 1;
     this.height = 1;
     this.bloomParams = { strength: 0.55, threshold: 0.85, radius: 0.45 };
+    this.bloomBias = 0.17;
     this.exposure = 1.0;
     this._flash = 0;
     this._flashDecay = 4;
@@ -188,7 +189,7 @@ export class Renderer {
     this.renderPass = new RenderPass(this.scene, this.camera);
     composer.addPass(this.renderPass);
     const b = this.bloomParams;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), b.strength, b.radius, b.threshold);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), b.strength, b.radius, b.threshold + this.bloomBias);
     composer.addPass(this.bloom);
     composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);
@@ -200,12 +201,16 @@ export class Renderer {
     this.composer = composer;
   }
 
-  /** bloom tweak (e.g. per-biome: darker worlds glow more). Kept across quality changes. */
+  /**
+   * bloom tweak (e.g. per-biome: darker worlds glow more). Kept across quality changes.
+   * The threshold is biased by `bloomBias` (luminance in linear HDR) so bright skies, fog and sunlit
+   * terrain stay crisp and only emissive accents / hot fx (> ~1.0) bloom.
+   */
   setBloom(strength = 0.55, threshold = 0.85, radius = 0.45) {
     this.bloomParams = { strength, threshold, radius };
     if (!this.bloom) return;
     this.bloom.strength = strength;
-    this.bloom.threshold = threshold;
+    this.bloom.threshold = threshold + this.bloomBias;
     this.bloom.radius = radius;
   }
 

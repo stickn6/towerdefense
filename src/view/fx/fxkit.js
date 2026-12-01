@@ -64,6 +64,17 @@ export function fxGeo(name) {
     case 'ico1':
       g = new THREE.IcosahedronGeometry(1, 1);
       break;
+    case 'fire': {
+      // non-indexed ico with one random value per triangle (facet dissolve)
+      g = new THREE.IcosahedronGeometry(1, 1);
+      if (g.index) g = g.toNonIndexed();
+      const n = g.attributes.position.count;
+      const r = new Float32Array(n);
+      const rnd = prng(4242);
+      for (let i = 0; i < n; i += 3) r[i] = r[i + 1] = r[i + 2] = 0.02 + rnd() * 0.98;
+      g.setAttribute('aRand', new THREE.BufferAttribute(r, 1));
+      break;
+    }
     case 'dome':
       g = new THREE.SphereGeometry(1, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2);
       break;
@@ -199,7 +210,7 @@ const GROUND_FS = /* glsl */ `
     vec3 col = uColor;
     if (uMode < 0.5) {
       float k = 1.0 - r;
-      a = k * k * (0.5 + 0.5 * k) * 1.6;
+      a = k * k * (0.4 + 0.6 * k);
     } else if (uMode < 1.5) {
       float c = 1.0 - uThick;
       float d = abs(r - c) / uThick;
@@ -244,8 +255,8 @@ const BILL_FS = /* glsl */ `
     vec2 p = vUv;
     float r = length(p);
     if (r > 1.0) discard;
-    float glow = pow(1.0 - r, 2.2);
-    float core = pow(max(0.0, 1.0 - r * 2.6), 2.0);
+    float glow = pow(1.0 - r, 2.6) * 0.8;
+    float core = pow(max(0.0, 1.0 - r * 3.2), 2.0);
     float a = glow + core;
     if (uMode > 0.5 && uMode < 1.5) {
       float c = cos(uRot), s = sin(uRot);
@@ -255,7 +266,7 @@ const BILL_FS = /* glsl */ `
     } else if (uMode > 1.5) {
       a = pow(smoothstep(0.55, 0.97, r) * (1.0 - smoothstep(0.97, 1.0, r)), 1.5) * 1.4 + glow * 0.15;
     }
-    vec3 col = mix(uColor, vec3(1.0), clamp(core * 1.4, 0.0, 1.0)) * uBright;
+    vec3 col = mix(uColor, vec3(1.0), clamp(core * 0.8, 0.0, 1.0)) * uBright;
     gl_FragColor = vec4(col, clamp(a, 0.0, 1.0) * uOpacity);
     ${OUT}
   }`;
@@ -263,25 +274,29 @@ const BILL_FS = /* glsl */ `
 /** faceted fireball: heat ramp (hot core -> color -> cool smoke) with flat facets via derivatives */
 const FIRE_VS = /* glsl */ `
   uniform float uSeed;
-  varying vec3 vView; varying vec3 vObj;
+  attribute float aRand;
+  varying vec3 vView; varying vec3 vObj; varying float vRand;
   void main() {
     vec3 p = position;
     float n = sin(p.x * 4.3 + uSeed) * sin(p.y * 3.7 + uSeed * 1.7) * sin(p.z * 5.1 + uSeed * 2.3);
     p *= 1.0 + n * 0.28;
     vObj = p;
+    vRand = aRand;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     vView = mv.xyz;
     gl_Position = projectionMatrix * mv;
   }`;
+/** uDissolve 0..1 discards whole facets (per-triangle random) for a stylised break-up */
 const FIRE_FS = /* glsl */ `
-  uniform vec3 uHot; uniform vec3 uMid; uniform vec3 uCool; uniform float uHeat; uniform float uOpacity;
-  varying vec3 vView; varying vec3 vObj;
+  uniform vec3 uHot; uniform vec3 uMid; uniform vec3 uCool; uniform float uHeat; uniform float uOpacity; uniform float uDissolve;
+  varying vec3 vView; varying vec3 vObj; varying float vRand;
   void main() {
+    if (vRand < uDissolve) discard;
     vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
     float facing = abs(n.z);
-    float h = clamp(uHeat * (0.45 + 0.75 * facing) + vObj.y * 0.12, 0.0, 1.4);
-    vec3 col = h > 0.55 ? mix(uMid, uHot, min(1.0, (h - 0.55) / 0.55)) : mix(uCool, uMid, h / 0.55);
-    col *= 1.0 + max(0.0, h - 0.8) * 3.0;
+    float h = clamp(uHeat * (0.72 + 0.5 * facing) + (vRand - 0.5) * 0.3 + vObj.y * 0.08, 0.0, 1.6);
+    vec3 col = h > 0.5 ? mix(uMid, uHot, min(1.0, (h - 0.5) / 0.6)) : mix(uCool, uMid, h / 0.5);
+    col *= 1.0 + max(0.0, h - 0.75) * 1.4;
     gl_FragColor = vec4(col, uOpacity);
     ${OUT}
   }`;
@@ -360,10 +375,10 @@ export const KINDS = {
   },
   fireball: () => {
     const m = new THREE.Mesh(
-      fxGeo('ico1'),
-      shaderMat(FIRE_VS, FIRE_FS, { uHot: u(new THREE.Color()), uMid: u(new THREE.Color()), uCool: u(new THREE.Color()), uHeat: u(1), uOpacity: u(1), uSeed: u(0) }, { additive: false, side: THREE.FrontSide }),
+      fxGeo('fire'),
+      shaderMat(FIRE_VS, FIRE_FS, { uHot: u(new THREE.Color()), uMid: u(new THREE.Color()), uCool: u(new THREE.Color()), uHeat: u(1), uOpacity: u(1), uSeed: u(0), uDissolve: u(0) }, { additive: false, side: THREE.FrontSide }),
     );
-    m.renderOrder = 18;
+    m.renderOrder = 19.5; // after smoke (19): fire core reads over its own smoke
     return m;
   },
   dome: () => {

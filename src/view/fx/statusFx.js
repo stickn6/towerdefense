@@ -25,7 +25,7 @@ const VARIANTS = {
   flash2: { emissive: '#ffe9d6', intensity: 0.5 },
   frozen: { emissive: '#3aa8ff', intensity: 0.5, tint: '#cfefff', mix: 0.55 },
   chill: { emissive: '#2f8fe0', intensity: 0.2, tint: '#d8eeff', mix: 0.2 },
-  burn: { emissive: '#ff4d0f', intensity: 0.32 },
+  burn: { emissive: '#ff4d0f', intensity: 0.2 },
   poison: { emissive: '#4cc21a', intensity: 0.22, tint: '#d4ffb0', mix: 0.2 },
 };
 const variantCache = new WeakMap(); // base material -> { key: variant }
@@ -90,7 +90,7 @@ export function applyVariant(model, key) {
 // ------------------------------------------------------------------ instanced status props
 const ICE_MAT = () =>
   new THREE.MeshStandardMaterial({ color: '#dff6ff', emissive: '#4fc3f7', emissiveIntensity: 0.6, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.8, flatShading: true, depthWrite: false });
-const STAR_MAT = () => new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe066').multiplyScalar(2.2), toneMapped: true });
+const STAR_MAT = () => new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd740').multiplyScalar(1.25) });
 const MARK_MAT = () => new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2d2d').multiplyScalar(2), transparent: true, opacity: 0.9, depthWrite: false });
 const RING_MAT = () =>
   new THREE.ShaderMaterial({
@@ -161,7 +161,8 @@ class InstSet {
 
 // ------------------------------------------------------------------ particle option objects (reused)
 const O = (o) => o;
-const flameOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#fff1b0', color2: '#ff3d00', size: 0.14, life: 0.45, speed: 0.7, spread: 0.1, up: 0.3, upBias: 0.9, gravity: -1.6, drag: 1.8, grow: 0.3, bright: 1.6 });
+const flameOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#fff6c8', color2: '#ff5a00', size: 0.2, life: 0.34, speed: 0.6, spread: 0.05, up: 0.3, upBias: 0.9, gravity: -1.8, drag: 1.8, grow: -0.45, bright: 1.9 });
+const flameBody = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffe57a', color2: '#e64a19', size: 0.16, life: 0.42, speed: 0.9, spread: 0.05, up: 0.25, upBias: 1, gravity: -2.4, drag: 2, grow: -0.7, shape: 'smoke', spin: 2, fadeIn: 0.05 });
 const smokeOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#4a3f38', color2: '#1f1b18', size: 0.2, life: 0.9, speed: 0.3, up: 0.3, upBias: 0.8, gravity: -0.6, drag: 1.2, grow: 1.6, shape: 'smoke' });
 const frostOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#7fd8ff', size: 0.09, life: 0.9, speed: 0.25, spread: 0.3, up: 0.2, upBias: -0.4, gravity: 0.3, drag: 1, shape: 'star', bright: 1.3 });
 const iceGlint = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#b3e5fc', size: 0.14, life: 0.35, speed: 0.05, spread: 0.2, shape: 'star', bright: 2 });
@@ -173,6 +174,22 @@ const revealOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#62
 const hasteOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#ffe0b2', size: 0.07, life: 0.22, speed: 2.6, dir: { x: 1, y: 0, z: 0 }, cone: 0.05, drag: 3, bright: 1.1 });
 const dustOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#d7c7b0', color2: '#a89880', size: 0.16, life: 0.5, speed: 0.5, up: 0.3, upBias: 0.3, drag: 3, grow: 1, shape: 'smoke' });
 const regenOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#e8ffe0', color2: '#2ee66b', size: 0.13, life: 0.9, speed: 0.4, spread: 0.25, up: 0.1, upBias: 1, gravity: -0.6, drag: 1.2, shape: 'plus', bright: 1.4 });
+
+/**
+ * random point around (x, z) on the camera-facing side of a body of radius ~r -> _sx, _sz (+ _sy lift).
+ * Point sprites are depth tested as a whole, so emitting in front of the mesh keeps them visible.
+ */
+let _sx = 0;
+let _sy = 0;
+let _sz = 0;
+const _back = new THREE.Vector3(0, 0, 1);
+function shell(x, z, r) {
+  const a = Math.random() * 6.283185;
+  const rr = r * (0.3 + Math.random() * 0.6);
+  _sx = x + Math.cos(a) * rr + _back.x * r;
+  _sz = z + Math.sin(a) * rr + _back.z * r;
+  _sy = _back.y * r * 0.5;
+}
 
 /** probabilistic emission count for `rate` per second over dt */
 function roll(rate, dt) {
@@ -196,6 +213,7 @@ FxModules.push({
       marks: new InstSet(fx.scene, fxGeo('chevron'), MARK_MAT(), 160, 25),
       rings: new InstSet(fx.scene, fxGeo('ground'), RING_MAT(), 96, 16),
       t: 0,
+      flip: 0,
     };
   },
   update(fx, dt) {
@@ -211,6 +229,7 @@ FxModules.push({
     const emit = dt > 0;
     const now = game.time;
     const camQ = fx.camera.quaternion;
+    _back.set(0, 0, 1).applyQuaternion(camQ); // towards the camera
     const T = st.t;
     st.ice.begin();
     st.stars.begin();
@@ -248,17 +267,31 @@ FxModules.push({
       const x = e.x;
       const z = e.z;
       const rad = 0.16 * size;
+      const bodyR = 0.2 * size + 0.06; // emit on a shell around the body so the mesh does not hide it
 
       // ---- burning
       if (S.burn) {
         if (emit) {
-          const n = roll(16 * crowd * Math.min(2, size), dt);
+          const n = roll(32 * crowd * Math.min(2, size), dt);
           for (let k = 0; k < n; k++) {
-            flameOpt.x = x + (Math.random() - 0.5) * rad * 1.6;
-            flameOpt.y = baseY + h * (0.15 + Math.random() * 0.55);
-            flameOpt.z = z + (Math.random() - 0.5) * rad * 1.6;
-            flameOpt.size = 0.1 + 0.06 * size;
-            fx.sparks.emit(flameOpt);
+            shell(x, z, bodyR);
+            const fxp = _sx;
+            const fyp = baseY + h * (0.25 + Math.random() * 0.6) + _sy;
+            const fzp = _sz;
+            st.flip ^= 1;
+            if (st.flip) {
+              flameOpt.x = fxp;
+              flameOpt.y = fyp;
+              flameOpt.z = fzp;
+              flameOpt.size = 0.2 + 0.1 * size;
+              fx.sparks.emit(flameOpt);
+            } else {
+              flameBody.x = fxp;
+              flameBody.y = fyp;
+              flameBody.z = fzp;
+              flameBody.size = 0.16 + 0.08 * size;
+              fx.smoke.emit(flameBody);
+            }
           }
           if (Math.random() < 2.5 * crowd * dt) {
             smokeOpt.x = x;
@@ -277,9 +310,10 @@ FxModules.push({
         _m.compose(_p.set(x, baseY - 0.02, z), _q, _s.set(s, s * (0.8 + h * 0.4), s));
         st.ice.add(_m);
         if (emit && Math.random() < 3 * dt) {
-          iceGlint.x = x + (Math.random() - 0.5) * rad * 2;
-          iceGlint.y = baseY + Math.random() * h;
-          iceGlint.z = z + (Math.random() - 0.5) * rad * 2;
+          shell(x, z, bodyR * 1.3);
+          iceGlint.x = _sx;
+          iceGlint.y = baseY + Math.random() * h + _sy;
+          iceGlint.z = _sz;
           fx.sparks.emit(iceGlint);
         }
       } else if (S.slow && emit) {
@@ -298,16 +332,18 @@ FxModules.push({
         const stacks = S.poison.stacks || 1;
         const n = roll((3 + stacks * 1.6) * crowd, dt);
         for (let k = 0; k < n; k++) {
-          bubbleOpt.x = x;
-          bubbleOpt.y = baseY + h * (0.3 + Math.random() * 0.5);
-          bubbleOpt.z = z;
-          bubbleOpt.spread = rad;
+          shell(x, z, bodyR * 0.9);
+          bubbleOpt.x = _sx;
+          bubbleOpt.y = baseY + h * (0.45 + Math.random() * 0.45) + _sy;
+          bubbleOpt.z = _sz;
+          bubbleOpt.spread = 0;
           fx.sparks.emit(bubbleOpt);
         }
         if (Math.random() < 2 * crowd * dt) {
-          dripOpt.x = x;
-          dripOpt.y = baseY + h * 0.4;
-          dripOpt.z = z;
+          shell(x, z, bodyR);
+          dripOpt.x = _sx;
+          dripOpt.y = baseY + h * 0.5;
+          dripOpt.z = _sz;
           fx.sparks.emit(dripOpt);
         }
       }
@@ -337,15 +373,17 @@ FxModules.push({
       // ---- shredded: sparks + flakes of armour
       if (S.shred && emit) {
         if (Math.random() < 3.5 * crowd * dt) {
-          shredSpark.x = x;
-          shredSpark.y = midY;
-          shredSpark.z = z;
+          shell(x, z, bodyR);
+          shredSpark.x = _sx;
+          shredSpark.y = midY + _sy;
+          shredSpark.z = _sz;
           fx.sparks.emit(shredSpark);
         }
         if (Math.random() < 1.6 * crowd * dt) {
-          shredFlake.x = x;
+          shell(x, z, bodyR);
+          shredFlake.x = _sx;
           shredFlake.y = midY + 0.05;
-          shredFlake.z = z;
+          shredFlake.z = _sz;
           fx.smoke.emit(shredFlake);
         }
       }
@@ -356,10 +394,11 @@ FxModules.push({
         _m.compose(_p.set(x, baseY + 0.07, z), _q, _s.set(r, r, r));
         st.rings.add(_m);
         if (emit && Math.random() < 5 * crowd * dt) {
-          revealOpt.x = x;
-          revealOpt.y = baseY + Math.random() * h;
-          revealOpt.z = z;
-          revealOpt.spread = rad * 1.4;
+          shell(x, z, bodyR * 1.3);
+          revealOpt.x = _sx;
+          revealOpt.y = baseY + Math.random() * h + _sy;
+          revealOpt.z = _sz;
+          revealOpt.spread = 0;
           fx.sparks.emit(revealOpt);
         }
       }
@@ -387,11 +426,12 @@ FxModules.push({
         }
       }
       // ---- regenerating (status)
-      if (S.regen && emit && Math.random() < 4 * crowd * dt) {
-        regenOpt.x = x;
-        regenOpt.y = baseY + h * 0.4;
-        regenOpt.z = z;
-        regenOpt.spread = rad * 1.4;
+      if (S.regen && emit && Math.random() < 6 * crowd * dt) {
+        shell(x, z, bodyR * 1.1);
+        regenOpt.x = _sx;
+        regenOpt.y = baseY + h * (0.4 + Math.random() * 0.5) + _sy;
+        regenOpt.z = _sz;
+        regenOpt.spread = 0;
         fx.sparks.emit(regenOpt);
       }
     }

@@ -32,7 +32,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // ====================================================================== building blocks
 /** camera-facing glow flare. rays: add a 4-point star */
-export function flare(fx, x, y, z, size, color, life = 0.2, rays = false, bright = 2) {
+export function flare(fx, x, y, z, size, color, life = 0.2, rays = false, bright = 1.2) {
   const m = fx.spawn('bill', life, (o, t) => {
     o.quaternion.copy(fx.camera.quaternion);
     const k = t < 0.25 ? 0.6 + (t / 0.25) * 0.4 : 1 + (t - 0.25) * 0.3;
@@ -51,30 +51,32 @@ export function flare(fx, x, y, z, size, color, life = 0.2, rays = false, bright
   return m;
 }
 
-const HOT = '#fff4d6';
+const HOT = '#ffe7a3';
 const SOOT = '#2a2420';
 /** faceted fireball that swells, rises a little, cools from white-hot to soot and fades */
 export function fireball(fx, x, y, z, size, color = '#ff8a1f', life = 0.6, cool = SOOT) {
   const spin = rand(-1.5, 1.5);
   const m = fx.spawn('fireball', life, (o, t, dt) => {
-    const k = 1 - (1 - t) * (1 - t) * (1 - t);
-    o.scale.setScalar(size * (0.3 + 0.85 * k));
-    o.position.y = y + t * size * 0.7;
+    const e = Math.min(1, t / 0.3);
+    const k = 1 - (1 - e) * (1 - e) * (1 - e);
+    o.scale.setScalar(size * (0.25 + 0.75 * k + 0.12 * t));
+    o.position.y = y + t * size * 0.5;
     o.rotation.y += spin * dt;
     const u = o.material.uniforms;
-    u.uHeat.value = 1.3 * Math.pow(1 - t, 1.4);
-    u.uOpacity.value = t < 0.55 ? 1 : Math.max(0, 1 - (t - 0.55) / 0.45);
+    u.uHeat.value = 1.3 * Math.pow(1 - t, 1.3);
+    u.uDissolve.value = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 0.62);
   });
   const u = m.material.uniforms;
   u.uHot.value.copy(rgb(HOT));
   u.uMid.value.copy(rgb(color));
   u.uCool.value.copy(rgb(cool));
-  u.uHeat.value = 1.3;
-  u.uOpacity.value = 1;
+  u.uHeat.value = 1.45;
+  u.uOpacity.value = 0.96;
+  u.uDissolve.value = 0;
   u.uSeed.value = Math.random() * 50;
   m.position.set(x, y, z);
   m.rotation.set(rand(0, TAU), rand(0, TAU), 0);
-  m.scale.setScalar(size * 0.3);
+  m.scale.setScalar(size * 0.25);
   return m;
 }
 
@@ -134,16 +136,16 @@ export function explosion(fx, x, y, z, radius = 1, color = '#ff8a1f', opts = {})
   const big = r >= 1.3;
   // fireball body (budgeted: many artillery shells at 3x speed stay cheap)
   if (fx.budget(big ? 2 : 1)) {
-    fireball(fx, x, y + 0.08, z, 0.28 + r * 0.42, color, 0.45 + r * 0.12);
+    fireball(fx, x, y + 0.08, z, 0.2 + r * 0.32, color, 0.42 + r * 0.1);
     if (big && fx.budget(1)) {
-      fireball(fx, x + rand(-0.3, 0.3) * r, y + 0.1, z + rand(-0.3, 0.3) * r, 0.2 + r * 0.25, color, 0.4 + r * 0.1);
+      fireball(fx, x + rand(-0.3, 0.3) * r, y + 0.1, z + rand(-0.3, 0.3) * r, 0.15 + r * 0.2, color, 0.38 + r * 0.08);
     }
   }
-  flare(fx, x, y + 0.25, z, 0.5 + r * 0.9, color, 0.16 + r * 0.03, big, 2.2);
+  flare(fx, x, y + 0.25, z, 0.25 + r * 0.32, color, 0.12 + r * 0.03, big, 1.3);
   // embers
   fx.sparks.emit({ x, y: y + 0.15, z, count: 8 + r * 12, color: '#fff3c4', color2: color, size: 0.08 + r * 0.025, life: 0.55 + r * 0.08, speed: 2.6 + r * 2, up: 0.9, upBias: 0.35, gravity: 6, drag: 1.4, shape: 'ember', bright: 1.8 });
   // hot core puff
-  fx.sparks.emit({ x, y: y + 0.2, z, count: 4 + r * 4, color: '#ffffff', color2: color, size: 0.3 + r * 0.14, life: 0.28, speed: 1 + r * 0.6, drag: 3.5, bright: 1.4 });
+  fx.sparks.emit({ x, y: y + 0.2, z, count: 3 + r * 3, color: color, color2: color, size: 0.18 + r * 0.08, life: 0.25, speed: 1.2 + r * 0.6, drag: 3.5, bright: 1 });
   // debris chunks
   fx.smoke.emit({ x, y: y + 0.1, z, count: 3 + r * 4, color: opts.debris || '#4a4038', color2: '#2a2420', size: 0.07 + r * 0.025, life: 0.85, speed: 2.4 + r * 1.4, up: 1.2, upBias: 0.6, gravity: 9.5, drag: 0.6, shape: 'chunk' });
   // smoke
@@ -156,7 +158,7 @@ export function explosion(fx, x, y, z, radius = 1, color = '#ff8a1f', opts = {})
     if (big) ring(fx, x, z, r * 1.6, '#ffffff', 0.45, 0.06);
     if (!opts.noDecal && fx.budget(0.5)) fx.decals.add(x, z, 0.35 + r * 0.55, '#16110d', 0, 6 + r * 2, 0.5 + Math.min(0.25, r * 0.08));
   }
-  if (opts.light !== false) fx.light(x, y + 0.6, z, color, 3 + r * 3, 2.5 + r * 2.2, 0.28 + r * 0.05);
+  if (opts.light !== false && r >= 0.9) fx.light(x, y + 0.6, z, color, 1 + r * 1.2, 2 + r * 1.6, 0.25 + r * 0.05);
   if (big && !opts.noShake) fx.shake(0.07 * r);
 }
 
@@ -274,7 +276,7 @@ export function skyBolt(fx, x, z, color = '#fff59d', o = {}) {
 const muzzleOpt = { x: 0, y: 0, z: 0, count: 4, color: '#ffffff', color2: '#ffcc80', size: 0.12, life: 0.16, speed: 1.6, dir: { x: 1, y: 0, z: 0 }, cone: 0.5, drag: 4, shape: 'star', bright: 1.6 };
 /** generic muzzle flash: small flare + forward sparks */
 export function muzzleFlash(fx, x, y, z, dx, dz, color = '#ffcc80', size = 1) {
-  if (fx.budget(0.25)) flare(fx, x, y, z, 0.28 * size, color, 0.09, true, 2.2);
+  if (fx.budget(0.25)) flare(fx, x, y, z, 0.2 * size, color, 0.08, true, 1.6);
   const o = muzzleOpt;
   o.x = x;
   o.y = y;
@@ -294,13 +296,13 @@ FxHandlers.explosion = (fx, d) => explosion(fx, d.x, d.y ?? 0.2, d.z, d.radius ?
 FxHandlers.nova = (fx, d) => {
   const r = d.radius ?? 2;
   const c = d.color || '#8fe3ff';
-  groundGlow(fx, d.x, d.z, r * 0.9, c, 0.45, { opacity: 0.7, bright: 1.5 });
+  groundGlow(fx, d.x, d.z, r * 0.9, c, 0.45, { opacity: 0.4, bright: 1.2 });
   shockwave(fx, d.x, d.z, r, c, 0.45);
   ring(fx, d.x, d.z, r * 0.7, '#ffffff', 0.35, 0.06);
-  flare(fx, d.x, 0.5, d.z, 0.8 + r * 0.3, c, 0.25, true);
+  flare(fx, d.x, 0.5, d.z, 0.3 + r * 0.1, c, 0.2, true);
   fx.sparks.emit({ x: d.x, y: 0.25, z: d.z, count: 24 + r * 10, color: '#ffffff', color2: c, size: 0.13, life: 0.6, speed: r * 3, up: 0.08, upBias: 0.04, drag: 3.2, shape: 'star', bright: 1.5 });
   fx.sparks.emit({ x: d.x, y: 0.3, z: d.z, count: 10 + r * 4, color: c, color2: c, size: 0.25, life: 0.5, speed: r * 1.6, up: 0.4, upBias: 0.3, drag: 2.5 });
-  fx.light(d.x, 0.8, d.z, c, 5, r * 2.5, 0.35);
+  fx.light(d.x, 0.8, d.z, c, 2, r * 2, 0.3);
   if (r >= 2.5) fx.shake(0.12);
 };
 
@@ -321,7 +323,7 @@ FxHandlers.chain = (fx, d) => {
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i];
     fx.sparks.emit({ x: p.x, y: p.y ?? 0.5, z: p.z, count: 5, color: '#ffffff', color2: c, size: 0.11, life: 0.28, speed: 2.2, drag: 3, shape: 'star', bright: 1.6 });
-    if (i <= 3 && fx.budget(0.25)) flare(fx, p.x, p.y ?? 0.5, p.z, 0.35 * w, c, 0.14);
+    if (i <= 3 && fx.budget(0.25)) flare(fx, p.x, p.y ?? 0.5, p.z, 0.25 * w, c, 0.12);
   }
 };
 
@@ -329,13 +331,13 @@ FxHandlers.lightning = (fx, d) => {
   const r = d.radius ?? 1.5;
   const c = d.color || '#fff59d';
   skyBolt(fx, d.x, d.z, c, { width: 0.07 + r * 0.015 });
-  groundGlow(fx, d.x, d.z, r, c, 0.5, { opacity: 0.8, bright: 1.6 });
+  groundGlow(fx, d.x, d.z, r, c, 0.5, { opacity: 0.4, bright: 1.2 });
   shockwave(fx, d.x, d.z, r * 1.1, c, 0.4);
-  flare(fx, d.x, 0.4, d.z, 1.2 + r * 0.4, c, 0.25, true, 2.5);
+  flare(fx, d.x, 0.35, d.z, 0.4 + r * 0.12, c, 0.2, true, 1.4);
   fx.sparks.emit({ x: d.x, y: 0.2, z: d.z, count: 24 + r * 6, color: '#ffffff', color2: c, size: 0.12, life: 0.45, speed: 3.5 + r, up: 0.6, upBias: 0.3, gravity: 3, drag: 2.5, shape: 'star', bright: 1.7 });
   fx.smoke.emit({ x: d.x, y: 0.15, z: d.z, count: 5, color: '#9e9e9e', color2: '#424242', size: 0.4, life: 1, speed: 0.6, gravity: -0.4, grow: 1.4, shape: 'smoke' });
   if (fx.budget(0.5)) fx.decals.add(d.x, d.z, 0.3 + r * 0.35, '#1c1a24', 0, 5, 0.45);
-  fx.light(d.x, 1.2, d.z, c, 10, 4 + r * 2, 0.35);
+  fx.light(d.x, 1.4, d.z, c, 4, 3 + r * 1.5, 0.3);
   fx.flashScreen('#f4f7ff', 0.08 + Math.min(0.1, r * 0.03));
   fx.shake(0.1 + r * 0.04);
 };
@@ -350,9 +352,9 @@ FxHandlers.text = (fx, d) => {
 FxHandlers.flash = (fx, d) => {
   const c = d.color || '#ffffff';
   const s = d.size ?? 1;
-  flare(fx, d.x, d.y ?? 0.6, d.z, 0.6 * s, c, 0.2, s >= 1);
+  flare(fx, d.x, d.y ?? 0.6, d.z, 0.4 * s, c, 0.2, s >= 1);
   fx.sparks.emit({ x: d.x, y: d.y ?? 0.6, z: d.z, count: 6 + s * 4, color: '#ffffff', color2: c, size: 0.1, life: 0.3, speed: 1.8 * s, drag: 3, shape: 'star', bright: 1.5 });
-  fx.light(d.x, (d.y ?? 0.6) + 0.3, d.z, c, 3 * s, 3 * s, 0.25);
+  fx.light(d.x, (d.y ?? 0.6) + 0.3, d.z, c, 1.5 * s, 2.5 * s, 0.25);
 };
 
 // fallbacks (enemyFx.js overrides these with ability-specific looks)
@@ -380,7 +382,7 @@ FxHandlers.blink = (fx, d) => {
     const t = i / 6;
     fx.sparks.emit({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, count: 2, color: c, color2: '#311b92', size: 0.16, life: 0.5, speed: 0.3 });
   }
-  flare(fx, b.x, b.y, b.z, 0.6, c, 0.25, true);
+  flare(fx, b.x, b.y, b.z, 0.4, c, 0.22, true);
 };
 
 FxHandlers.portal = (fx, d) => {
@@ -441,7 +443,7 @@ FxHandlers.meteor = (fx, d) => {
 FxHandlers.heroStrike = (fx, d) => {
   const c = d.color || '#ffffff';
   const y = (d.y ?? 0) + 0.4;
-  if (fx.budget(0.25)) flare(fx, d.x, y, d.z, 0.4, c, 0.12, true);
+  if (fx.budget(0.25)) flare(fx, d.x, y, d.z, 0.28, c, 0.1, true);
   fx.sparks.emit({ x: d.x, y, z: d.z, count: 7, color: '#ffffff', color2: c, size: 0.11, life: 0.3, speed: 2.6, drag: 3, shape: 'star', bright: 1.5 });
 };
 
@@ -483,7 +485,7 @@ GameEventFx.projectileHit = (fx, { projectile: p, x, y, z }) => {
   hitSpark.z = z;
   hitSpark.color2 = c;
   fx.sparks.emit(hitSpark);
-  if (fx.budget(0.15)) flare(fx, x, y, z, 0.22, c, 0.08);
+  if (fx.budget(0.15)) flare(fx, x, y, z, 0.16, c, 0.07);
 };
 
 GameEventFx.enemyDamaged = (fx, { enemy: e, amount, crit, type }) => {
@@ -492,7 +494,7 @@ GameEventFx.enemyDamaged = (fx, { enemy: e, amount, crit, type }) => {
   const y = yOf(e) + 0.45 + (e.size || 1) * 0.2;
   if (crit) {
     fx.sparks.emit({ x: e.x, y: y - 0.25, z: e.z, count: 6, color: '#ffffff', color2: color, size: 0.13, life: 0.35, speed: 2.2, drag: 3, shape: 'star', bright: 1.8 });
-    if (fx.budget(0.25)) flare(fx, e.x, y - 0.3, e.z, 0.45, color, 0.12, true);
+    if (fx.budget(0.25)) flare(fx, e.x, y - 0.3, e.z, 0.3, color, 0.11, true);
   }
   if (fx.settings.damageNumbers === false || fx.quiet) return;
   const n = Math.round(amount);
@@ -538,16 +540,16 @@ GameEventFx.towerBuilt = (fx, { tower: t }) => {
 GameEventFx.towerUpgraded = (fx, { tower: t }) => {
   const c = t.def.color || '#ffd54f';
   const branch = !!t.branch;
-  groundGlow(fx, t.x, t.z, 0.9, '#fff59d', 0.7, { mode: 2, opacity: 0.9, spin: 3, bright: 1.6 });
+  groundGlow(fx, t.x, t.z, 0.85, '#fff59d', 0.8, { mode: 2, opacity: 0.6, spin: 3, bright: 1.2 });
   ring(fx, t.x, t.z, 1.1, '#fff59d', 0.5);
-  if (fx.budget(0.5)) flare(fx, t.x, 0.9, t.z, branch ? 1.4 : 1, '#fff3c4', 0.35, true);
+  if (fx.budget(0.5)) flare(fx, t.x, 0.9, t.z, branch ? 0.7 : 0.45, '#ffe082', 0.3, branch);
   // spiral of golden sparkles rising around the tower
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * TAU;
     fx.sparks.emit({ x: t.x + Math.cos(a) * 0.42, y: 0.1 + (i / 14) * 0.5, z: t.z + Math.sin(a) * 0.42, count: 1, color: '#ffffff', color2: i % 2 ? c : '#ffd54f', size: 0.15, life: 0.9, speed: 1.4, dir: { x: -Math.sin(a) * 0.6, y: 1, z: Math.cos(a) * 0.6 }, cone: 0.15, drag: 1.4, shape: 'star', bright: 1.5 });
   }
   fx.sparks.emit({ x: t.x, y: 0.5, z: t.z, count: branch ? 30 : 18, color: '#fff59d', color2: c, size: 0.12, life: 1, speed: 1.3, gravity: -1.5, spread: 0.35, upBias: 0.6, bright: 1.3 });
-  fx.light(t.x, 1.2, t.z, '#ffe082', 4, 3.5, 0.5);
+  fx.light(t.x, 1.2, t.z, '#ffe082', 1.2, 2.5, 0.5);
   if (!fx.quiet && branch) fx.text.spawn(t.x, 1.6, t.z, 'Specialized!', { cls: 'info', color: '#fff59d', size: 15 });
 };
 
@@ -570,15 +572,15 @@ GameEventFx.bossSpawn = (fx, { enemy: e }) => {
   if (!e) return;
   groundGlow(fx, e.x, e.z, 2.6, '#2a0a3a', 1.4, { additive: false, opacity: 0.7, mode: 3, color2: '#b388ff' });
   shockwave(fx, e.x, e.z, 3.5, '#d1b3ff', 0.7);
-  fx.light(e.x, 1.5, e.z, '#b388ff', 6, 6, 0.8);
+  fx.light(e.x, 1.5, e.z, '#b388ff', 3, 5, 0.8);
   if (!fx.quiet) ScreenPulse(fx, 0.45, '#3a0a55');
 };
 
 GameEventFx.heroLevelUp = (fx, { hero: h }) => {
-  groundGlow(fx, h.x, h.z, 1.1, '#fff59d', 0.9, { mode: 2, opacity: 0.9, spin: 3, bright: 1.6 });
+  groundGlow(fx, h.x, h.z, 1.1, '#fff59d', 0.9, { mode: 2, opacity: 0.6, spin: 3, bright: 1.2 });
   shockwave(fx, h.x, h.z, 1.6, '#ffd54f', 0.5);
   fx.sparks.emit({ x: h.x, y: 0.3, z: h.z, count: 40, color: '#fff59d', color2: '#ffd54f', size: 0.15, life: 1.1, speed: 1.5, gravity: -2, spread: 0.35, shape: 'star', bright: 1.5 });
-  fx.light(h.x, 1.2, h.z, '#ffe082', 5, 4, 0.6);
+  fx.light(h.x, 1.2, h.z, '#ffe082', 2, 3.5, 0.6);
   if (!fx.quiet) fx.text.spawn(h.x, 1.5, h.z, `Level ${h.level}!`, { cls: 'info', color: '#fff59d', size: 18, glow: '#ffb300' });
 };
 

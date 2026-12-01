@@ -45,7 +45,7 @@ export function enemyDeath(fx, e) {
   const air = e.flying;
   const crowd = fx.game.enemies.length > 120 ? 0.6 : 1;
 
-  if (fx.budget(0.3)) flare(fx, e.x, y + 0.1, e.z, 0.35 + size * 0.35, color, 0.14, size >= 1.2, 1.8);
+  if (fx.budget(0.3)) flare(fx, e.x, y + 0.1, e.z, 0.2 + size * 0.22, color, 0.13, size >= 1.2, 1.3);
   const b = burstOpt;
   b.x = e.x;
   b.y = y;
@@ -84,7 +84,7 @@ export function enemyDeath(fx, e) {
   if (!air && fx.budget(0.3)) fx.decals.add(e.x, e.z, 0.18 + size * 0.2, dark(color, 0.4), 1, 5, 0.55);
   if (size >= 1.3) {
     shockwave(fx, e.x, e.z, 0.6 + size * 0.5, color, 0.35);
-    fx.light(e.x, y + 0.4, e.z, color, 3 + size, 2 + size * 1.5, 0.3);
+    fx.light(e.x, y + 0.4, e.z, color, 1.2 + size * 0.5, 2 + size * 1.2, 0.3);
     fx.shake(0.04 * size);
   }
 }
@@ -127,8 +127,8 @@ export function bossDeath(fx, e) {
   fx.shake(0.75);
   fx.flashScreen('#ffffff', 0.35);
   if (!fx.quiet) ScreenFx.aberrate(0.012);
-  fx.light(x, y + 1, z, '#ffffff', 14, 9, 0.6);
-  flare(fx, x, y + 0.6, z, 2.4 + size * 0.5, color, 0.45, true, 2.5);
+  fx.light(x, y + 1, z, '#ffffff', 6, 8, 0.6);
+  flare(fx, x, y + 0.6, z, 1.2 + size * 0.3, color, 0.4, true, 1.6);
   shockwave(fx, x, z, size * 1.6, '#ffffff', 0.5);
 
   // 1) white-hot ghost of the boss shaking apart
@@ -209,10 +209,10 @@ export function bossDeath(fx, e) {
     fx.flashScreen('#fff8e8', 0.55);
     if (!fx.quiet) ScreenFx.aberrate(0.016);
     fx.shake(1);
-    fx.light(x, y + 1.5, z, '#ffffff', 24, 14, 1.2);
+    fx.light(x, y + 1.5, z, '#fff3e0', 10, 12, 1.2);
     explosion(fx, x, y + 0.2, z, 2.6, color, { noShake: true, smoke: 2 });
     fireball(fx, x, y + 0.3, z, size * 0.9, '#ffb74d', 1.1);
-    flare(fx, x, y + 0.8, z, 5 + size, '#ffffff', 0.7, true, 3);
+    flare(fx, x, y + 0.8, z, 2.5 + size * 0.5, '#fff3e0', 0.6, true, 1.8);
     // expanding shock dome
     const dome = fx.spawn('dome', 0.9, (o, t) => {
       const k = 1 - (1 - t) * (1 - t);
