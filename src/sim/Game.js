@@ -10,7 +10,7 @@ import { Projectile } from './Projectile.js';
 import { Hero } from './Hero.js';
 import { SpellBook } from './SpellBook.js';
 import { WaveManager } from './waves.js';
-import { defaultMods } from './mods.js';
+import { computeMaxLives, defaultMods } from './mods.js';
 import { EnemyAbilities, HeroDefs, ProjectileTypes, StatusTypes, WorldEvents, warnOnce } from './registry.js';
 import { getBehavior } from './towerHelpers.js';
 import { TOWERS } from '../data/towers.js';
@@ -48,7 +48,7 @@ export class Game {
     this.zones = [];
     this.hero = null;
 
-    this.maxLives = Math.max(1, Math.round((level.lives ?? 20) * this.mods.livesMul + this.mods.lives));
+    this.maxLives = computeMaxLives(level, this.mods);
     this.lives = this.maxLives;
     this.gold = Math.round((level.startGold ?? 250) * this.mods.startGoldMul + this.mods.startGold);
     /** world-effect multiplier applied to all tower & hero ranges (sandstorm, darkness ...) */
@@ -124,7 +124,7 @@ export class Game {
     if (this.hero) this.hero.update(dt);
     this._updateProjectiles(dt);
     this._updateZones(dt);
-    this.spellbook.update(dt);
+    if (this.state === 'playing') this.spellbook.update(dt); // spells wait for the battle, like waves & events
     this._cleanup();
 
     if (this.state === 'playing') {

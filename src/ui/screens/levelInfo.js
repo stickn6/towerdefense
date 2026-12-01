@@ -2,6 +2,7 @@ import { h } from '../dom.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../../data/towers.js';
 import { normalizeWave } from '../../sim/waves.js';
+import { computeMaxLives } from '../../sim/mods.js';
 import { enemyIcon } from '../glossary.js';
 import { tipCard } from '../components/tooltip.js';
 import { num } from '../format.js';
@@ -94,7 +95,7 @@ export function towerStrip(level, mods) {
 /** waves / gold / lives fact boxes for a level with its final mods */
 export function levelFacts(level, mods) {
   const gold = Math.round((level.startGold ?? 250) * (mods?.startGoldMul ?? 1) + (mods?.startGold ?? 0));
-  const lives = Math.max(1, Math.round((level.lives ?? 20) * (mods?.livesMul ?? 1) + (mods?.lives ?? 0)));
+  const lives = computeMaxLives(level, mods);
   const waves = level.endless ? '∞' : String(level.waves?.length ?? 0);
   const fact = (icon, label, value, tip) => h('div.fact', { tip }, h('span.fact-icon', null, icon), h('span.fact-v', null, value), h('span.fact-l', null, label));
   return h(
