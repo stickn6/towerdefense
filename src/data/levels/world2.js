@@ -124,7 +124,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T7,
     events: ['sandstorm'],
-    hpRamp: [1, 2.6, 1.5],
+    hpRamp: [1.05, 2.9, 1.5],
     waves: [
       ['14 scuttler /0.6', '6 splitter /1.5 +6'],
       {
@@ -403,7 +403,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: [{ id: 'sandstorm', interval: 44 }, { id: 'dustdevil', interval: 38, first: 52 }],
-    hpRamp: [1.1, 3.1, 1.5],
+    hpRamp: [1.3, 3.95, 1.5],
     waves: [
       ['14 scuttler /0.6 @0', '14 scuttler /0.6 @1 +3'],
       { g: ['8 harpy /0.6 @0', '8 harpy /0.6 @1 +4', '6 ironclad /2 @* +2'], name: 'Two Gates', message: 'The west gate and the north gate both open!' },

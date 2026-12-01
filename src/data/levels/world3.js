@@ -154,7 +154,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T10,
     events: [{ id: 'blizzard', interval: 44 }],
-    hpRamp: [0.95, 3.3, 1.2],
+    hpRamp: [1, 3.5, 1.2],
     waves: [
       ['24 scuttler /0.45', '8 troll /1.6 +6'],
       {

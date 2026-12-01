@@ -380,7 +380,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T5,
     events: ['thornbloom'],
-    hpRamp: [1.2, 2.1, 1.3],
+    hpRamp: [1.25, 2.3, 1.3],
     waves: [
       { g: ['10 scuttler /0.9 @0', '10 scuttler /0.9 @1 +4'], name: 'Two Roads', message: 'Enemies now come down both roads!' },
       ['8 runner /0.6 @0', '8 wisp /1 @1 +3'],
@@ -464,7 +464,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T5,
     events: [{ id: 'gale', first: 40 }, { id: 'thornbloom', interval: 28 }],
-    hpRamp: [1.1, 1.8, 1.4],
+    hpRamp: [1.25, 2.25, 1.4],
     waves: [
       ['20 scuttler /0.5', '10 runner /0.5 +8'],
       ['6 wisp /1.1', '30 swarmling /0.2 +4'],
