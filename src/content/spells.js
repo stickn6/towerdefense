@@ -31,7 +31,7 @@ SpellDefs.meteor = {
     const delay = 0.9;
     const hit = { damage: 240 * power, type: 'fire', source: src, statuses: [{ id: 'burn', dps: 20 * power, duration: 4 }] };
     const burn = { dps: 15 * power, duration: 1.5 };
-    game.fx('meteor', { x, z, radius: 1.6, delay, color: '#ff7a2e' });
+    game.fx('meteor', { x, z, radius: 1.6, delay, color: '#ff7a2e', marker: false }); // target drawn by the meteorTarget zone
     game.addZone({
       x,
       z,

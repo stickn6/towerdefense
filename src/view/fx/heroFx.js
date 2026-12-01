@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FxHandlers, FxModules, GameEventFx, additiveMat, bolt, ring } from './Fx.js';
 import { FLY_HEIGHT } from '../../sim/constants.js';
 import { glow, mat } from '../materials.js';
+import { groundGlow } from './effects.js';
 
 /**
  * FX module (heroFx): hero & spell visuals. Reads game state only (never mutates the sim).
@@ -368,6 +369,13 @@ FxHandlers.mineDrop = (fx, d) => {
 FxHandlers.meteor = (fx, d) => {
   const delay = d.delay ?? 0.9;
   const c = d.color || '#ff7a2e';
+  // landing telegraph (contract: meteor is self-contained). The Meteor spell draws its own target through
+  // the 'meteorTarget' zone visual and opts out with marker:false; Starfall and others rely on this one.
+  if (d.marker !== false) {
+    const r = d.radius ?? 1.5;
+    groundGlow(fx, d.x, d.z, r, c, delay, { opacity: 0.35, grow: true });
+    groundGlow(fx, d.x, d.z, r, c, delay, { opacity: 0.9, mode: 1, thick: 0.08, pulse: 22 });
+  }
   const g = new THREE.Group();
   const rock = new THREE.Mesh(rockGeo(), cachedMat('meteorRock', () => mat('#4e342e', { emissive: '#bf360c', emissiveIntensity: 1.2 })));
   rock.scale.setScalar(0.38);
@@ -725,8 +733,11 @@ GameEventFx.heroAttack = (fx, { hero: h }) => {
   fx.sparks.emit(atkFlash);
 };
 
+// instant spells whose own fx handler already prints a big title at the same spot (timeWarp, overcharge)
+const OWN_TITLE_SPELLS = new Set(['timeWarp', 'overcharge']);
+
 GameEventFx.spellCast = (fx, { def, x, z }) => {
-  if (!def) return;
+  if (!def || OWN_TITLE_SPELLS.has(def.id)) return;
   const c = def.color || '#ffffff';
   let px = x;
   let pz = z;
