@@ -83,9 +83,10 @@ export class EntityViews {
       let d = want - m.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       m.rotation.y += d * Math.min(1, dt * 10);
-      const flash = e.hitFlash > 0 ? 1 + e.hitFlash * 1.2 : 1;
-      const s = v.spawn * flash;
-      m.scale.set(s, s * (2 - flash), s);
+      // hit reaction: small punch scale; the white flash itself is a material variant (fx/statusFx.js)
+      const hit = e.hitFlash > 0 ? Math.min(1, e.hitFlash * 10) : 0;
+      const s = v.spawn * (1 + hit * 0.08);
+      m.scale.set(s, s * (1 - hit * 0.06), s);
       const hidden = e.stealth && t >= e.revealedUntil;
       if (hidden !== v.hidden) {
         v.hidden = hidden;
