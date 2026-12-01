@@ -179,6 +179,55 @@ export function chainHits(game, from, first, hit, jumps, range, falloff) {
   return points;
 }
 
+// ------------------------------------------------------------------ melee heroes: guard post
+/**
+ * Melee "rally point" behaviour. The hero's post is where the player last sent him (initially his
+ * spawn point). While no player order is in progress he intercepts ground enemies that come within
+ * `leash` tiles of the post, walks into melee range, and returns to the post when it is clear.
+ * Call guardInit() from passive.init and guardUpdate() from passive.update (runs before movement).
+ * View state: hero.state.post {x, z}, hero.state.engaging (bool).
+ */
+export function guardInit(game, hero) {
+  const st = hero.state;
+  st.post = { x: hero.x, z: hero.z };
+  st.ordered = false;
+  game.on('heroMove', ({ hero: h }) => {
+    if (h !== hero) return;
+    st.post.x = hero.moveX;
+    st.post.z = hero.moveZ;
+    st.ordered = true;
+  });
+}
+
+export function guardUpdate(game, hero, leash) {
+  const st = hero.state;
+  if (!st.post || hero.stunned) return;
+  if (st.ordered) {
+    if (hero.moving) return;
+    st.ordered = false;
+  }
+  const range = hero.stats.range;
+  const t = game.findTarget(st.post.x, st.post.z, leash, { air: false, mode: 'first' });
+  st.engaging = !!t;
+  if (t) {
+    const dx = t.x - hero.x;
+    const dz = t.z - hero.z;
+    const d = Math.hypot(dx, dz) || 1;
+    if (d > range * 0.9) {
+      hero.moveX = t.x - (dx / d) * range * 0.55;
+      hero.moveZ = t.z - (dz / d) * range * 0.55;
+      hero.moving = true;
+    } else hero.moving = false;
+    return;
+  }
+  const d = Math.hypot(st.post.x - hero.x, st.post.z - hero.z);
+  if (d > 0.05) {
+    hero.moveX = st.post.x;
+    hero.moveZ = st.post.z;
+    hero.moving = true;
+  } else hero.moving = false;
+}
+
 /** clamp a world point inside the map (heroes, dives) */
 export function clampToMap(game, x, z, out = { x: 0, z: 0 }) {
   out.x = Math.max(0.3, Math.min(game.grid.w - 0.3, x));

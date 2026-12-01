@@ -1,5 +1,5 @@
 import { HeroDefs } from '../sim/registry.js';
-import { chainHits, clampToMap, heroTowerAura, hitY, pick, randomInDisc, roadPoints } from './heroKit.js';
+import { chainHits, clampToMap, guardInit, guardUpdate, heroTowerAura, hitY, pick, randomInDisc, roadPoints } from './heroKit.js';
 
 /**
  * HEROES. See src/sim/Hero.js for the base definition format. Extra fields used here (all optional,
@@ -38,7 +38,7 @@ HeroDefs.kael = {
   icon: '⚡',
   model: 'kael',
   speed: 2.4,
-  damage: 13,
+  damage: 12,
   range: 2.7,
   rate: 0.95,
   damageType: 'lightning',
@@ -55,7 +55,7 @@ HeroDefs.kael = {
     hit.damage = hero.stats.damage * (overload ? 1.6 : 1);
     hit.statuses = overload ? OVERLOAD_STUN : null;
     const from = { x: hero.x + Math.cos(hero.aim) * 0.25, y: hero.y + 0.95, z: hero.z + Math.sin(hero.aim) * 0.25 };
-    const points = chainHits(game, from, target, hit, kaelJumps(hero) + (overload ? 3 : 0), overload ? 2.1 : 1.6, overload ? 0.85 : 0.7);
+    const points = chainHits(game, from, target, hit, kaelJumps(hero) + (overload ? 3 : 0), overload ? 2.1 : 1.6, overload ? 0.8 : 0.62);
     game.fx('heroChain', { points, color: overload ? '#ffffff' : KAEL_COLOR, color2: KAEL_COLOR, big: overload, hero });
   },
   passive: {
@@ -77,7 +77,7 @@ HeroDefs.kael = {
       for (const e of game.enemiesInRadius(x, z, 2.0, { includeHidden: true })) game.hitEnemy(e, clap);
       game.fx('tempest', { x, z, radius: 2.0, duration: 2.1, color: KAEL_COLOR });
       game.fx('shake', { amount: 0.35 });
-      const bolt = { damage: 55 * ap, type: 'lightning', splash: 0.55, splashFalloff: 0.6, source: hero, statuses: [{ id: 'stun', duration: 0.5 }] };
+      const bolt = { damage: 50 * ap, type: 'lightning', splash: 0.55, splashFalloff: 0.6, source: hero, statuses: [{ id: 'stun', duration: 0.5 }] };
       const tmp = { x: 0, z: 0 };
       game.addZone({
         x,
@@ -113,7 +113,7 @@ HeroDefs.kael = {
   ],
   describe(hero) {
     const j = kaelJumps(hero);
-    return [`Chain lightning: hits ${j + 1} enemies (-30% per jump)`, `Overload every 4th bolt: ${j + 4} enemies, stun 0.5s`, `Tempest: ${6 + Math.floor(hero.level / 3)} strikes of ${Math.round(55 * hero.stats.abilityPower)} dmg`];
+    return [`Chain lightning: hits ${j + 1} enemies (-38% per jump)`, `Overload every 4th bolt: ${j + 4} enemies, stun 0.5s`, `Tempest: ${6 + Math.floor(hero.level / 3)} strikes of ${Math.round(50 * hero.stats.abilityPower)} dmg`];
   },
 };
 const OVERLOAD_STUN = [{ id: 'stun', duration: 0.5 }];
@@ -124,26 +124,27 @@ const OVERLOAD_STUN = [{ id: 'stun', duration: 0.5 }];
 const BRANN_COLOR = '#ffb74d';
 const brannAura = (hero) => 0.12 + 0.012 * lvl(hero);
 const brannAuraR = (hero) => 2.2 + 0.03 * lvl(hero);
+const BRANN_LEASH = 2.5;
 
 HeroDefs.brann = {
   id: 'brann',
   name: 'Brann',
   title: 'Stoneheart, the Bulwark',
   role: 'Melee guardian · cleave & control',
-  desc: 'A living fortress of rune-carved stone. His hammer cleaves through crowds and slows them, and towers fight harder at his side. Cannot hit flyers.',
+  desc: 'A living fortress of rune-carved stone. He guards his post and charges any ground enemy that comes close; his hammer cleaves through crowds and slows them, and towers fight harder at his side. Cannot hit flyers.',
   lore: 'Brann was quarried from the foundation stone of the first Bastion. When the islands broke loose, he simply walked across the sky to keep guarding it.',
   color: BRANN_COLOR,
   icon: '🛡️',
   model: 'brann',
   speed: 1.9,
-  damage: 26,
+  damage: 24,
   range: 1.05,
   rate: 0.75,
   splash: 0.75,
   damageType: 'physical',
   air: false,
   ground: true,
-  growth: { damage: 0.15, range: 0.01, rate: 0.02, splash: 0.03, ability: 0.12 },
+  growth: { damage: 0.12, range: 0.01, rate: 0.02, splash: 0.03, ability: 0.12 },
   maxLevel: 10,
   attack(hero, target, game) {
     const st = hero.state;
@@ -166,8 +167,12 @@ HeroDefs.brann = {
   passive: {
     name: 'Rallying Bulwark',
     icon: '🏰',
-    desc: 'Towers within 2.2 tiles of Brann deal +12% damage (+1.2% per level).',
+    desc: 'Towers within 2.2 tiles of Brann deal +12% damage (+1.2% per level). Brann holds his post and intercepts ground enemies within 2.5 tiles of it.',
+    init(game, hero) {
+      guardInit(game, hero);
+    },
     update(game, hero) {
+      guardUpdate(game, hero, BRANN_LEASH);
       heroTowerAura(game, hero, { id: 'hero:brann', damage: 1 + brannAura(hero), name: 'Rallying Bulwark', icon: '🏰' }, brannAuraR(hero));
     },
   },
@@ -234,7 +239,7 @@ HeroDefs.lyra = {
   icon: '🏹',
   model: 'lyra',
   speed: 2.8,
-  damage: 8,
+  damage: 9,
   range: 3.4,
   rate: 2.0,
   damageType: 'physical',
@@ -348,7 +353,7 @@ HeroDefs.lyra = {
 // =====================================================================================
 const SERA_COLOR = '#ff7a2e';
 const FIREBALL_VISUAL = { model: 'heroFireball', color: SERA_COLOR, size: 1, fxTrail: 'fire' };
-const seraBurn = (hero) => 4 + 0.8 * lvl(hero);
+const seraBurn = (hero) => 3 + 0.4 * lvl(hero);
 const wakeBurn = (hero) => 8 + 1.2 * lvl(hero);
 
 HeroDefs.seraphine = {
@@ -363,10 +368,10 @@ HeroDefs.seraphine = {
   model: 'seraphine',
   hovers: true,
   speed: 3.3,
-  damage: 12,
+  damage: 13,
   range: 2.6,
   rate: 0.9,
-  splash: 0.6,
+  splash: 0.5,
   damageType: 'fire',
   air: true,
   ground: true,
@@ -377,7 +382,7 @@ HeroDefs.seraphine = {
   attack(hero, target, game) {
     const st = hero.state;
     const hit =
-      st.hit || (st.hit = { damage: 0, type: 'fire', splash: 0, splashFalloff: 0.6, source: hero, statuses: [{ id: 'burn', dps: 4, duration: 2.5 }] });
+      st.hit || (st.hit = { damage: 0, type: 'fire', splash: 0, splashFalloff: 0.5, source: hero, statuses: [{ id: 'burn', dps: 3, duration: 2 }] });
     hit.damage = hero.stats.damage;
     hit.splash = hero.stats.splash;
     hit.statuses[0].dps = seraBurn(hero);
@@ -396,7 +401,7 @@ HeroDefs.seraphine = {
   passive: {
     name: 'Ember Wake',
     icon: '🪶',
-    desc: 'While flying she leaves burning embers on the ground (8 burn/s, +1.2 per level). While hovering in place, embers drift down and ignite enemies within 1.2 tiles.',
+    desc: 'While flying she leaves burning embers on the ground (8 burn/s, +1.2 per level). While hovering in place, embers drift down and ignite enemies within 1 tile.',
     init(game, hero) {
       hero.state.lastX = hero.x;
       hero.state.lastZ = hero.z;
@@ -432,8 +437,8 @@ HeroDefs.seraphine = {
       if (st.emberT <= 0 && !hero.moving) {
         st.emberT = 1;
         const burn = st.emberBurn || (st.emberBurn = { dps: 0, duration: 2 });
-        burn.dps = 3 + 0.5 * lvl(hero);
-        for (const e of game.enemiesInRadius(hero.x, hero.z, 1.2, { includeHidden: true })) game.applyStatus(e, 'burn', burn, hero);
+        burn.dps = 2 + 0.3 * lvl(hero);
+        for (const e of game.enemiesInRadius(hero.x, hero.z, 1.0, { includeHidden: true })) game.applyStatus(e, 'burn', burn, hero);
       }
     },
   },
@@ -463,7 +468,7 @@ HeroDefs.seraphine = {
   },
 };
 
-const diveDamage = (hero) => 70 * hero.stats.abilityPower * (hero.level >= 10 ? 1.5 : 1);
+const diveDamage = (hero) => 90 * hero.stats.abilityPower * (hero.level >= 10 ? 1.5 : 1);
 
 function diveUpdate(game, hero, dt) {
   const d = hero.state.dive;
@@ -485,7 +490,7 @@ function diveUpdate(game, hero, dt) {
   for (const en of game.enemiesInRadius(x, z, 1.6, { includeHidden: true })) game.hitEnemy(en, blast);
   game.fx('explosion', { x, y: 0.2, z, radius: 1.6, color: SERA_COLOR });
   game.fx('shake', { amount: 0.4 });
-  const burn = { dps: 14 * ap, duration: 1.5 };
+  const burn = { dps: 18 * ap, duration: 1.5 };
   game.addZone({
     x,
     z,
@@ -508,7 +513,7 @@ const YSOLDE_COLOR = '#8fe3ff';
 const SHARD_VISUAL = { model: 'shard', color: '#b3ecff', size: 1.1, fxTrail: 'frost' };
 const chillPow = (hero) => 0.18 + 0.01 * lvl(hero);
 const chillR = (hero) => 1.8 + 0.03 * lvl(hero);
-const blizzardDur = (hero) => 6 + 0.3 * lvl(hero);
+const blizzardDur = (hero) => 5 + 0.3 * lvl(hero);
 
 HeroDefs.ysolde = {
   id: 'ysolde',
@@ -521,14 +526,14 @@ HeroDefs.ysolde = {
   icon: '❄️',
   model: 'ysolde',
   speed: 2.2,
-  damage: 11,
+  damage: 12,
   range: 2.8,
   rate: 1.1,
   damageType: 'ice',
   air: true,
   ground: true,
   muzzleHeight: 0.85,
-  growth: { damage: 0.12, range: 0.02, rate: 0.03, ability: 0.1 },
+  growth: { damage: 0.13, range: 0.02, rate: 0.03, ability: 0.1 },
   maxLevel: 10,
   attack(hero, target, game) {
     const st = hero.state;
@@ -574,7 +579,7 @@ HeroDefs.ysolde = {
       const burst = { damage: 25 * ap, type: 'ice', source: hero, statuses: [{ id: 'freeze', duration: 1.5 }] };
       for (const e of game.enemiesInRadius(x, z, 2.1, { includeHidden: true })) game.hitEnemy(e, burst);
       game.fx('frostBurst', { x, z, radius: 2.1, color: YSOLDE_COLOR });
-      const tick = { damage: 7 * ap, type: 'ice', source: hero, statuses: [{ id: 'slow', power: 0.55, duration: 0.6 }] };
+      const tick = { damage: 5 * ap, type: 'ice', source: hero, statuses: [{ id: 'slow', power: 0.55, duration: 0.6 }] };
       game.addZone({
         x,
         z,
@@ -593,13 +598,13 @@ HeroDefs.ysolde = {
   perks: [
     { level: 3, desc: 'Longer freezes' },
     { level: 5, desc: 'Wider chill aura' },
-    { level: 8, desc: 'Blizzard lasts 8s+' },
+    { level: 8, desc: 'Blizzard lasts 7s+' },
   ],
   describe(hero) {
     return [
       `Shards slow 35% · every 5th freezes ${r1(0.7 + 0.03 * lvl(hero))}s`,
       `Chill aura: ${pctS(chillPow(hero))} slow within ${r1(chillR(hero))} tiles`,
-      `Blizzard: ${r1(blizzardDur(hero))}s, ${Math.round(14 * hero.stats.abilityPower)} ice dmg/s`,
+      `Blizzard: ${r1(blizzardDur(hero))}s, ${Math.round(10 * hero.stats.abilityPower)} ice dmg/s`,
     ];
   },
 };
@@ -628,9 +633,9 @@ HeroDefs.vex = {
   icon: '🔮',
   model: 'vex',
   speed: 2.3,
-  damage: 15,
+  damage: 16,
   range: 2.8,
-  rate: 0.8,
+  rate: 0.85,
   damageType: 'arcane',
   air: true,
   ground: true,
@@ -685,7 +690,7 @@ HeroDefs.vex = {
     cast(game, hero, x, z) {
       const ap = hero.stats.abilityPower;
       const pts = roadPoints(game, x, z, 1.6, mineCount(hero), 0.75);
-      const blast = { damage: 65 * ap, type: 'arcane', splash: 1.1, splashFalloff: 0.55, source: hero, statuses: [{ id: 'vulnerable', amount: 0.15, duration: 3 }] };
+      const blast = { damage: 75 * ap, type: 'arcane', splash: 1.1, splashFalloff: 0.55, source: hero, statuses: [{ id: 'vulnerable', amount: 0.15, duration: 3 }] };
       pts.forEach((p, i) => {
         const delay = 0.15 + i * 0.07;
         game.fx('mineDrop', { from: { x: hero.x, y: hero.y + 0.8, z: hero.z }, to: { x: p.x, y: 0.12, z: p.z }, delay, color: VEX_COLOR });
@@ -714,7 +719,7 @@ HeroDefs.vex = {
     { level: 10, desc: '+1 void mine' },
   ],
   describe(hero) {
-    return [`Curse every 3rd bolt · implosion up to ${implodeCap(hero)} dmg`, `Void Mines: ${mineCount(hero)} mines of ${Math.round(65 * hero.stats.abilityPower)} dmg`];
+    return [`Curse every 3rd bolt · implosion up to ${implodeCap(hero)} dmg`, `Void Mines: ${mineCount(hero)} mines of ${Math.round(75 * hero.stats.abilityPower)} dmg`];
   },
 };
 
