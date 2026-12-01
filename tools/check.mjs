@@ -140,6 +140,21 @@ try {
 } catch (e) {
   err('meta/upgrades.js failed to load: ' + e.message);
 }
+try {
+  const { ACHIEVEMENTS } = await import('../src/meta/achievements.js');
+  const aids = new Set();
+  for (const a of ACHIEVEMENTS) {
+    if (aids.has(a.id)) err(`achievement ${a.id}: duplicate`);
+    aids.add(a.id);
+    if (!a.name || !a.desc || !a.icon) err(`achievement ${a.id}: needs name/desc/icon`);
+    if (!a.count && !a.result && !a.on) err(`achievement ${a.id}: no trigger (count/result/on)`);
+  }
+  const { Profile } = await import('../src/meta/Profile.js');
+  const p = Profile.load({ storage: null });
+  if (!(p.maxStars() > 0)) warn('profile: maxStars() is 0');
+} catch (e) {
+  err('meta/achievements.js or Profile.js failed: ' + e.message);
+}
 
 for (const w of warns) console.log('warn:', w);
 for (const e of errors) console.log('ERROR:', e);
