@@ -21,8 +21,8 @@ export const TAU = Math.PI * 2;
  * Zone visual spec: the generic zone renderer (disc + glowing rim) gets a DIMMED colour so big
  * hero/spell areas read as a subtle outline, while heroFx draws the real effect in `fx` (bright).
  */
-export function zv(kind, color, extra = null) {
-  const v = { kind, color: dimHex(color, 0.42), fx: color };
+export function zv(kind, color, extra = null, dim = 0.42) {
+  const v = { kind, color: dimHex(color, dim), fx: color };
   return extra ? Object.assign(v, extra) : v;
 }
 

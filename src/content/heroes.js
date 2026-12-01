@@ -426,7 +426,7 @@ HeroDefs.seraphine = {
             duration: 2.6,
             interval: 0.4,
             source: hero,
-            visual: zv('emberWake', SERA_COLOR),
+            visual: zv('emberWake', SERA_COLOR, null, 0.18),
             onEnemy(e, zone, g) {
               g.applyStatus(e, 'burn', burn, hero);
             },
@@ -689,7 +689,8 @@ HeroDefs.vex = {
     radius: 1.6,
     cast(game, hero, x, z) {
       const ap = hero.stats.abilityPower;
-      const pts = roadPoints(game, x, z, 1.6, mineCount(hero), 0.75);
+      const n = mineCount(hero);
+      const pts = roadPoints(game, x, z, 1.6, n, Math.min(0.75, 3.2 / n + 0.1));
       const blast = { damage: 75 * ap, type: 'arcane', splash: 1.1, splashFalloff: 0.55, source: hero, statuses: [{ id: 'vulnerable', amount: 0.15, duration: 3 }] };
       pts.forEach((p, i) => {
         const delay = 0.15 + i * 0.07;

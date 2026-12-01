@@ -433,12 +433,12 @@ FxHandlers.frostNova = (fx, d) => {
   flash(fx, d.x, 0.3, d.z, r * 0.8, '#e1f5fe', 0.35, 0.6);
   fx.sparks.emit({ x: d.x, y: 0.3, z: d.z, count: 80, color: '#ffffff', color2: c, size: 0.2, life: 1, speed: r * 2.8, up: 0.35, upBias: 0.1, drag: 3 });
   // frost decal
-  const decal = new THREE.Mesh(unitDisc(), solidM('#e8f8ff', 0.45));
+  const decal = new THREE.Mesh(unitDisc(), solidM('#d6f2ff', 0.3));
   decal.position.set(d.x, 0.035, d.z);
   fx.addTransient(decal, dur + 0.8, (o, t) => {
     const tt = t * (dur + 0.8);
     o.scale.setScalar(r * Math.min(1, tt * 5));
-    o.material.opacity = 0.45 * (tt > dur ? 1 - (tt - dur) / 0.8 : 1);
+    o.material.opacity = 0.3 * (tt > dur ? 1 - (tt - dur) / 0.8 : 1);
   });
   // ice spikes erupting and shattering when the freeze ends
   const im = cachedMat('novaIce', () => mat('#e1f5fe', { emissive: '#4fc3f7', emissiveIntensity: 0.7, roughness: 0.15, transparent: true, opacity: 0.9 }));
@@ -591,8 +591,8 @@ FxHandlers.overcharge = (fx, d) => {
 FxHandlers.healLight = (fx, d) => {
   const c = d.color || '#fff59d';
   const r = d.radius ?? 3;
-  pillar(fx, d.x, d.z, 0.9, 9, c, 1.6, 0.6);
-  pillar(fx, d.x, d.z, 0.35, 9, '#ffffff', 1.2, 0.7);
+  pillar(fx, d.x, d.z, 0.55, 7, c, 1.6, 0.5);
+  pillar(fx, d.x, d.z, 0.2, 7, '#ffffff', 1.2, 0.6);
   wave(fx, d.x, d.z, r, c, 0.8);
   wave(fx, d.x, d.z, r * 0.7, '#ffffff', 0.6, { thin: true });
   fx.sparks.emit({ x: d.x, y: 0.3, z: d.z, count: 50, color: '#ffffff', color2: c, size: 0.18, life: 1.6, speed: 1.4, dir: { x: 0, y: 1, z: 0 }, cone: 0.9, gravity: -0.8, drag: 0.6, spread: 0.8 });
@@ -742,7 +742,7 @@ GameEventFx.spellCast = (fx, { def, x, z }) => {
 const flameOpt = P({ x: 0, y: 0, z: 0, count: 1, color: '#fff3c4', color2: '#ff3d00', size: 0.22, life: 0.55, speed: 0.8, dir: { x: 0, y: 1, z: 0 }, cone: 0.5, gravity: -0.8, drag: 1.5, grow: 0.6 });
 const snowOpt = P({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#b3e5fc', size: 0.1, life: 1, speed: 1.6, dir: { x: 1, y: -0.2, z: 0 }, cone: 0.4, drag: 0.4 });
 const mistOpt = P({ x: 0, y: 0, z: 0, count: 1, color: '#e3f2fd', color2: '#90caf9', size: 0.6, life: 1.6, speed: 0.4, drag: 1, grow: 1.2, gravity: -0.05 });
-const gasOpt = P({ x: 0, y: 0, z: 0, count: 1, color: '#aed581', color2: '#33691e', size: 0.75, life: 2.2, speed: 0.25, drag: 0.8, grow: 1.4, gravity: -0.08 });
+const gasOpt = P({ x: 0, y: 0, z: 0, count: 1, color: '#8bc34a', color2: '#33691e', size: 0.85, life: 2.2, speed: 0.25, drag: 0.8, grow: 1.4, gravity: -0.08 });
 const bubbleOpt = P({ x: 0, y: 0, z: 0, count: 1, color: '#ccff90', color2: '#64dd17', size: 0.12, life: 1.1, speed: 0.6, dir: { x: 0, y: 1, z: 0 }, cone: 0.3, drag: 0.6 });
 const emberOpt = P({ x: 0, y: 0, z: 0, count: 1, color: '#ffcc80', color2: '#ff3d00', size: 0.09, life: 1, speed: 0.6, dir: { x: 0, y: 1, z: 0 }, cone: 0.6, drag: 0.5 });
 const voidOpt = P({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#b388ff', size: 0.13, life: 0.6, speed: 2, dir: { x: 1, y: 0, z: 0 }, cone: 0.05, drag: 0.2 });
@@ -761,16 +761,16 @@ const ZONE_VIS = {
   tempest: {
     create(fx, z) {
       const g = new THREE.Group();
-      const m = new THREE.MeshStandardMaterial({ color: '#37474f', emissive: z.visual.fx || '#ffe95c', emissiveIntensity: 0, roughness: 1, flatShading: true, transparent: true, opacity: 0.92 });
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * TAU;
-        const rr = i === 0 ? 0 : z.radius * rand(0.35, 0.75);
+      const m = new THREE.MeshStandardMaterial({ color: '#2b3138', emissive: z.visual.fx || '#ffe95c', emissiveIntensity: 0, roughness: 1, flatShading: true, transparent: true, opacity: 0.85 });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU;
+        const rr = i === 0 ? 0 : z.radius * rand(0.25, 0.45);
         const puff = new THREE.Mesh(unitIco(), m);
-        puff.position.set(Math.cos(a) * rr, rand(-0.1, 0.15), Math.sin(a) * rr);
-        puff.scale.set(rand(0.55, 0.8), rand(0.35, 0.5), rand(0.55, 0.8));
+        puff.position.set(Math.cos(a) * rr, rand(-0.08, 0.12), Math.sin(a) * rr);
+        puff.scale.set(rand(0.32, 0.48), rand(0.18, 0.28), rand(0.32, 0.48));
         g.add(puff);
       }
-      g.position.set(z.x, 2.5, z.z);
+      g.position.set(z.x, 2.3, z.z);
       g.userData.mat = m;
       return g;
     },
@@ -780,8 +780,8 @@ const ZONE_VIS = {
       const k = life < 0.1 ? life / 0.1 : life > 0.85 ? (1 - life) / 0.15 : 1;
       g.scale.setScalar(0.4 + 0.6 * k);
       g.rotation.y += dt * 0.4;
-      g.userData.mat.opacity = 0.92 * k;
-      g.userData.mat.emissiveIntensity = Math.max(0, (st.stormFlash || 0) * 1.1);
+      g.userData.mat.opacity = 0.85 * k;
+      g.userData.mat.emissiveIntensity = Math.max(0, (st.stormFlash || 0) * 0.45);
       for (let i = rateCount(60 * z.radius, dt); i > 0; i--) {
         const a = rand(0, TAU);
         const r = Math.sqrt(Math.random()) * z.radius;
@@ -832,7 +832,7 @@ const ZONE_VIS = {
     },
     update(fx, g, z, dt) {
       const life = z.age / z.duration;
-      for (let i = rateCount(14 * (1 - life * 0.7), dt); i > 0; i--) {
+      for (let i = rateCount(24 * (1 - life * 0.7), dt); i > 0; i--) {
         const a = rand(0, TAU);
         const r = Math.sqrt(Math.random()) * z.radius * 0.9;
         flameOpt.x = z.x + Math.cos(a) * r;
@@ -1068,13 +1068,25 @@ const ZONE_VIS = {
     },
   },
   miasma: {
-    create() {
-      return null;
+    create(fx, z) {
+      const g = new THREE.Group();
+      const pool = new THREE.Mesh(unitDisc(), solidM('#558b2f', 0));
+      pool.scale.setScalar(z.radius);
+      pool.position.y = 0.033;
+      const glowRing = new THREE.Mesh(unitRing(), addM((z.visual.fx || z.visual.color) || '#8cff5a', 0));
+      glowRing.scale.setScalar(z.radius);
+      glowRing.position.y = 0.04;
+      g.add(pool, glowRing);
+      g.position.set(z.x, 0, z.z);
+      g.userData = { pool, glowRing };
+      return g;
     },
     update(fx, g, z, dt) {
       const life = z.age / z.duration;
-      const k = life > 0.85 ? (1 - life) / 0.15 : 1;
-      for (let i = rateCount(z.radius * z.radius * 4.5 * k, dt); i > 0; i--) {
+      const k = life > 0.85 ? (1 - life) / 0.15 : Math.min(1, z.age * 3);
+      g.userData.pool.material.opacity = 0.3 * k;
+      g.userData.glowRing.material.opacity = (0.25 + 0.1 * Math.sin(fx.time * 3)) * k;
+      for (let i = rateCount(z.radius * z.radius * 9 * k, dt); i > 0; i--) {
         const a = rand(0, TAU);
         const r = Math.sqrt(Math.random()) * z.radius * 0.85;
         gasOpt.x = z.x + Math.cos(a) * r;
@@ -1091,10 +1103,16 @@ const ZONE_VIS = {
         fx.sparks.emit(bubbleOpt);
       }
     },
+    dispose(g) {
+      g.userData.pool.material.dispose();
+      g.userData.glowRing.material.dispose();
+    },
   },
   sentinel: {
     create(fx, z) {
-      return makeSentinel((z.visual.fx || z.visual.color) || '#80d8ff');
+      const g = makeSentinel((z.visual.fx || z.visual.color) || '#80d8ff');
+      g.position.set(z.x, 8, z.z);
+      return g;
     },
     update(fx, g, z, dt) {
       const u = g.userData;
@@ -1125,18 +1143,20 @@ const ZONE_VIS = {
       const c = (z.visual.fx || z.visual.color) || '#b388ff';
       const core = new THREE.Mesh(unitSphere(), cachedMat('bhCore', () => new THREE.MeshBasicMaterial({ color: '#05000a' })));
       core.scale.setScalar(0.32);
-      const rim = new THREE.Mesh(unitSphere(), addM(c, 0.45));
-      rim.scale.setScalar(0.42);
-      const disc = new THREE.Mesh(geo('bhDisc', () => new THREE.RingGeometry(0.45, 1.25, 48, 1).rotateX(-Math.PI / 2)), addM(c, 0.5));
-      const disc2 = new THREE.Mesh(geo('bhDisc2', () => new THREE.RingGeometry(0.4, 0.8, 40, 1).rotateX(-Math.PI / 2)), addM('#ffffff', 0.35));
+      // event-horizon glow: a camera-facing ring around the black core (keeps the centre black)
+      const rim = new THREE.Mesh(geo('bhRim', () => new THREE.RingGeometry(0.3, 0.52, 40)), addM(c, 0.8));
+      const disc = new THREE.Mesh(geo('bhDisc', () => new THREE.RingGeometry(0.45, 1.15, 48, 1).rotateX(-Math.PI / 2)), addM('#7c4dff', 0.28));
+      const disc2 = new THREE.Mesh(geo('bhDisc2', () => new THREE.RingGeometry(0.42, 0.62, 40, 1).rotateX(-Math.PI / 2)), addM('#e1bee7', 0.3));
+      const swirl = new THREE.Mesh(geo('bhSwirl', () => new THREE.RingGeometry(0.7, 0.78, 40, 1, 0, Math.PI * 1.2).rotateX(-Math.PI / 2)), addM(c, 0.45));
+      swirl.rotation.x = 0.35;
       disc.rotation.x = 0.35;
       disc2.rotation.x = 0.35;
-      const lens = new THREE.Mesh(thinRing(), addM(c, 0.5));
+      const lens = new THREE.Mesh(thinRing(), addM(c, 0.3));
       lens.scale.setScalar(z.radius);
       lens.position.y = -0.56;
-      g.add(core, rim, disc, disc2, lens);
+      g.add(core, rim, disc, disc2, swirl, lens);
       g.position.set(z.x, 0.6, z.z);
-      g.userData = { core, rim, disc, disc2, lens };
+      g.userData = { core, rim, disc, disc2, swirl, lens };
       return g;
     },
     update(fx, g, z, dt) {
@@ -1148,7 +1168,9 @@ const ZONE_VIS = {
       u.lens.scale.setScalar(z.radius / Math.max(0.02, k));
       u.disc.rotation.y += dt * 4;
       u.disc2.rotation.y -= dt * 6;
-      u.rim.scale.setScalar(0.42 + Math.sin(fx.time * 12) * 0.03);
+      u.swirl.rotation.y += dt * 7;
+      u.rim.quaternion.copy(fx.camera.quaternion);
+      u.rim.scale.setScalar(1 + Math.sin(fx.time * 12) * 0.06);
       // matter spiralling in
       for (let i = rateCount(40, dt); i > 0; i--) {
         const a = rand(0, TAU);
@@ -1168,7 +1190,7 @@ const ZONE_VIS = {
     },
     dispose(g) {
       const u = g.userData;
-      for (const k of ['rim', 'disc', 'disc2', 'lens']) u[k].material.dispose();
+      for (const k of ['rim', 'disc', 'disc2', 'swirl', 'lens']) u[k].material.dispose();
     },
   },
 };
@@ -1411,7 +1433,7 @@ FxModules.push({
   dispose(fx) {
     const st = fx.state.heroFx;
     if (!st) return;
-    for (const o of [st.reticle, ...st.runes, st.clock]) {
+    for (const o of [st.reticle, ...st.runes, st.clock, ...(st.overRings || [])]) {
       if (!o) continue;
       fx.scene.remove(o);
       o.traverse((m) => {
@@ -1475,8 +1497,7 @@ FxModules.push({
         position: 'absolute',
         inset: '0',
         pointerEvents: 'none',
-        background: 'radial-gradient(ellipse at center, rgba(90,120,255,0.05) 35%, rgba(60,80,220,0.32) 100%)',
-        mixBlendMode: 'screen',
+        background: 'radial-gradient(ellipse at center, rgba(110,140,255,0.07) 30%, rgba(50,70,210,0.38) 100%)',
         opacity: '0',
         zIndex: '1',
       });
@@ -1509,10 +1530,29 @@ FxModules.push({
         fx.sparks.emit(timeOpt);
       }
     }
-    // ---- Overcharge: crackling towers
-    if (now < st.overUntil && dt > 0) {
+    // ---- Overcharge: pulsing rune rings under every tower + crackling sparks
+    const over = now < st.overUntil;
+    if (!st.overRings) st.overRings = [];
+    let ri = 0;
+    if (over) {
+      const fade = Math.min(1, (st.overUntil - now) * 2);
       for (const t of g.towers) {
-        if (Math.random() > dt * 6) continue;
+        let r = st.overRings[ri];
+        if (!r) {
+          r = st.overRings[ri] = new THREE.Mesh(unitRing(), addM('#80deea', 0.7));
+          fx.scene.add(r);
+        }
+        r.visible = true;
+        r.position.set(t.x, 0.06, t.z);
+        r.scale.setScalar(0.48 + 0.04 * Math.sin(fx.time * 8 + ri));
+        r.material.opacity = (0.45 + 0.3 * Math.sin(fx.time * 10 + ri * 1.3)) * fade;
+        ri++;
+      }
+    }
+    for (let i = ri; i < st.overRings.length; i++) st.overRings[i].visible = false;
+    if (over && dt > 0) {
+      for (const t of g.towers) {
+        if (Math.random() > dt * 12) continue;
         overOpt.x = t.x + rand(-0.3, 0.3);
         overOpt.y = rand(0.4, 1.1);
         overOpt.z = t.z + rand(-0.3, 0.3);
