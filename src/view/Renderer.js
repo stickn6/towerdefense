@@ -12,8 +12,8 @@ import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
  *
  * Quality:
  *   low    — no post-processing (direct render with the canvas' native MSAA), no shadows, DPR 1
- *   medium — bloom + colour grade/vignette + FXAA, shadows, DPR <= 1.25
- *   high   — bloom + colour grade/vignette, 4x MSAA render target, shadows, DPR <= 1.75
+ *   medium — half-res bloom + colour grade/vignette + FXAA, shadows (map refreshed at 30Hz), DPR <= 1.25
+ *   high   — bloom + colour grade/vignette, 4x MSAA render target, shadows, DPR <= 1.5
  *
  * Chain: RenderPass (linear HDR) -> UnrealBloom -> OutputPass (ACES tone map + sRGB)
  *        -> Grade (contrast, saturation, split-tone, vignette, screen flash, damage pulse, aberration, dither)
@@ -100,10 +100,14 @@ const GradeShader = {
     }`,
 };
 
+/**
+ * dpr: max pixel ratio · msaa: render-target samples · bloomScale: bloom mip-chain resolution factor
+ * shadowEvery: re-render the shadow map every N frames (moving shadows at 30Hz are indistinguishable)
+ */
 const QUALITY = {
-  low: { dpr: 1, post: false, shadows: false, msaa: 0, fxaa: false },
-  medium: { dpr: 1.25, post: true, shadows: true, msaa: 0, fxaa: true },
-  high: { dpr: 1.75, post: true, shadows: true, msaa: 4, fxaa: false },
+  low: { dpr: 1, post: false, shadows: false, msaa: 0, fxaa: false, bloomScale: 0.5, shadowEvery: 1 },
+  medium: { dpr: 1.25, post: true, shadows: true, msaa: 0, fxaa: true, bloomScale: 0.5, shadowEvery: 2 },
+  high: { dpr: 1.5, post: true, shadows: true, msaa: 4, fxaa: false, bloomScale: 1, shadowEvery: 1 },
 };
 
 export class Renderer {
@@ -190,6 +194,11 @@ export class Renderer {
     composer.addPass(this.renderPass);
     const b = this.bloomParams;
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), b.strength, b.radius, b.threshold + this.bloomBias);
+    if (Q.bloomScale !== 1) {
+      // cheaper bloom: run the bright-pass + blur mip chain at reduced resolution (it is a blur anyway)
+      const setSize = this.bloom.setSize.bind(this.bloom);
+      this.bloom.setSize = (w, h) => setSize(Math.max(2, Math.round(w * Q.bloomScale)), Math.max(2, Math.round(h * Q.bloomScale)));
+    }
     composer.addPass(this.bloom);
     composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);
@@ -283,6 +292,13 @@ export class Renderer {
     const dt = Math.min(0.1, Math.max(0, (now - this._last) / 1000));
     this._last = now;
     this._time += dt;
+    const Q = QUALITY[this.quality];
+    const sm = this.renderer.shadowMap;
+    if (sm.enabled && Q.shadowEvery > 1) {
+      sm.autoUpdate = false;
+      this._frame = (this._frame || 0) + 1;
+      if (this._frame % Q.shadowEvery === 0) sm.needsUpdate = true;
+    } else sm.autoUpdate = true;
     if (this.composer) {
       const u = this.grade.uniforms;
       if (this._flash > 0) this._flash = Math.max(0, this._flash - dt * this._flashDecay * Math.max(0.35, this._flash));

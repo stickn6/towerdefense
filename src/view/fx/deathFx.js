@@ -114,6 +114,7 @@ function ghostify(model) {
 }
 
 const WHITE = new THREE.Color('#ffffff');
+const HOT_GLOW = new THREE.Color('#ff9a3c');
 
 export function bossDeath(fx, e) {
   const size = e.size || 2.5;
@@ -125,10 +126,10 @@ export function bossDeath(fx, e) {
 
   // instant beat: flash + shake + chromatic kick
   fx.shake(0.75);
-  fx.flashScreen('#ffffff', 0.35);
+  fx.flashScreen('#ffffff', 0.18);
   if (!fx.quiet) ScreenFx.aberrate(0.012);
-  fx.light(x, y + 1, z, '#ffffff', 6, 8, 0.6);
-  flare(fx, x, y + 0.6, z, 1.2 + size * 0.3, color, 0.4, true, 1.6);
+  fx.light(x, y + 1, z, '#ffffff', 3, 6, 0.6);
+  flare(fx, x, y + 0.6, z, 0.6 + size * 0.2, color, 0.35, true, 1.3);
   shockwave(fx, x, z, size * 1.6, '#ffffff', 0.5);
 
   // 1) white-hot ghost of the boss shaking apart
@@ -159,8 +160,9 @@ export function bossDeath(fx, e) {
         o.scale.set(s, s * (1 - k * 0.12), s);
         for (const m of mats) {
           if (m.emissive) {
-            m.emissive.copy(m.userData.e0).lerp(WHITE, Math.min(1, t * 1.6));
-            m.emissiveIntensity = m.userData.i0 + k * 3.2;
+            m.emissive.copy(m.userData.e0).lerp(HOT_GLOW, Math.min(1, t * 1.4));
+            if (t > 0.75) m.emissive.lerp(WHITE, (t - 0.75) * 4);
+            m.emissiveIntensity = m.userData.i0 * (1 - k) + 0.25 + k * 1.4 + Math.sin(t * 60) * 0.08;
           } else if (m.color && m.userData.c0) m.color.copy(m.userData.c0).lerp(WHITE, t);
           m.opacity = m.userData.o0 * (t > 0.85 ? 1 - (t - 0.85) / 0.15 : 1);
         }
@@ -175,16 +177,16 @@ export function bossDeath(fx, e) {
   }
 
   // 2) light rays bursting out
-  const rays = fx.spawn('rays', charge + 0.35, (o, t, dt) => {
+  const rays = fx.spawn('rays', charge + 0.3, (o, t, dt) => {
     const k = Math.min(1, t * 1.25);
-    o.scale.setScalar(size * (0.6 + 2.6 * k * k));
+    o.scale.setScalar(size * (0.35 + 0.9 * k * k));
     o.rotation.y += dt * 0.8;
-    o.material.uniforms.uOpacity.value = t < 0.75 ? 0.25 + 0.75 * k : (1 - t) / 0.25;
+    o.material.uniforms.uOpacity.value = (t < 0.8 ? 0.15 + 0.45 * k : 0.6 * (1 - t) / 0.2) * (0.85 + Math.random() * 0.15);
   });
   rays.position.set(x, y + 0.2, z);
-  rays.material.uniforms.uColor.value.copy(rgb(color)).lerp(WHITE, 0.55);
-  rays.material.uniforms.uBright.value = 2.2;
-  rays.material.uniforms.uOpacity.value = 0.2;
+  rays.material.uniforms.uColor.value.copy(rgb(color)).lerp(WHITE, 0.3);
+  rays.material.uniforms.uBright.value = 1.3;
+  rays.material.uniforms.uOpacity.value = 0.15;
 
   // 3) chain of explosions bursting from the body
   const n = 7;
@@ -196,39 +198,39 @@ export function bossDeath(fx, e) {
       const ex = x + Math.cos(a) * r;
       const ez = z + Math.sin(a) * r;
       const ey = y + rand(0, 0.6) * size * 0.4;
-      explosion(fx, ex, ey, ez, rand(0.6, 0.95), i % 2 ? color : '#ff9a3c', { noShake: true, smoke: 0.5, noDecal: true });
+      explosion(fx, ex, ey, ez, rand(0.45, 0.75), i % 2 ? color : '#ff9a3c', { noShake: true, smoke: 0.4, noDecal: true, light: false });
       fx.shake(0.12);
     });
   }
   // glowing ground under the boss while it charges
-  groundGlow(fx, x, z, size * 1.1, color, charge + 0.3, { opacity: 0.6, grow: true, bright: 1.6 });
+  groundGlow(fx, x, z, size * 1.1, color, charge + 0.3, { opacity: 0.3, grow: true, bright: 1.2 });
 
   // 4) the final blast (slow motion)
   fx.after(charge, () => {
     fx.slowMo(1.5, 0.3);
-    fx.flashScreen('#fff8e8', 0.55);
+    fx.flashScreen('#fff8e8', 0.3);
     if (!fx.quiet) ScreenFx.aberrate(0.016);
     fx.shake(1);
-    fx.light(x, y + 1.5, z, '#fff3e0', 10, 12, 1.2);
-    explosion(fx, x, y + 0.2, z, 2.6, color, { noShake: true, smoke: 2 });
-    fireball(fx, x, y + 0.3, z, size * 0.9, '#ffb74d', 1.1);
-    flare(fx, x, y + 0.8, z, 2.5 + size * 0.5, '#fff3e0', 0.6, true, 1.8);
+    fx.light(x, y + 1.5, z, '#fff3e0', 5, 8, 1.2);
+    explosion(fx, x, y + 0.2, z, 2.2, color, { noShake: true, smoke: 1.5 });
+    fireball(fx, x, y + 0.3, z, size * 0.55, '#ff9a3c', 1.1);
+    flare(fx, x, y + 0.8, z, 1.2 + size * 0.3, '#fff3e0', 0.45, true, 1.3);
     // expanding shock dome
-    const dome = fx.spawn('dome', 0.9, (o, t) => {
+    const dome = fx.spawn('dome', 0.8, (o, t) => {
       const k = 1 - (1 - t) * (1 - t);
-      o.scale.set(size * (0.4 + 2.6 * k), size * (0.3 + 1.6 * k), size * (0.4 + 2.6 * k));
-      o.material.uniforms.uOpacity.value = 1 - t;
+      o.scale.set(size * (0.4 + 1.8 * k), size * (0.3 + 0.9 * k), size * (0.4 + 1.8 * k));
+      o.material.uniforms.uOpacity.value = 0.55 * (1 - t);
     });
     dome.position.set(x, 0, z);
-    dome.material.uniforms.uColor.value.copy(rgb(color)).lerp(WHITE, 0.4);
-    dome.material.uniforms.uBright.value = 1.8;
+    dome.material.uniforms.uColor.value.copy(rgb(color)).lerp(WHITE, 0.3);
+    dome.material.uniforms.uBright.value = 1.2;
     shockwave(fx, x, z, size * 3.2, '#ffffff', 0.8);
     fx.after(0.08, () => shockwave(fx, x, z, size * 2.4, color, 0.9));
     fx.after(0.18, () => ring(fx, x, z, size * 4, color, 1.1, 0.07));
     // slow, floating sparks (they drift in the slow motion) + hot embers + soul swarm
-    fx.sparks.emit({ x, y: y + 0.4, z, count: 120, color: '#ffffff', color2: color, size: 0.16, life: 2.4, speed: 6, up: 0.9, upBias: 0.3, gravity: 1.2, drag: 1.1, shape: 'star', bright: 2 });
+    fx.sparks.emit({ x, y: y + 0.4, z, count: 90, color: '#ffffff', color2: color, size: 0.13, life: 2.4, speed: 6, up: 0.9, upBias: 0.3, gravity: 1.2, drag: 1.1, shape: 'star', bright: 1.5 });
     fx.sparks.emit({ x, y: y + 0.3, z, count: 80, color: '#fff3c4', color2: '#ff6d00', size: 0.11, life: 1.8, speed: 8, up: 1, upBias: 0.4, gravity: 5, drag: 0.8, shape: 'ember', bright: 2 });
-    fx.sparks.emit({ x, y: y + 0.5, z, count: 24, color: '#f0fbff', color2: '#7fd8ff', size: 0.26, life: 2.6, speed: 1.4, dir: { x: 0, y: 1, z: 0 }, cone: 1.2, gravity: -0.8, drag: 0.8, bright: 1.4, fadeIn: 0.25 });
+    fx.sparks.emit({ x, y: y + 0.5, z, count: 18, color: '#f0fbff', color2: '#7fd8ff', size: 0.2, life: 2.6, speed: 1.4, dir: { x: 0, y: 1, z: 0 }, cone: 1.2, gravity: -0.8, drag: 0.8, bright: 1.1, fadeIn: 0.25 });
     fx.smoke.emit({ x, y: y + 0.2, z, count: 30, color: dark(color, 0.5), color2: '#1d1a18', size: 0.9, life: 2.6, speed: 2.2, spread: size * 0.4, up: 0.6, upBias: 0.5, gravity: -0.5, drag: 1.4, grow: 1.6, shape: 'smoke', fadeIn: 0.2 });
     fx.smoke.emit({ x, y: y + 0.2, z, count: 40, color, color2: dark(color, 0.35), size: 0.13, life: 1.6, speed: 6, up: 1.3, upBias: 0.6, gravity: 9, drag: 0.5, shape: 'chunk' });
     if (!e.flying) fx.decals.add(x, z, size * 1.1, '#120e0b', 0, 14, 0.75);
@@ -264,7 +266,7 @@ function trackCombo(fx, e) {
   if (!tier || fx.quiet || fx.settings.damageNumbers === false) return;
   const [, word, color] = tier;
   const y = yOf(e) + 0.9;
-  fx.text.spawn(e.x, y, e.z, '', { cls: 'combo', html: `${word} <b>x${st.n}</b>`, color, glow: color, size: 20 + Math.min(14, st.n / 6) });
+  fx.text.spawn(e.x, y, e.z, '', { cls: 'combo', html: `<i>${word}</i><b>×${st.n}</b>`, color, glow: color, size: 17 + Math.min(9, st.n / 10) });
   fx.sparks.emit({ x: e.x, y: y - 0.3, z: e.z, count: 12, color: '#ffffff', color2: color, size: 0.14, life: 0.6, speed: 2.6, drag: 2.5, shape: 'star', bright: 1.8 });
 }
 

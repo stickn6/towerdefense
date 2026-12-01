@@ -26,9 +26,10 @@ const CSS = `
 .fxt-gold .fxt-ic { display:inline-block; width:0.82em; height:0.82em; margin-right:0.18em; border-radius:50%;
   vertical-align:-0.08em; background: radial-gradient(circle at 35% 30%, #fff8c4 0 18%, #ffd54f 35%, #e0a000 75%, #9c6b00 100%);
   box-shadow: 0 1px 0 #5d4000, inset 0 0 0 1px rgba(120,80,0,0.6); }
-.fxt-combo { font-size:22px; font-style:italic; letter-spacing:0.04em; text-transform:uppercase;
+.fxt-combo { font-size:22px; font-style:italic; letter-spacing:0.04em;
   text-shadow: 0 3px 0 rgba(0,0,0,0.6), 0 0 4px #000, 0 0 16px var(--glow, #ff9100); }
-.fxt-combo b { font-size:1.35em; margin-left:0.12em; }
+.fxt-combo i { font-style:inherit; text-transform:uppercase; }
+.fxt-combo b { font-size:1.3em; margin-left:0.14em; }
 .fxt-status { font-weight:800; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; opacity:0.95; }
 .fxt-info { font-weight:800; }
 .fxt-big { font-size:30px; letter-spacing:0.06em; text-transform:uppercase;

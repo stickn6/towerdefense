@@ -317,10 +317,10 @@ const SHELL_FS = /* glsl */ `
   void main() {
     float a;
     if (uMode > 0.5) {
-      a = (1.0 - smoothstep(0.0, 1.0, vLen)) * 1.2;
+      a = pow(1.0 - smoothstep(0.0, 1.0, vLen), 1.6) * 0.9;
     } else {
       float f = 1.0 - abs(dot(normalize(vN), vV));
-      a = pow(f, 2.5) * 1.3 + 0.04;
+      a = pow(f, 3.0) * 1.1 + 0.02;
     }
     gl_FragColor = vec4(uColor * uBright, clamp(a, 0.0, 1.0) * uOpacity);
     ${OUT}
