@@ -17,6 +17,11 @@ import './styles/hud.css';
  * Used by screens/HUD:      ui.go(name, params), ui.back(), ui.play(levelId, opts, returnTo), ui.toast(text, kind),
  *                           ui.sfx(name), ui.modals, ui.layers, ui.tooltip, ui.app
  * Emits on app.bus:         'screen' { name, params }
+ * Listens on app.bus:       levelStarted levelExited gameResult toast achievement selectionChanged modeChanged
+ *                           speedChanged pauseChanged
+ * UI sound names (app.audio.play): click hover open error warning upgrade sell achievement victory defeat star
+ * Screens: title campaign endless heroes spells upgrades codex achievements records settings credits
+ *          (+ modals: level detail, daily challenge, random map, pause, settings, pickers, welcome)
  */
 export class UI {
   constructor(app) {
