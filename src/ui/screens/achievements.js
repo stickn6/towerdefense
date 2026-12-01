@@ -3,6 +3,7 @@ import { ACHIEVEMENTS } from '../../meta/achievements.js';
 import { shell } from './shell.js';
 import { bar, segmented } from '../components/widgets.js';
 import { formatNumber } from '../format.js';
+import { titleCase } from '../glossary.js';
 
 /**
  * Progress of an achievement if its definition (or the tracker) exposes one:
@@ -56,29 +57,38 @@ export function achievementsScreen(ui) {
       const got = !!p.data.achievements[a.id];
       return filter === 'all' || (filter === 'done' ? got : !got);
     }).sort((a, b) => !!p.data.achievements[b.id] - !!p.data.achievements[a.id]);
+    const card = (a) => {
+      const at = p.data.achievements[a.id];
+      const hidden = a.hidden && !at;
+      const prog = !at && !hidden ? achievementProgress(app, a) : null;
+      return h(
+        'div.ach-card' + (at ? '.done' : '') + (hidden ? '.hidden' : ''),
+        null,
+        h('div.ach-card-icon', null, hidden ? '❔' : a.icon || '🏆'),
+        h(
+          'div.ach-card-text',
+          null,
+          h('div.ach-card-name', null, hidden ? 'Hidden feat' : a.name),
+          h('div.ach-card-desc', null, hidden ? 'Keep playing to discover this achievement.' : a.desc),
+          prog ? h('div.ach-prog', null, bar(prog.frac, 'gold'), h('span.ach-prog-t', null, prog.text)) : null,
+          at ? h('div.ach-date', null, `Unlocked ${new Date(at).toLocaleDateString()}`) : null,
+        ),
+        a.reward?.stars ? h('div.ach-card-reward' + (at ? '.got' : ''), { tip: 'Reward' }, `+${a.reward.stars}★`) : null,
+      );
+    };
+    if (!list.length) {
+      mount(grid, h('p.muted', null, 'Nothing here yet.'));
+      return;
+    }
+    const cats = [];
+    for (const a of list) if (!cats.includes(a.category || '')) cats.push(a.category || '');
+    if (cats.length <= 1) {
+      mount(grid, list.map(card));
+      return;
+    }
     mount(
       grid,
-      list.length
-        ? list.map((a) => {
-            const at = p.data.achievements[a.id];
-            const hidden = a.hidden && !at;
-            const prog = !at && !hidden ? achievementProgress(app, a) : null;
-            return h(
-              'div.ach-card' + (at ? '.done' : '') + (hidden ? '.hidden' : ''),
-              null,
-              h('div.ach-card-icon', null, hidden ? '❔' : a.icon || '🏆'),
-              h(
-                'div.ach-card-text',
-                null,
-                h('div.ach-card-name', null, hidden ? 'Hidden feat' : a.name),
-                h('div.ach-card-desc', null, hidden ? 'Keep playing to discover this achievement.' : a.desc),
-                prog ? h('div.ach-prog', null, bar(prog.frac, 'gold'), h('span.ach-prog-t', null, prog.text)) : null,
-                at ? h('div.ach-date', null, `Unlocked ${new Date(at).toLocaleDateString()}`) : null,
-              ),
-              a.reward?.stars ? h('div.ach-card-reward' + (at ? '.got' : ''), { tip: 'Reward' }, `+${a.reward.stars}★`) : null,
-            );
-          })
-        : h('p.muted', null, 'Nothing here yet.'),
+      cats.map((c) => h('section.ach-cat', null, h('div.sect-label', null, titleCase(c || 'General')), h('div.ach-cat-grid', null, list.filter((a) => (a.category || '') === c).map(card)))),
     );
   };
   render();

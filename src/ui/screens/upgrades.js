@@ -65,6 +65,7 @@ export function upgradesScreen(ui) {
 
   const upgradeCard = (u) => {
     const rank = p.upgradeRank(u.id);
+    const desc = textOf(u.desc, rank, u);
     const max = rank >= u.maxRank;
     const cost = max ? null : u.cost[rank] ?? u.cost[u.cost.length - 1];
     const reqOk = !u.requires || u.requires.every((r) => p.upgradeRank(r) > 0);
@@ -79,12 +80,12 @@ export function upgradesScreen(ui) {
             title: u.name,
             icon: u.icon,
             sub: `Rank ${rank}/${u.maxRank}`,
-            lines: [u.desc, u.cost.length ? `Costs: ${u.cost.slice(0, u.maxRank).map((c) => c + '★').join(' → ')}` : null].filter(Boolean),
+            lines: [desc, u.cost.length ? `Costs: ${u.cost.slice(0, u.maxRank).map((c) => c + '★').join(' → ')}` : null].filter(Boolean),
             foot: reqOk ? null : `Requires: ${reqNames.join(', ')}`,
           }),
       },
       h('div.upg-icon', null, u.icon || '⭐'),
-      h('div.upg-text', null, h('div.upg-name', null, u.name), h('div.upg-desc', null, u.desc), pips, !reqOk ? h('div.upg-req', null, `🔒 Requires ${reqNames.join(', ')}`) : null),
+      h('div.upg-text', null, h('div.upg-name', null, u.name), h('div.upg-desc', null, desc), pips, !reqOk ? h('div.upg-req', null, `🔒 Requires ${reqNames.join(', ')}`) : null),
       h(
         'button.btn.small.upg-buy' + (can ? '.primary' : ''),
         {
@@ -106,4 +107,16 @@ export function upgradesScreen(ui) {
 
   render();
   return { el };
+}
+
+/** desc may be a string or a function (rank, def) -> string */
+function textOf(v, rank, def) {
+  if (typeof v === 'function') {
+    try {
+      return String(v(rank, def) ?? '');
+    } catch {
+      return '';
+    }
+  }
+  return v || '';
 }

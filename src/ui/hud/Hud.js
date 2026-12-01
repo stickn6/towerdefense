@@ -233,7 +233,8 @@ export class Hud {
       return;
     }
     this.ui.sfx('click');
-    if (hero.def.ability?.targeting === 'self') {
+    const tg = hero.def.ability?.targeting;
+    if (tg === 'self' || tg === 'none') {
       g.heroAbility(hero.x, hero.z);
       return;
     }

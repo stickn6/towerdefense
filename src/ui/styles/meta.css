@@ -186,6 +186,9 @@
 .ach-summary .bar { flex: 1; height: 10px; }
 .ach-sum-n { font: 900 22px/1 var(--font-display); color: var(--gold); }
 .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; max-width: 1300px; margin: 0 auto; }
+.ach-grid:has(.ach-cat) { display: block; }
+.ach-cat { margin-bottom: 8px; }
+.ach-cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
 .ach-card { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; background: rgba(10, 14, 30, 0.75); border: 1px solid var(--line); animation: slideUp 0.35s ease both; }
 .ach-card.done { border-color: rgba(255, 207, 90, 0.45); background: linear-gradient(100deg, rgba(255, 190, 60, 0.14), rgba(10, 14, 30, 0.8) 60%); }
 .ach-card.hidden { opacity: 0.65; }
