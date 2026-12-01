@@ -87,12 +87,12 @@ export function waveBudget(n, difficulty = 1) {
 
 /** hp multiplier applied to every enemy of wave n */
 export function waveHpMul(n) {
-  return 1 + Math.max(0, n - 12) * 0.03 + Math.max(0, n - 30) * 0.08 + Math.max(0, n - 50) * 0.14;
+  return (1 + Math.max(0, n - 12) * 0.03 + Math.max(0, n - 30) * 0.08) * Math.pow(1.04, Math.max(0, n - 35));
 }
 
 /** target boss hp for a boss wave n */
 export function bossHpFor(n, difficulty = 1) {
-  return 1700 * difficulty * Math.pow(n / 10, 1.55);
+  return 1700 * difficulty * Math.pow(n / 10, 1.55) * Math.pow(1.04, Math.max(0, n - 35));
 }
 
 /**
@@ -233,16 +233,20 @@ export function composeWave(n, ctx, rng) {
   let delay = isBoss ? 5 : 0;
   const twin = E.twin && lanes > 1;
   const cap = Math.round(Math.min(70, 28 + n * 0.6) * (E.countMul > 1 ? 1.3 : 1));
-  // a crowd of small fry only gets so much tougher: whatever budget they cannot hold arrives as heavies
-  let overflow = 0;
-  const addHeavies = () => {
-    if (overflow <= 0) return;
-    const heavy = avail
-      .filter((id) => !ENEMIES[id].flying && supportCap(ENEMIES[id], n) === Infinity && !ENEMIES[id].stealth)
+  // a crowd of small fry only gets so much tougher: whatever budget they cannot hold arrives as the heaviest
+  // regular enemy of the same kind (flyers stay flyers), unless they already are the heaviest
+  const overflow = [0, 0]; // [ground, air]
+  const heaviest = (air) =>
+    avail
+      .filter((id) => !!ENEMIES[id].flying === air && supportCap(ENEMIES[id], n) === Infinity && !ENEMIES[id].stealth)
       .sort((a, b) => threatOf(ENEMIES[b]) - threatOf(ENEMIES[a]))[0];
-    if (!heavy || parts.some((pt) => pt.id === heavy && pt.heavy)) return;
-    parts.push({ id: heavy, budget: overflow, heavy: true });
-    overflow = 0;
+  const addHeavies = () => {
+    for (let k = 0; k < 2; k++) {
+      if (overflow[k] <= 0) continue;
+      const heavy = heaviest(k === 1);
+      if (heavy && !parts.some((pt) => pt.id === heavy && pt.heavy)) parts.push({ id: heavy, budget: overflow[k], heavy: true });
+      overflow[k] = 0;
+    }
   };
   for (let pi = 0; pi < parts.length; pi++) {
     const { id, budget: b } = parts[pi];
@@ -255,8 +259,8 @@ export function composeWave(n, ctx, rng) {
     if (count > cap) {
       let inflate = count / cap;
       const maxInflate = th < 2 ? 2.5 : th < 5 ? 4 : Infinity;
-      if (inflate > maxInflate && !parts[pi].heavy) {
-        overflow += ((inflate - maxInflate) * cap * th) / mulC;
+      if (inflate > maxInflate && !parts[pi].heavy && heaviest(!!def.flying) !== id) {
+        overflow[def.flying ? 1 : 0] += ((inflate - maxInflate) * cap * th) / mulC;
         inflate = maxInflate;
       }
       gMul *= inflate;

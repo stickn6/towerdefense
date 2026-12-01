@@ -9,7 +9,7 @@
  *   endlessDifficulty        budget multiplier (default 1 + world * 0.05; tuned per map below)
  *   unlockBonus              lets tougher enemies appear earlier (default world * 0.6)
  * Unlocks (Profile): the first three campaign levels of the world cleared.
- * Balance (tools/simulate.mjs endless --waves 150, skill 0.8): the bot falls around wave ~70 / 55 / 55 / 45 / 45
+ * Balance (tools/simulate.mjs endless --waves 150, skill 0.8): the bot falls around wave ~64 / 52 / 62 / 42 / 41
  * (w1e..w5e). Multi-lane maps share a long trunk road near the Core so one strong defense can cover it.
  *
  * World events of worlds 1-3 live in other modules; `events` is a getter that keeps only the registered ones, so
