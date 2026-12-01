@@ -3,16 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0f1a" />
+    <meta name="theme-color" content="#070a14" />
+    <meta name="description" content="Aether Bastion — a low-poly sky-island tower defense. Defend the Aether Core against the Hollow swarm." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>Aether Bastion</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>" />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #070a14; }
+      #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+        background: radial-gradient(ellipse at 50% 40%, #16224a 0%, #070a14 70%); transition: opacity 0.7s ease; }
+      #boot.gone { opacity: 0; pointer-events: none; }
+      .boot-gem { width: 54px; height: 54px; transform: rotate(45deg); border-radius: 8px;
+        background: linear-gradient(135deg, #b9fbff, #34c6ff 45%, #6a3cff); box-shadow: 0 0 40px #34c6ffaa, 0 0 90px #6a3cff66;
+        animation: bootPulse 1.4s ease-in-out infinite; }
+      .boot-title { font: 700 22px/1 Cinzel, Georgia, serif; letter-spacing: 0.3em; text-transform: uppercase; color: #ffe3a3; text-shadow: 0 0 18px #ffb02e66; }
+      @keyframes bootPulse { 50% { transform: rotate(45deg) scale(1.12); box-shadow: 0 0 60px #5ef2ffcc, 0 0 120px #6a3cff88; } }
+    </style>
   </head>
   <body>
     <div id="app">
       <canvas id="scene"></canvas>
       <div id="fx-layer"></div>
       <div id="ui"></div>
+      <div id="boot" aria-hidden="true">
+        <div class="boot-gem"></div>
+        <div class="boot-title">Aether Bastion</div>
+      </div>
     </div>
+    <noscript>Aether Bastion needs JavaScript and WebGL to run.</noscript>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

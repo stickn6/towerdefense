@@ -1,146 +1,244 @@
-import { h, clear, setText, toggleClass } from './dom.js';
-import { TOWERS, TOWER_ORDER } from '../data/towers.js';
-import { LEVELS } from '../data/levels/index.js';
-import { TARGET_MODES, TARGET_MODE_NAMES } from '../sim/constants.js';
-import { formatNumber } from '../core/util.js';
-import './styles.css';
+import { h, clear } from './dom.js';
+import { Tooltip } from './components/tooltip.js';
+import { Toasts } from './components/toasts.js';
+import { Hud } from './hud/Hud.js';
+import { SCREENS } from './screens/index.js';
+import { snapshotUnlocks } from './unlocks.js';
+import './styles/base.css';
+import './styles/menus.css';
+import './styles/meta.css';
+import './styles/hud.css';
 
 /**
- * Minimal UI shell (placeholder — the UI pass replaces this with full menus/HUD).
- * Public API used by App: new UI(app), ui.update(dt)
+ * UI root controller. Owns the DOM layers, the menu screen router, the in-level HUD,
+ * modals, toasts and tooltips, and global keyboard routing.
+ *
+ * Public API used by App:   new UI(app), ui.update(dt)
+ * Used by screens/HUD:      ui.go(name, params), ui.back(), ui.play(levelId, opts, returnTo), ui.toast(text, kind),
+ *                           ui.sfx(name), ui.modals, ui.layers, ui.tooltip, ui.app
+ * Emits on app.bus:         'screen' { name, params }
+ * Listens on app.bus:       levelStarted levelExited gameResult toast achievement selectionChanged modeChanged
+ *                           speedChanged pauseChanged
+ * UI sound names (app.audio.play): click hover open error warning upgrade sell achievement victory defeat star
+ * Screens: title campaign endless heroes spells upgrades codex achievements records settings credits
+ *          (+ modals: level detail, daily challenge, random map, pause, settings, pickers, welcome)
  */
 export class UI {
   constructor(app) {
     this.app = app;
     this.root = app.uiRoot;
+    clear(this.root);
+    this.layers = {
+      screen: h('div.layer.screens'),
+      hud: h('div.layer.hud'),
+      overlay: h('div.layer.overlay'),
+      top: h('div.layer.top'),
+    };
+    this.root.append(this.layers.screen, this.layers.hud, this.layers.overlay, this.layers.top);
+    this.tooltip = new Tooltip(this.layers.top);
+    this.toasts = new Toasts(this.layers.top);
+    this.modals = [];
     this.screen = null;
+    this.screenName = null;
+    this.history = [];
     this.hud = null;
-    app.bus.on('levelStarted', ({ game }) => this.showHud(game));
-    app.bus.on('gameResult', (r) => this.showResult(r));
-    app.bus.on('toast', ({ text }) => this.toast(text));
-    window.addEventListener('keydown', (e) => this.onKey(e));
-    this.showMenu();
-    app.startBackdrop();
-  }
+    this.returnTo = { name: 'campaign', params: null };
+    this.session = { difficulty: null, heroic: false };
 
-  toast(text) {
-    const el = h('div.toast', null, text);
-    this.root.appendChild(el);
-    setTimeout(() => el.remove(), 1800);
-  }
-
-  showMenu() {
-    clear(this.root);
-    this.hud = null;
-    this.screen = 'menu';
-    const levels = LEVELS.map((l) =>
-      h('button.btn', { onclick: () => this.app.startLevel(l.id) }, `${l.name}${l.endless ? ' (Endless)' : ''}`),
-    );
-    this.root.appendChild(h('div.menu', null, h('h1.title', null, 'Aether Bastion'), h('div.menu-list', null, levels)));
-  }
-
-  showHud(game) {
-    clear(this.root);
-    this.screen = 'hud';
-    const app = this.app;
-    const top = h('div.hud-top', null);
-    const gold = h('span.stat.gold');
-    const lives = h('span.stat.lives');
-    const wave = h('span.stat.wave');
-    const waveBtn = h('button.btn.wave-btn', { onclick: () => game.callNextWave() }, 'Start');
-    const speedBtn = h('button.btn', { onclick: () => app.setSpeed(app.speed === 1 ? 2 : app.speed === 2 ? 3 : 1) }, '1x');
-    const pauseBtn = h('button.btn', { onclick: () => app.togglePause() }, '❚❚');
-    const menuBtn = h('button.btn', { onclick: () => { app.exitLevel(); this.showMenu(); } }, 'Menu');
-    top.append(gold, lives, wave, waveBtn, speedBtn, pauseBtn, menuBtn);
-
-    const bar = h('div.build-bar');
-    const towerBtns = {};
-    for (const id of TOWER_ORDER) {
-      if (!game.availableTowers.includes(id)) continue;
-      const def = TOWERS[id];
-      const b = h('button.tower-btn', { title: `${def.name}: ${def.role}`, onclick: () => this.view.interaction.setMode('build', id) }, h('div.icon', null, def.icon), h('div.cost', null, game.towerCost(id)));
-      towerBtns[id] = b;
-      bar.appendChild(b);
-    }
-    const spells = h('div.spell-bar');
-    game.spellbook.slots.forEach((s, i) => {
-      spells.appendChild(h('button.spell-btn', { title: s.def.name, onclick: () => this.view.interaction.setMode('spell', i) }, s.def.icon));
+    app.bus.on('levelStarted', ({ game, opts }) => this._onLevelStarted(game, opts));
+    app.bus.on('levelExited', () => this._onLevelExited());
+    app.bus.on('toast', ({ text, kind }) => this.toast(text, kind || 'info'));
+    app.bus.on('achievement', ({ def }) => {
+      this.toasts.achievement(def);
+      this.sfx('achievement');
     });
-    if (game.hero) spells.appendChild(h('button.spell-btn.hero', { title: game.hero.def.ability.name, onclick: () => this.view.interaction.setMode('heroAbility') }, game.hero.def.ability.icon));
+    window.addEventListener('keydown', (e) => this._onKey(e));
+    // stop the browser context menu over the UI / canvas (right-click cancels in game)
+    app.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    // in battle, clicked buttons must not keep focus (Space would re-activate them)
+    this.root.addEventListener('click', (e) => {
+      if (!this.hud) return;
+      const b = e.target instanceof Element ? e.target.closest('button') : null;
+      if (b) b.blur();
+    });
+    // generic hover / click sounds for buttons
+    this.root.addEventListener('pointerenter', (e) => this._hoverSound(e), true);
 
-    const panel = h('div.tower-panel.hidden');
-    this.root.append(top, bar, spells, panel);
-    this.hud = { game, gold, lives, wave, waveBtn, speedBtn, pauseBtn, towerBtns, panel, spells };
-    app.bus.on('selectionChanged', ({ selected }) => this.renderPanel(selected));
-    app.bus.on('speedChanged', ({ speed }) => setText(speedBtn, speed + 'x'));
+    this.go('title');
+    app.startBackdrop();
+    this._removeBoot();
   }
 
-  get view() {
-    return this.app.view;
+  // ---------------------------------------------------------------- helpers
+  sfx(name, opts) {
+    try {
+      this.app.audio?.play?.(name, opts);
+    } catch {
+      /* audio is optional */
+    }
   }
 
-  renderPanel(sel) {
-    const hud = this.hud;
-    if (!hud) return;
-    const p = hud.panel;
-    clear(p);
-    toggleClass(p, 'hidden', !sel);
-    if (!sel) return;
-    const g = hud.game;
-    if (sel.kind === 'hero') {
-      p.append(h('h3', null, `${sel.def.name} — Lv ${sel.level}`), h('p', null, sel.def.desc));
+  toast(text, kind = 'info', ms) {
+    if (kind === 'error') this.sfx('error');
+    else if (kind === 'warn') this.sfx('warning');
+    this.toasts.show(text, kind, ms);
+  }
+
+  get profile() {
+    return this.app.profile;
+  }
+
+  _hoverSound(e) {
+    const t = e.target;
+    if (!(t instanceof Element) || !t.matches('.btn, .seg-btn, .card-btn, .build-card, .level-node, .tile-btn')) return;
+    if (t.disabled) return;
+    const now = performance.now();
+    if (now - (this._lastHover || 0) < 70) return;
+    this._lastHover = now;
+    this.sfx('hover', { volume: 0.5 });
+  }
+
+  _removeBoot() {
+    const boot = document.getElementById('boot');
+    if (!boot) return;
+    setTimeout(() => {
+      boot.classList.add('gone');
+      setTimeout(() => boot.remove(), 800);
+    }, 350);
+  }
+
+  // ---------------------------------------------------------------- screens
+  /** show a menu screen (replaces the current one). opts.replace: don't push history */
+  go(name, params = null, opts = {}) {
+    const make = SCREENS[name];
+    if (!make) {
+      console.warn('[UI] unknown screen', name);
       return;
     }
-    const t = sel;
-    p.append(h('h3', null, `${t.displayName} (Lv ${t.level})`), h('p', null, t.def.role));
-    const s = t.stats;
-    p.append(h('p.small', null, `Dmg ${Math.round(s.damage ?? s.dps ?? 0)}  Range ${(s.range || 0).toFixed(1)}  Kills ${t.kills}`));
-    if (t.needsBranch) {
-      for (const k of ['a', 'b']) {
-        const b = t.def.branches[k];
-        p.append(h('button.btn', { onclick: () => { g.upgrade(t, k); this.renderPanel(t); } }, `${b.name} (${t.upgradeCost(k)})`), h('p.small', null, b.desc));
+    if (this.screen && !opts.replace && !opts.fromBack && this.screenName !== name) this.history.push({ name: this.screenName, params: this.screenParams });
+    if (name === 'title') this.history = [];
+    this._closeScreen();
+    this.closeModals();
+    this.tooltip.hide();
+    const scr = make(this, params || {}) || {};
+    this.screen = scr;
+    this.screenName = name;
+    this.screenParams = params;
+    if (scr.el) {
+      scr.el.classList.add('screen', 'screen-' + name);
+      this.layers.screen.appendChild(scr.el);
+    }
+    this.app.bus.emit('screen', { name, params });
+  }
+
+  back() {
+    if (this.screen?.onBack?.() === true) return;
+    const prev = this.history.pop();
+    this.sfx('click');
+    if (prev) this.go(prev.name, prev.params, { fromBack: true });
+    else this.go('title');
+  }
+
+  _closeScreen() {
+    if (!this.screen) return;
+    try {
+      this.screen.destroy?.();
+    } catch (err) {
+      console.error('[UI] screen destroy failed', err);
+    }
+    const el = this.screen.el;
+    if (el) {
+      el.classList.add('leaving');
+      el.style.pointerEvents = 'none';
+      setTimeout(() => el.remove(), 220);
+    }
+    this.screen = null;
+    this.screenName = null;
+  }
+
+  closeModals() {
+    for (const m of [...this.modals]) m.close();
+  }
+
+  // ---------------------------------------------------------------- levels
+  /**
+   * Start a level from a menu. returnTo: { name, params } screen to come back to on exit.
+   */
+  play(levelId, opts = {}, returnTo = null) {
+    this.returnTo = returnTo || { name: this.screenName && this.screenName !== 'title' ? this.screenName : 'campaign', params: this.screenParams };
+    try {
+      this.app.startLevel(levelId, opts);
+    } catch (err) {
+      console.error('[UI] failed to start level', err);
+      this.toast('Could not start this level', 'error');
+    }
+  }
+
+  _onLevelStarted(game, opts) {
+    this._closeScreen();
+    this.closeModals();
+    this.tooltip.hide();
+    if (this.hud) this.hud.destroy();
+    this._unlocksBefore = snapshotUnlocks(this.app.profile);
+    this.hud = new Hud(this, game, opts);
+    this.layers.screen.classList.add('in-level');
+  }
+
+  _onLevelExited() {
+    if (this.hud) this.hud.destroy();
+    this.hud = null;
+    this._unlocksBefore = null;
+    this.layers.screen.classList.remove('in-level');
+    this.closeModals();
+    const r = this.returnTo || { name: 'campaign' };
+    this.go(r.name, r.params, { replace: true });
+  }
+
+  /** leave the running level and go back to the menus */
+  quitLevel() {
+    this.app.setPaused(false);
+    this.app.exitLevel();
+  }
+
+  get unlocksBefore() {
+    return this._unlocksBefore;
+  }
+
+  // ---------------------------------------------------------------- input
+  _onKey(e) {
+    const tag = e.target?.tagName;
+    const typing = (tag === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') || tag === 'TEXTAREA' || tag === 'SELECT';
+    if (typing && e.code !== 'Escape') return;
+    if (e.repeat && e.code === 'Space') return;
+    // modals first
+    if (this.modals.length) {
+      const top = this.modals[this.modals.length - 1];
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        if (top.dismissable) top.close();
+        return;
       }
-    } else if (t.canUpgrade()) {
-      p.append(h('button.btn', { onclick: () => { g.upgrade(t); this.renderPanel(t); } }, `Upgrade (${t.upgradeCost()})`));
+      if (top.opts.onKey?.(e) === true) e.preventDefault();
+      return;
     }
-    const tsel = h('select', { onchange: (e) => g.setTargeting(t, e.target.value) }, TARGET_MODES.map((m) => h('option', { value: m, selected: t.targeting === m }, TARGET_MODE_NAMES[m])));
-    p.append(tsel, h('button.btn.sell', { onclick: () => { g.sell(t); } }, `Sell (${t.sellValue()})`));
-  }
-
-  showResult({ result }) {
-    const el = h(
-      'div.result',
-      null,
-      h('h2', null, result.won ? `Victory! ${'★'.repeat(result.stars)}` : 'Defeat'),
-      h('button.btn', { onclick: () => { el.remove(); this.app.restartLevel(); } }, 'Retry'),
-      h('button.btn', { onclick: () => { el.remove(); this.app.exitLevel(); this.showMenu(); } }, 'Menu'),
-    );
-    this.root.appendChild(el);
-  }
-
-  onKey(e) {
-    if (!this.hud || !this.view) return;
-    const g = this.hud.game;
-    if (e.code === 'Escape') this.view.interaction.cancel();
-    else if (e.code === 'Space') {
+    if (this.hud) {
+      if (this.hud.onKey(e)) e.preventDefault();
+      return;
+    }
+    if (this.screen?.onKey?.(e) === true) {
       e.preventDefault();
-      this.app.togglePause();
-    } else if (e.key === 'n' || e.key === 'N') g.callNextWave();
-    else {
-      const id = TOWER_ORDER.find((t) => TOWERS[t].hotkey === e.key && g.availableTowers.includes(t));
-      if (id) this.view.interaction.setMode('build', id);
+      return;
+    }
+    if (e.code === 'Escape' && this.screenName !== 'title') {
+      e.preventDefault();
+      this.back();
     }
   }
 
-  update() {
-    const hud = this.hud;
-    if (!hud || !this.app.game) return;
-    const g = hud.game;
-    setText(hud.gold, `💰 ${formatNumber(g.gold)}`);
-    setText(hud.lives, `❤ ${g.lives}`);
-    setText(hud.wave, `Wave ${g.waves.number}/${g.waves.total === Infinity ? '∞' : g.waves.total}`);
-    const cd = g.waves.countdown;
-    setText(hud.waveBtn, g.state === 'ready' ? 'Start' : cd != null ? `Next (${Math.ceil(cd)}s)` : 'Next');
-    for (const [id, b] of Object.entries(hud.towerBtns)) toggleClass(b, 'disabled', g.gold < g.towerCost(id));
+  // ---------------------------------------------------------------- frame
+  update(dt) {
+    this.tooltip.update();
+    if (this.hud) this.hud.update(dt);
+    else if (this.screen?.update) this.screen.update(dt);
   }
 }
