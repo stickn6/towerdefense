@@ -347,8 +347,19 @@
   .modal-actions .btn.big { flex: 1; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .title-col { justify-content: flex-start; padding-top: 14px; gap: 12px; }
+  .title-col { width: min(760px, 100%); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: 'logo logo' 'main tiles'; align-content: center; gap: 10px 14px; padding: 10px 20px 10px calc(24px + var(--safe-l)); }
+  .title-vignette { background: linear-gradient(90deg, rgba(5, 8, 20, 0.92), rgba(5, 8, 20, 0.75) 55%, rgba(5, 8, 20, 0.2) 90%); }
+  .logo { grid-area: logo; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
   .logo-gem { display: none; }
-  .logo-main { font-size: 40px; }
+  .logo-top { font-size: 15px; }
+  .logo-main { font-size: 38px; margin: 0; }
+  .logo-tag { display: none; }
+  .menu-main { grid-area: main; gap: 7px; }
+  .menu-btn { padding: 8px 12px; }
+  .menu-btn-label { font-size: 15px; }
+  .menu-btn-icon { font-size: 20px; width: 30px; }
+  .menu-tiles { grid-area: tiles; grid-template-columns: repeat(3, 1fr); align-content: start; gap: 6px; }
+  .tile-btn { padding: 8px 2px 7px; }
+  .title-foot { display: none; }
   .world-map { height: 300px; }
 }

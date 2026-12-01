@@ -464,7 +464,7 @@
   .build-card { width: 54px; height: 62px; padding: 3px 2px; }
   .bc-icon { font-size: 21px; margin-top: 2px; }
   .bc-name { display: none; }
-  .sel-panel { top: 54px; max-height: calc(100% - 64px); width: 280px; }
+  .sel-panel { top: 54px; max-height: calc(100% - 140px); width: 280px; padding: 10px; }
   .dock-left { bottom: 8px; }
   .spell-btn, .ability-btn { width: 44px; height: 44px; }
   .hero-portrait { width: 60px; height: 60px; }
@@ -474,10 +474,22 @@
   .ic-counter, .ic-desc { display: none; }
   .wave-banner { top: 22%; }
   .wb-title { font-size: 40px; }
-  .tip-slot { top: 52px; }
+  .tip-slot { top: auto; bottom: 80px; width: min(460px, calc(100% - 200px)); }
+  .tch-t { font-size: 12.5px; }
+  .result { padding: 14px 18px; }
+  .res-title { font-size: 42px; }
+  .res-star { font-size: 40px; }
+  .res-star:nth-child(2) { font-size: 48px; margin-top: -6px; }
+  .res-stats { margin-top: 10px; }
+  .rs { padding: 6px 4px; }
+  .rs-v { font-size: 15px; }
+  .result-rays { display: none; }
   .mode-hint { bottom: 80px; }
   .level-tag { display: none; }
 }
+
+/* a placement / targeting hint replaces the tutorial card while it is shown */
+.announcer:has(.mode-hint:not(.hidden)) .tip-slot { visibility: hidden; }
 
 /* touch devices: keyboard hints are noise */
 @media (hover: none) and (pointer: coarse) {
