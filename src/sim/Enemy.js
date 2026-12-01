@@ -39,7 +39,13 @@ export class Enemy {
     this.y = this.flying ? FLY_HEIGHT : 0;
     this.angle = 0;
 
+    /**
+     * Active status effects by id (read freely: `e.statuses.slow`). Add / remove them only through
+     * game.applyStatus / game.removeStatus, which keep `statusList` (the same objects, in application
+     * order, iterated by the per-tick update without allocating) in sync with this bag.
+     */
     this.statuses = Object.create(null);
+    this.statusList = [];
     // per-tick modifiers (reset by Game each tick, then set by statuses / abilities)
     this.speedMul = 1;
     this.dmgTakenMul = 1;

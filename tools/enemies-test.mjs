@@ -469,10 +469,21 @@ test('integration: every enemy & boss in waves -> game reaches won', () => {
   g.mods.towerDamage.all = 3;
   g.callNextWave();
   let maxEnemies = 0;
+  let statusDesync = null;
+  let statusesSeen = 0;
   run(g, 1500, (gg) => {
-    for (const o of gg.enemies) o.revealedUntil = gg.time + 1;
+    for (const o of gg.enemies) {
+      o.revealedUntil = gg.time + 1;
+      // the statuses bag and the ordered statusList the sim iterates must hold the same objects
+      const ids = Object.keys(o.statuses);
+      statusesSeen += ids.length;
+      if (!statusDesync && (ids.length !== o.statusList.length || o.statusList.some((st) => o.statuses[st.id] !== st)))
+        statusDesync = `${o.type} t=${gg.time.toFixed(1)}: bag [${ids}] list [${o.statusList.map((st) => st.id)}]`;
+    }
     maxEnemies = Math.max(maxEnemies, gg.enemies.length);
   });
+  assert(!statusDesync, `statuses bag and statusList out of sync: ${statusDesync}`);
+  assert(statusesSeen > 0, 'no status effects were applied during the integration run');
   assert(g.state === 'won', `state ${g.state} wave ${g.waves.number}/${g.waves.total} left ${g.enemies.length} remaining ${[...g.waves.remaining.entries()]}`);
   assert(g.evLog.waveCleared === waves.length, `waves cleared ${g.evLog.waveCleared}/${waves.length}`);
   return `${g.towers.length} towers, ${waves.length} waves, ${g.stats.kills} kills, ${g.stats.leaked} leaked, peak ${maxEnemies} enemies, t=${g.time.toFixed(0)}s, fx: ${Object.keys(g.fxLog).sort().join(' ')}`;
