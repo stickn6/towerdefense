@@ -6,6 +6,7 @@
  * Enemy intros  : w2l1 harpy, splitter · w2l2 ironclad · w2l3 phantom (stealth — beacons since w1l5)
  *                 w2l4 burrower, spellward · w2l5 lantern, shellback · w2l6 boss_sandwyrm
  * World events  : sandstorm (w2l2+), dustdevil (w2l4+) — see src/content/worldEvents/dunes.js
+ * Balance       : bot (skill 0.8) wins every level, ~2.5-3 stars, the Dune Wyrm finale ~2 stars.
  */
 import { campaign } from './campaignKit.js';
 

@@ -6,6 +6,7 @@
  * Enemy intros  : w3l1 troll, frostborn · w3l2 gargoyle, charger · w3l3 broodmother
  *                 w3l4 carrier, purifier · w3l6 boss_rime
  * World events  : blizzard (w3l1+), avalanche (w3l4+), aurora (w3l5+) — see src/content/worldEvents/frost.js
+ * Balance       : bot (skill 0.8) wins but leaks (~2-2.5 stars); without spells it still wins most runs.
  */
 import { campaign } from './campaignKit.js';
 
