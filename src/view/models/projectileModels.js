@@ -173,8 +173,8 @@ ProjectileModels.shard = (v) => {
   const g = new THREE.Group();
   const spin = new THREE.Group();
   g.add(spin);
-  spin.add(new THREE.Mesh(geo('shard', () => new THREE.OctahedronGeometry(0.09, 0).scale(2.1, 0.6, 0.6)), glow(v.color || '#aef0ff', 1.4)));
-  spin.add(new THREE.Mesh(geo('shardFlake', () => new THREE.OctahedronGeometry(0.05, 0).scale(0.6, 1.8, 0.6)), mat('#ffffff', { emissive: '#e0f7ff', emissiveIntensity: 0.8 })));
+  spin.add(new THREE.Mesh(geo('shard', () => new THREE.OctahedronGeometry(0.09, 0).scale(2.1, 0.6, 0.6)), glow(v.color || '#aef0ff', 0.9)));
+  spin.add(new THREE.Mesh(geo('shardFlake', () => new THREE.OctahedronGeometry(0.05, 0).scale(0.6, 1.8, 0.6)), mat('#e0f7ff', { emissive: '#b3ecff', emissiveIntensity: 0.35 })));
   g.scale.setScalar(v.size ?? 1);
   spinner(g, spin, 10);
   return g;
