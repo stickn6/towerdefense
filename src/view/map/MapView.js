@@ -2,15 +2,44 @@ import * as THREE from 'three';
 import { RNG, hashString } from '../../core/rng.js';
 import { T } from '../../sim/constants.js';
 import { buildDecor } from './decor.js';
-import { basic, glow, mat } from '../materials.js';
+import { envMaterial, envUniforms, resetEnvUniforms } from './envMaterial.js';
+import { GeoBatch, trs } from './batch.js';
+import { analyzeTerrain, buildTiles, buildStrata, buildEdgesAndUnderside, buildPathSurface, buildGroundDetail } from './terrain.js';
+import { buildWater, waterUniforms } from './water.js';
+import { buildSky, buildClouds } from './sky.js';
+import { buildScenery } from './scenery.js';
+import { makePortal, makeCore, makeNodes } from './landmarks.js';
 
 export const GROUND_Y = 0;
 export const PATH_Y = -0.06;
 export const WATER_Y = -0.16;
 
+/** biome aliases for the generic terrain chars ('T' tree, '^' rock) */
+const DECOR_ALIAS = {
+  dunes: { tree: 'palm', bush: 'cactus', flowers: 'dune' },
+  frost: { tree: 'pine', bush: 'snowDrift', flowers: 'snowDrift' },
+  crystal: { tree: 'crystalCluster', bush: 'mushroom', flowers: 'crystal', pine: 'stalagmite' },
+  void: { tree: 'voidShard', bush: 'floatingRubble', flowers: 'crystal', pine: 'obelisk' },
+};
+/** small companions sometimes scattered next to a main decoration */
+const DECOR_SMALL = {
+  verdant: ['bush', 'flowers', 'rock', 'mushroom'],
+  dunes: ['rock', 'bones', 'urn', 'dune'],
+  frost: ['snowDrift', 'rock', 'iceSpike'],
+  crystal: ['crystal', 'mushroom', 'rock'],
+  void: ['crystal', 'rock', 'floatingRubble'],
+};
+const GLOWY_DECOR = new Set(['crystal', 'crystalCluster', 'glowshroom', 'geode', 'voidShard', 'obelisk', 'runeStone', 'stalagmite']);
+
 /**
- * Builds the 3D terrain for a Game: floating-island tiles, cliffs, path, water, decorations,
- * spawn portals, the Aether Core, power nodes, clouds, sky dome and distant islets.
+ * Builds the 3D world for a Game: floating-island terrain (tiles, strata, road, water & falls),
+ * decorations, spawn rifts, the Aether Core, power nodes, sky dome, clouds and distant scenery.
+ *
+ * Public API (used by GameView / Interaction / Fx / UI):
+ *   group, theme, world, tiles, core, portals, gridLines
+ *   setGridVisible(v)   pulseCore()   setCoreHealth(frac 0..1)   update(dt, t)   dispose()
+ *   applyEnvironment(view)   — called by GameView once lights/renderer exist: biome lighting, fog, exposure, bloom
+ * For weather FX: env {scene, sun, hemi, rim, renderer, base:{...}}, skyUniforms, spouts, portalSpots, coreSpot, glowLights
  */
 export class MapView {
   constructor(game, world) {
@@ -20,268 +49,137 @@ export class MapView {
     this.group = new THREE.Group();
     this.group.name = 'map';
     this.rng = new RNG(hashString(game.level.id + ':view'));
-    this.animated = []; // { obj, update(dt, t) }
+    this.animated = []; // { update(dt, t) }
+    this._materials = [];
+    this._disposers = [];
+    this.camera = null;
+    this.env = null;
+    this.glowLights = [];
+    resetEnvUniforms();
     this._build();
   }
 
+  _mat(o) {
+    const m = envMaterial(o);
+    this._materials.push(m);
+    return m;
+  }
+
   _build() {
-    const g = this.game.grid;
+    const game = this.game;
+    const g = game.grid;
     const th = this.theme;
     const rng = this.rng;
     const w = g.w;
     const h = g.h;
+    const Y = { GROUND: GROUND_Y, PATH: PATH_Y, WATER: WATER_Y };
+    const info = analyzeTerrain(game);
+    this.info = info;
 
-    // ---------------------------------------------------------------- tiles
-    const tileGeo = new THREE.BoxGeometry(1, 0.4, 1);
-    tileGeo.translate(0, -0.2, 0);
-    const tileMat = mat('#ffffff', { roughness: 0.95 });
-    const cells = [];
-    for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) if (g.get(x, z) !== T.VOID) cells.push([x, z, g.get(x, z)]);
+    // ---------------------------------------------------------------- tiles & strata
+    const tiles = buildTiles(info, th, rng, Y);
+    this.group.add(tiles.tiles);
+    if (tiles.pathTiles) this.group.add(tiles.pathTiles);
+    this.tiles = tiles.tiles;
+    this.pathTiles = tiles.pathTiles;
+    this._materials.push(...tiles.materials);
 
-    // bridge tiles for path segments outside the grid
-    const bridges = [];
-    for (const wp of this.game.level.paths) {
-      for (let i = 0; i < wp.length - 1; i++) {
-        let [x0, z0] = wp[i];
-        const [x1, z1] = wp[i + 1];
-        const sx = Math.sign(x1 - x0);
-        const sz = Math.sign(z1 - z0);
-        for (let k = 0; k < 200; k++) {
-          if (!g.inBounds(x0, z0)) bridges.push([x0, z0]);
-          if (x0 === x1 && z0 === z1) break;
-          if (x0 !== x1) x0 += sx;
-          else z0 += sz;
-        }
-      }
-    }
+    const strata = buildStrata(info, th, rng);
+    this.group.add(strata.mesh);
+    this._materials.push(strata.material);
 
-    const tiles = new THREE.InstancedMesh(tileGeo, tileMat, cells.length + bridges.length);
-    tiles.receiveShadow = true;
-    const m4 = new THREE.Matrix4();
-    const col = new THREE.Color();
-    let n = 0;
-    const grassA = new THREE.Color(th.grass);
-    const grassB = new THREE.Color(th.grass2);
-    const pathA = new THREE.Color(th.path);
-    const pathB = new THREE.Color(th.path2);
-    for (const [x, z, type] of cells) {
-      let y = 0;
-      if (type === T.PATH) {
-        y = PATH_Y;
-        col.copy(pathA).lerp(pathB, rng.next() * 0.8);
-      } else if (type === T.WATER) {
-        y = WATER_Y - 0.12;
-        col.set(th.cliff);
-      } else {
-        y = (rng.next() - 0.5) * 0.03;
-        const noise = (Math.sin(x * 0.9 + z * 0.4) + Math.cos(z * 0.7 - x * 0.3)) * 0.25 + 0.5;
-        col.copy(grassA).lerp(grassB, Math.min(1, Math.max(0, noise + (rng.next() - 0.5) * 0.4)));
-      }
-      m4.makeTranslation(x + 0.5, y, z + 0.5);
-      tiles.setMatrixAt(n, m4);
-      tiles.setColorAt(n, col);
-      n++;
-    }
-    for (const [x, z] of bridges) {
-      m4.makeScale(1, 0.5, 0.9).setPosition(x + 0.5, PATH_Y, z + 0.5);
-      tiles.setMatrixAt(n, m4);
-      tiles.setColorAt(n, col.set(th.trunk).offsetHSL(0, 0, (rng.next() - 0.5) * 0.08));
-      n++;
-    }
-    tiles.instanceMatrix.needsUpdate = true;
-    if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
-    this.group.add(tiles);
-    this.tiles = tiles;
+    // ---------------------------------------------------------------- road, ground detail, lip & underside
+    const flat = new GeoBatch();
+    buildPathSurface(info, th, rng, flat, Y);
+    buildGroundDetail(info, th, rng, flat);
+    this._addBatch(flat, { receive: true });
 
-    // ---------------------------------------------------------------- path edge stones
-    const stoneGeo = new THREE.BoxGeometry(0.16, 0.08, 0.16);
-    const stones = [];
-    for (const [x, z, type] of cells) {
-      if (type !== T.PATH) continue;
-      for (const [dx, dz] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
-        const nt = g.get(x + dx, z + dz);
-        if (nt === T.PATH || nt === T.VOID) continue;
-        if (!g.inBounds(x + dx, z + dz)) continue;
-        for (let k = 0; k < 3; k++) {
-          const along = (k - 1) * 0.32 + (rng.next() - 0.5) * 0.08;
-          stones.push([x + 0.5 + dx * 0.45 + (dz ? along : 0), z + 0.5 + dz * 0.45 + (dx ? along : 0)]);
-        }
-      }
-    }
-    if (stones.length) {
-      const sm = new THREE.InstancedMesh(stoneGeo, mat('#ffffff'), stones.length);
-      stones.forEach(([x, z], i) => {
-        m4.makeRotationY(rng.next() * 3).setPosition(x, PATH_Y + 0.02, z);
-        sm.setMatrixAt(i, m4);
-        sm.setColorAt(i, col.set(th.rock).offsetHSL(0, 0, (rng.next() - 0.3) * 0.12));
-      });
-      sm.receiveShadow = true;
-      this.group.add(sm);
-    }
-
-    // ---------------------------------------------------------------- cliffs (island underside)
-    const edgeDist = new Float32Array(w * h).fill(0);
-    for (let z = 0; z < h; z++)
-      for (let x = 0; x < w; x++) {
-        let d = Math.min(x, z, w - 1 - x, h - 1 - z) + 1;
-        // distance to void tiles
-        for (let r = 1; r < 5 && r < d; r++) {
-          let found = false;
-          for (let oz = -r; oz <= r && !found; oz++)
-            for (let ox = -r; ox <= r; ox++) if (g.get(x + ox, z + oz) === T.VOID && g.inBounds(x + ox, z + oz)) found = true;
-          if (found) {
-            d = r;
-            break;
-          }
-        }
-        edgeDist[z * w + x] = d;
-      }
-    const cliffGeo = new THREE.BoxGeometry(1, 1, 1);
-    cliffGeo.translate(0, -0.5, 0);
-    const cliffs = new THREE.InstancedMesh(cliffGeo, mat('#ffffff', { roughness: 1 }), cells.length);
-    const cTop = new THREE.Color(th.cliff);
-    const cBot = new THREE.Color(th.cliffDark);
-    cells.forEach(([x, z], i) => {
-      const d = edgeDist[z * w + x];
-      const depth = 0.6 + Math.min(d, 6) * 0.55 + rng.next() * 0.5;
-      const inset = d <= 1 ? 0.92 : 1;
-      m4.makeScale(inset, depth, inset).setPosition(x + 0.5, -0.38, z + 0.5);
-      cliffs.setMatrixAt(i, m4);
-      cliffs.setColorAt(i, col.copy(cTop).lerp(cBot, Math.min(1, depth / 4)));
-    });
-    cliffs.castShadow = false;
-    cliffs.receiveShadow = true;
-    this.group.add(cliffs);
-
-    // hanging rocks under the island
-    const hangGeo = new THREE.ConeGeometry(0.5, 1, 5);
-    hangGeo.rotateX(Math.PI);
-    hangGeo.translate(0, -0.5, 0);
-    const hangCount = Math.floor(cells.length / 6);
-    const hangs = new THREE.InstancedMesh(hangGeo, mat(th.cliffDark, { roughness: 1 }), hangCount);
-    for (let i = 0; i < hangCount; i++) {
-      const [x, z] = cells[Math.floor(rng.next() * cells.length)];
-      const d = edgeDist[z * w + x];
-      const base = -0.38 - (0.6 + Math.min(d, 6) * 0.55);
-      const s = rng.range(0.6, 1.4);
-      m4.makeScale(s, rng.range(1, 3) * s, s).setPosition(x + 0.5 + rng.range(-0.3, 0.3), base + 0.2, z + 0.5 + rng.range(-0.3, 0.3));
-      hangs.setMatrixAt(i, m4);
-    }
-    this.group.add(hangs);
-
-    // ---------------------------------------------------------------- water
-    const water = cells.filter((c) => c[2] === T.WATER);
-    if (water.length) {
-      const wg = new THREE.PlaneGeometry(1, 1);
-      wg.rotateX(-Math.PI / 2);
-      const wm = mat(th.water, { transparent: true, opacity: 0.82, roughness: 0.15, metalness: 0.2, emissive: th.water, emissiveIntensity: 0.25 });
-      const wmesh = new THREE.InstancedMesh(wg, wm, water.length);
-      water.forEach(([x, z], i) => {
-        m4.makeTranslation(x + 0.5, WATER_Y, z + 0.5);
-        wmesh.setMatrixAt(i, m4);
-      });
-      wmesh.receiveShadow = true;
-      this.group.add(wmesh);
-      this.animated.push({
-        update: (dt, t) => {
-          wmesh.position.y = Math.sin(t * 1.2) * 0.015;
-        },
-      });
-    }
+    const under = new GeoBatch();
+    buildEdgesAndUnderside(info, th, rng, under, strata.bottoms);
+    this._addBatch(under, {});
 
     // ---------------------------------------------------------------- decorations
-    const decorNames = th.decor || ['rock'];
-    const byName = new Map();
-    for (const [x, z, type] of cells) {
-      if (type !== T.BLOCKED) continue;
-      let name = g.decor[g.idx(x, z)];
-      if (!name || name === 'auto') name = decorNames[Math.floor(rng.next() * decorNames.length)];
-      if (!byName.has(name)) byName.set(name, []);
-      byName.get(name).push([x, z]);
-    }
-    // sparse decorative grass tufts / pebbles on buildable tiles (purely visual)
-    for (const [name, spots] of byName) {
-      const variants = [0, 1, 2].map(() => buildDecor(name, th, rng));
-      const buckets = [[], [], []];
-      for (const s of spots) buckets[Math.floor(rng.next() * 3)].push(s);
-      variants.forEach((geo, vi) => {
-        const list = buckets[vi];
-        if (!list.length) {
-          geo.dispose();
-          return;
-        }
-        const im = new THREE.InstancedMesh(geo, mat('#ffffff', { vertexColors: true }), list.length);
-        list.forEach(([x, z], i) => {
-          const s = rng.range(0.85, 1.2);
-          m4.makeRotationY(rng.next() * Math.PI * 2)
-            .scale(new THREE.Vector3(s, s, s))
-            .setPosition(x + 0.5 + rng.range(-0.12, 0.12), 0, z + 0.5 + rng.range(-0.12, 0.12));
-          im.setMatrixAt(i, m4);
-        });
-        im.castShadow = true;
-        im.receiveShadow = true;
-        this.group.add(im);
-      });
-    }
+    this._buildDecor(info);
+
+    // ---------------------------------------------------------------- water & falls
+    const water = buildWater(info, th, rng, Y);
+    if (water.mesh) this.group.add(water.mesh);
+    if (water.falls) this.group.add(water.falls);
+    this.spouts = water.spouts;
+    this._disposers.push(() => water.dispose());
 
     // ---------------------------------------------------------------- power nodes
-    const nodes = cells.filter((c) => c[2] === T.NODE);
-    for (const [x, z] of nodes) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 24), glow(th.accent, 1.8));
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(x + 0.5, 0.015, z + 0.5);
-      this.group.add(ring);
-      const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), glow(th.accent, 2.5));
-      rune.position.set(x + 0.5, 0.35, z + 0.5);
-      this.group.add(rune);
-      const phase = rng.next() * 6;
-      this.animated.push({
-        update: (dt, t) => {
-          rune.position.y = 0.3 + Math.sin(t * 2 + phase) * 0.06;
-          rune.rotation.y += dt * 1.5;
-          ring.material.emissiveIntensity = 1.4 + Math.sin(t * 3 + phase) * 0.5;
-        },
-      });
-    }
+    const nodeList = info.cells.filter((c) => c.type === T.NODE).map((c) => [c.x, c.z]);
+    const nodes = makeNodes(nodeList, th, game);
+    this.group.add(nodes);
+    this.nodes = nodes;
+    this.animated.push(nodes.userData);
+    this._disposers.push(() => nodes.userData.dispose());
 
     // ---------------------------------------------------------------- spawn portals + core
     const spawnSeen = new Set();
     this.portals = [];
-    this.game.paths.forEach((p) => {
+    this.portalSpots = [];
+    game.paths.forEach((p) => {
       const s = p.start;
       const key = `${s.x.toFixed(1)},${s.z.toFixed(1)}`;
       if (spawnSeen.has(key)) return;
       spawnSeen.add(key);
-      const portal = makePortal(th.accent === '#fff2a8' ? '#b44dff' : th.accent);
+      const portal = makePortal(th);
       portal.position.set(s.x, 0, s.z);
       const d = p.dirAt(0.01);
       portal.rotation.y = Math.atan2(d.x, d.z);
       this.group.add(portal);
       this.portals.push(portal);
-      this.animated.push({ update: (dt, t) => portal.userData.update(dt, t) });
+      this.portalSpots.push({ x: s.x, z: s.z, dx: d.x, dz: d.z });
+      this.animated.push(portal.userData);
+      this._disposers.push(() => portal.userData.dispose());
     });
 
-    const end = this.game.paths[0].end;
-    const core = makeCore();
+    const end = game.paths[0].end;
+    const core = makeCore(th);
     core.position.set(end.x, 0, end.z);
+    // face the incoming road
+    const ed = game.paths[0].dirAt(game.paths[0].length - 0.01);
+    core.rotation.y = Math.atan2(ed.x, ed.z);
     this.group.add(core);
     this.core = core;
-    this.animated.push({ update: (dt, t) => core.userData.update(dt, t) });
+    this.coreSpot = { x: end.x, z: end.z };
+    this.animated.push(core.userData);
+    this._disposers.push(() => core.userData.dispose());
+    // keep the core in sync on its own too (UI may also call setCoreHealth explicitly)
+    const syncCore = () => game.maxLives > 0 && core.userData.setHealth(game.lives / game.maxLives);
+    syncCore();
+    const offLives = game.on('livesChanged', syncCore);
+    this._disposers.push(offLives);
 
-    // ---------------------------------------------------------------- sky, clouds, distant islets
-    this._buildSky();
-    this._buildClouds(w, h);
-    this._buildIslets(w, h);
+    // ---------------------------------------------------------------- sky, clouds, distant scenery
+    this.sky = buildSky(th);
+    this.skyUniforms = this.sky.material.uniforms;
+    this.group.add(this.sky);
+    this._materials.push(this.sky.material);
+
+    const clouds = buildClouds(th, rng, w, h);
+    if (clouds) {
+      this.group.add(clouds.mesh);
+      this.animated.push(clouds);
+      this._disposers.push(() => clouds.dispose());
+      this.clouds = clouds;
+    }
+
+    const sceneryGeo = buildScenery(th, rng, w, h);
+    if (sceneryGeo) {
+      const sm = new THREE.Mesh(sceneryGeo, this._mat({ roughness: 0.95 }));
+      sm.frustumCulled = false;
+      sm.name = 'scenery';
+      this.group.add(sm);
+    }
 
     // ---------------------------------------------------------------- build grid overlay
     const lines = [];
-    for (const [x, z, type] of cells) {
-      if (type !== T.GRASS && type !== T.NODE) continue;
+    for (const c of info.cells) {
+      if (c.type !== T.GRASS && c.type !== T.NODE) continue;
+      const { x, z } = c;
       const y = 0.02;
       lines.push(x + 0.04, y, z + 0.04, x + 0.96, y, z + 0.04);
       lines.push(x + 0.96, y, z + 0.04, x + 0.96, y, z + 0.96);
@@ -290,86 +188,152 @@ export class MapView {
     }
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
-    this.gridLines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.18, depthWrite: false }));
+    const lineMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: th.style === 'frost' ? 0.35 : 0.2, depthWrite: false });
+    this._materials.push(lineMat);
+    if (th.style === 'frost') lineMat.color.set('#3a4a8a');
+    this.gridLines = new THREE.LineSegments(lg, lineMat);
     this.gridLines.visible = false;
     this.group.add(this.gridLines);
   }
 
-  _buildSky() {
-    const th = this.theme;
-    const geo = new THREE.SphereGeometry(300, 24, 16);
-    const m = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-      uniforms: {
-        top: { value: new THREE.Color(th.skyTop) },
-        bottom: { value: new THREE.Color(th.skyBottom) },
-      },
-      vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 bottom; varying vec3 vP;
-        void main(){ float t = smoothstep(-0.35, 0.65, vP.y); gl_FragColor = vec4(mix(bottom, top, t), 1.0);
-        #include <colorspace_fragment>
-        }`,
-    });
-    const sky = new THREE.Mesh(geo, m);
-    sky.renderOrder = -10;
-    sky.frustumCulled = false;
-    this.sky = sky;
-    this.group.add(sky);
+  _addBatch(batch, { cast = false, receive = false } = {}) {
+    const geo = batch.build();
+    if (!geo) return null;
+    const mesh = new THREE.Mesh(geo, this._mat({}));
+    mesh.castShadow = cast;
+    mesh.receiveShadow = receive;
+    this.group.add(mesh);
+    return mesh;
   }
 
-  _buildClouds(w, h) {
+  _buildDecor(info) {
+    const { g, cells } = info;
+    const th = this.theme;
     const rng = this.rng;
-    const cloudMat = mat('#ffffff', { transparent: true, opacity: 0.88, roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.15 });
-    const geo = new THREE.IcosahedronGeometry(1, 1);
-    this.clouds = [];
-    for (let i = 0; i < 14; i++) {
-      const c = new THREE.Group();
-      const puffs = rng.int(3, 6);
-      for (let k = 0; k < puffs; k++) {
-        const m = new THREE.Mesh(geo, cloudMat);
-        const s = rng.range(0.8, 1.8);
-        m.scale.set(s * 1.3, s * 0.7, s);
-        m.position.set(k * 1.1 - puffs * 0.5, rng.range(-0.2, 0.3), rng.range(-0.5, 0.5));
-        c.add(m);
+    const st = th.style || 'verdant';
+    const alias = DECOR_ALIAS[st] || {};
+    const names = th.decor?.length ? th.decor : ['rock'];
+    const small = DECOR_SMALL[st] || ['rock'];
+    const variants = new Map();
+    const variant = (name) => {
+      let list = variants.get(name);
+      if (!list) {
+        list = [];
+        variants.set(name, list);
       }
-      const angle = rng.next() * Math.PI * 2;
-      const r = Math.max(w, h) * rng.range(0.55, 1.1);
-      c.position.set(w / 2 + Math.cos(angle) * r, rng.range(-6, -2.5), h / 2 + Math.sin(angle) * r);
-      c.userData.speed = rng.range(0.08, 0.25);
-      this.group.add(c);
-      this.clouds.push(c);
+      if (list.length < 4) {
+        const geo = buildDecor(name, th, rng);
+        list.push(geo);
+        return geo;
+      }
+      return list[Math.floor(rng.next() * list.length)];
+    };
+    const batch = new GeoBatch();
+    const glowSpots = [];
+    for (const c of cells) {
+      if (c.type !== T.BLOCKED) continue;
+      let name = g.decor[g.idx(c.x, c.z)];
+      if (!name || name === 'auto') name = names[Math.floor(rng.next() * names.length)];
+      name = alias[name] || name;
+      const s = rng.range(0.85, 1.15);
+      const x = c.x + 0.5 + rng.range(-0.1, 0.1);
+      const z = c.z + 0.5 + rng.range(-0.1, 0.1);
+      batch.add(variant(name), trs(x, 0, z, rng.next() * Math.PI * 2, s), { phase: rng.next() * 6.28 });
+      if (GLOWY_DECOR.has(name)) glowSpots.push({ x, z, name });
+      if (rng.chance(0.3)) {
+        const sn = alias[rng.pick(small)] || rng.pick(small);
+        const a = rng.next() * Math.PI * 2;
+        batch.add(variant(sn), trs(c.x + 0.5 + Math.cos(a) * 0.32, 0, c.z + 0.5 + Math.sin(a) * 0.32, rng.next() * 6, rng.range(0.45, 0.6)), { phase: rng.next() * 6.28 });
+      }
     }
-    this.animated.push({
-      update: (dt) => {
-        for (const c of this.clouds) {
-          c.position.x += c.userData.speed * dt;
-          if (c.position.x > w / 2 + Math.max(w, h) * 1.2) c.position.x = w / 2 - Math.max(w, h) * 1.2;
-        }
-      },
-    });
+    const mesh = this._addBatch(batch, { cast: true, receive: true });
+    if (mesh) mesh.name = 'decor';
+    for (const list of variants.values()) for (const geo of list) geo.dispose();
+
+    // coloured point lights at a few glowing decorations (crystal caverns)
+    const nLights = th.light?.glowLights || 0;
+    if (nLights && glowSpots.length) {
+      rng.shuffle(glowSpots);
+      const chosen = [];
+      for (const s of glowSpots) {
+        if (chosen.length >= nLights) break;
+        if (chosen.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 4)) continue;
+        chosen.push(s);
+      }
+      chosen.forEach((s, i) => {
+        const col = i % 2 ? th.foliage2 : th.foliage;
+        const l = new THREE.PointLight(col, 3, 4.5, 1.5);
+        l.position.set(s.x, 0.9, s.z);
+        l.userData.base = 3;
+        l.userData.phase = i * 1.7;
+        this.group.add(l);
+        this.glowLights.push(l);
+      });
+    }
   }
 
-  _buildIslets(w, h) {
-    const rng = this.rng;
+  /**
+   * Biome lighting: called by GameView after it created the scene lights & renderer.
+   * Tweaks fog, hemisphere/sun colours & direction, adds a coloured rim light, tone-mapping exposure and bloom.
+   */
+  applyEnvironment(view) {
     const th = this.theme;
-    for (let i = 0; i < 7; i++) {
-      const g = new THREE.Group();
-      const s = rng.range(1, 2.6);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(s, s * 0.9, 0.3, 7), mat(th.grass));
-      const bottom = new THREE.Mesh(new THREE.ConeGeometry(s * 0.9, s * 2.2, 7), mat(th.cliff));
-      bottom.rotation.x = Math.PI;
-      bottom.position.y = -s * 1.1 - 0.15;
-      g.add(top, bottom);
-      const angle = (i / 7) * Math.PI * 2 + rng.next();
-      const r = Math.max(w, h) * rng.range(0.9, 1.5);
-      g.position.set(w / 2 + Math.cos(angle) * r, rng.range(-5, 3), h / 2 + Math.sin(angle) * r);
-      const phase = rng.next() * 6;
-      const baseY = g.position.y;
-      this.animated.push({ update: (dt, t) => (g.position.y = baseY + Math.sin(t * 0.4 + phase) * 0.3) });
-      this.group.add(g);
+    const L = th.light || {};
+    const { scene, sun, hemi, renderer, camera } = view;
+    this.camera = camera;
+    const { w, h } = this.game.grid;
+    const cx = w / 2;
+    const cz = h / 2;
+    if (scene.fog) {
+      scene.fog.color.set(th.fog);
+      if ('density' in scene.fog) scene.fog.density = th.fogDensity ?? scene.fog.density;
     }
+    if (hemi) {
+      hemi.color.set(th.ambient);
+      hemi.groundColor.set(L.ground || th.cliffDark);
+      hemi.intensity = th.ambientIntensity ?? hemi.intensity;
+    }
+    if (sun) {
+      sun.color.set(th.sun);
+      sun.intensity = th.sunIntensity ?? sun.intensity;
+      const dir = new THREE.Vector3(...(L.sunDir || [-0.5, 1, 0.4])).normalize();
+      sun.position.set(cx + dir.x * 22, dir.y * 22, cz + dir.z * 22);
+      sun.target.position.set(cx, 0, cz);
+      sun.target.updateMatrixWorld();
+      if (sun.shadow?.camera) {
+        sun.shadow.camera.far = 60;
+        sun.shadow.camera.updateProjectionMatrix();
+      }
+    }
+    let rim = null;
+    if (L.rim && L.rimIntensity) {
+      rim = new THREE.DirectionalLight(L.rim, L.rimIntensity);
+      const rd = new THREE.Vector3(...(L.rimDir || [0.6, 0.5, -0.7])).normalize();
+      rim.position.set(cx + rd.x * 20, rd.y * 20, cz + rd.z * 20);
+      rim.target.position.set(cx, 0, cz);
+      this.group.add(rim, rim.target);
+    }
+    if (renderer) {
+      if (renderer.renderer) renderer.renderer.toneMappingExposure = th.exposure ?? 1;
+      if (th.bloom) renderer.setBloom?.(...th.bloom);
+    }
+    this.env = {
+      scene,
+      sun,
+      hemi,
+      rim,
+      renderer,
+      base: {
+        fogColor: scene.fog ? scene.fog.color.clone() : new THREE.Color(th.fog),
+        fogDensity: scene.fog?.density ?? th.fogDensity ?? 0.01,
+        sunIntensity: sun?.intensity ?? 0,
+        sunColor: sun ? sun.color.clone() : new THREE.Color(th.sun),
+        hemiIntensity: hemi?.intensity ?? 0,
+        hemiColor: hemi ? hemi.color.clone() : new THREE.Color(th.ambient),
+        rimIntensity: rim?.intensity ?? 0,
+        exposure: th.exposure ?? 1,
+      },
+    };
   }
 
   setGridVisible(v) {
@@ -378,77 +342,30 @@ export class MapView {
 
   /** visual hit on the core (life lost) */
   pulseCore() {
-    this.core.userData.pulse = 1;
+    this.core?.userData.pulse();
+  }
+
+  /** core integrity 0..1 (lives / maxLives): cracks, dimming and colour shift */
+  setCoreHealth(frac) {
+    this.core?.userData.setHealth(frac);
   }
 
   update(dt, t) {
+    envUniforms.uTime.value = t;
+    waterUniforms.uTime.value = t;
+    if (this.skyUniforms) this.skyUniforms.uTime.value = t;
+    if (this.camera) this.sky.position.copy(this.camera.position);
     for (const a of this.animated) a.update(dt, t);
+    for (const l of this.glowLights) l.intensity = l.userData.base * (0.8 + 0.2 * Math.sin(t * 1.3 + l.userData.phase)) * envUniforms.uGlowBoost.value;
   }
 
   dispose() {
+    for (const d of this._disposers) d();
     this.group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
     });
+    for (const m of this._materials) m.dispose();
+    this._materials = [];
+    this._disposers = [];
   }
-}
-
-function makePortal(color) {
-  const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.08, 8, 24), glow(color, 2.2));
-  ring.position.y = 0.65;
-  g.add(ring);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24), basic(color, { transparent: true, opacity: 0.45, additive: true, side: THREE.DoubleSide }));
-  disc.position.y = 0.65;
-  g.add(disc);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.12, 8), mat('#3a3346'));
-  base.position.y = 0.0;
-  g.add(base);
-  for (let i = 0; i < 2; i++) {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.2, 0.14), mat('#4a4257'));
-    pillar.position.set(i ? 0.66 : -0.66, 0.6, 0);
-    g.add(pillar);
-  }
-  g.userData.update = (dt, t) => {
-    disc.material.opacity = 0.35 + Math.sin(t * 3) * 0.12;
-    disc.rotation.z += dt;
-    ring.rotation.z -= dt * 0.6;
-  };
-  return g;
-}
-
-function makeCore() {
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.25, 8), mat('#d8d3c4'));
-  base.position.y = 0.05;
-  base.castShadow = true;
-  g.add(base);
-  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 0.35, 8), mat('#bdb6a3'));
-  ped.position.y = 0.33;
-  g.add(ped);
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), glow('#5ef2ff', 2.2));
-  crystal.scale.set(1, 1.6, 1);
-  crystal.position.y = 1.15;
-  crystal.castShadow = true;
-  g.add(crystal);
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 6, 32), glow('#5ef2ff', 2));
-  halo.rotation.x = Math.PI / 2;
-  halo.position.y = 1.15;
-  g.add(halo);
-  g.userData.pulse = 0;
-  g.userData.update = (dt, t) => {
-    crystal.rotation.y += dt * 0.8;
-    crystal.position.y = 1.15 + Math.sin(t * 1.6) * 0.08;
-    halo.rotation.z += dt * 0.5;
-    halo.position.y = crystal.position.y;
-    const p = g.userData.pulse;
-    if (p > 0) g.userData.pulse = Math.max(0, p - dt * 1.8);
-    const red = g.userData.pulse;
-    crystal.material.emissive.setRGB(0.37 + red * 0.63, 0.95 * (1 - red), 1 * (1 - red));
-    crystal.material.color.copy(crystal.material.emissive);
-    const s = 1 + red * 0.25;
-    crystal.scale.set(s, 1.6 * s, s);
-  };
-  // unique material so the red flash doesn't affect other glow('#5ef2ff') users
-  crystal.material = crystal.material.clone();
-  return g;
 }
