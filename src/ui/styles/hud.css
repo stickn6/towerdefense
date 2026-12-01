@@ -42,7 +42,7 @@
 .wave-info { display: flex; flex-direction: column; gap: 5px; min-width: 86px; }
 .wave-line { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
 .wave-k { font: 800 9.5px/1 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
-.wave-n { font: 900 22px/1 var(--font-display); color: #fff; text-shadow: 0 0 12px rgba(94, 242, 255, 0.4); }
+.wave-n { font: 900 22px/1 var(--font-ui); color: #fff; text-shadow: 0 0 12px rgba(94, 242, 255, 0.4); }
 .wave-t { font: 700 13px/1 var(--font-ui); color: var(--muted); }
 .wave-prog { --p: 0; height: 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.5); overflow: hidden; }
 .wave-prog-fill { height: 100%; transform-origin: left; transform: scaleX(var(--p)); background: linear-gradient(90deg, var(--violet), var(--cyan)); transition: transform 0.4s ease; }
@@ -122,7 +122,6 @@
 .bossbar.low .boss-fill { animation: bossLow 0.8s ease-in-out infinite; }
 @keyframes bossLow { 50% { filter: brightness(1.5); } }
 .bossbar.hidden-boss .boss-track { opacity: 0.5; }
-.boss-phase { position: absolute; left: 0; right: 0; top: calc(100% + 6px); text-align: center; font: 800 13px/1.2 var(--font-ui); color: #ffd6a0; text-shadow: 0 1px 3px #000, 0 0 10px rgba(255, 120, 40, 0.8); opacity: 0; }
 
 /* ------------------------------------------------------------------ announcer */
 .announcer { position: absolute; inset: 0; pointer-events: none; }

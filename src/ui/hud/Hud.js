@@ -89,7 +89,7 @@ export class Hud {
       }
     });
     on(g, 'bossSpawn', ({ enemy }) => this.boss.add(enemy));
-    on(g, 'bossPhase', (e) => this.boss.flashPhase(e?.text));
+    on(g, 'bossPhase', () => this.boss.flashPhase());
     on(g, 'waveStart', ({ index, wave, early, bonus }) => {
       const w = g.waves;
       const n = index + 1;

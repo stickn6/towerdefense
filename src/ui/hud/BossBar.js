@@ -3,7 +3,7 @@ import { enemyIcon } from '../glossary.js';
 
 /**
  * Boss health bar at the top of the screen while a boss lives: name, hp + shield, phase ticks,
- * phase/enrage text flashes and the count of additional bosses.
+ * a pulse on phase changes and the count of additional bosses.
  */
 export class BossBar {
   constructor(hud) {
@@ -18,13 +18,11 @@ export class BossBar {
     this.trail = h('div.boss-trail');
     this.shield = h('div.boss-shield');
     this.ticks = h('div.boss-ticks');
-    this.phase = h('div.boss-phase');
     this.el = h(
       'div.bossbar.hidden',
       null,
       h('div.boss-head', null, this.icon, this.name, this.extra, this.pct),
       h('div.boss-track', null, this.trail, this.fill, this.shield, this.ticks),
-      this.phase,
     );
     this._hp = -1;
     this._trail = 1;
@@ -58,12 +56,16 @@ export class BossBar {
     this.el.animate?.([{ opacity: 0, transform: 'translate(-50%, -12px) scaleX(0.6)' }, { opacity: 1, transform: 'translate(-50%, 0) scaleX(1)' }], { duration: 500, easing: 'cubic-bezier(.2,1.3,.4,1)' });
   }
 
-  flashPhase(text) {
-    if (!text || !this.cur) return;
-    setText(this.phase, text);
-    this.phase.classList.remove('show');
-    this.phase.animate?.([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none', offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 3200, easing: 'ease-out' });
-    this.el.animate?.([{ filter: 'brightness(2)' }, { filter: 'none' }], { duration: 500 });
+  /** a boss changed phase: pulse the bar (the phase text itself is shown by the boss banner fx) */
+  flashPhase() {
+    if (!this.cur) return;
+    this.el.animate?.(
+      [
+        { filter: 'brightness(2.2)', transform: 'translateX(-50%) scale(1.04)' },
+        { filter: 'none', transform: 'translateX(-50%) scale(1)' },
+      ],
+      { duration: 600, easing: 'ease-out' },
+    );
   }
 
   update(dt) {

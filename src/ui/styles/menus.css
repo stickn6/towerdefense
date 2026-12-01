@@ -171,7 +171,7 @@
 }
 @keyframes nodeIn { from { opacity: 0; transform: translate(-50%, -30%) scale(0.5); } }
 .level-node:hover { transform: translate(-50%, -50%) scale(1.12); z-index: 3; }
-.level-node .node-num { font: 900 22px/1 var(--font-display); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+.level-node .node-num { font: 900 22px/1 var(--font-ui); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
 .level-node .node-ring { position: absolute; inset: -11px; border-radius: 50%; pointer-events: none; }
 .level-node.cleared { background: radial-gradient(circle at 40% 32%, #ffe08a, #c77a12 75%); box-shadow: 0 0 0 3px #fff3c4, 0 0 0 6px rgba(90, 50, 0, 0.5), 0 0 24px rgba(255, 180, 50, 0.55), 0 10px 20px rgba(0, 0, 0, 0.45); }
 .level-node.cleared .node-num { color: #3a1d00; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
