@@ -265,7 +265,12 @@ export class EntityViews {
       model.traverse((o) => {
         if (o.isMesh) o.castShadow = true;
       });
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 32), glow(h.def.color || '#ffffff', 1.5));
+      // unlit and below the bloom threshold: a glowing ring bloomed into a blob that hid the hero
+      // (especially next to a power node's light shaft)
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.34, 0.42, 32),
+        basic(h.def.color || '#ffffff', { transparent: true, opacity: 0.8, depthWrite: false }),
+      );
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.03;
       const holder = new THREE.Group();
