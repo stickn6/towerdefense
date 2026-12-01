@@ -1,0 +1,412 @@
+import * as THREE from 'three';
+import { FxModules } from './Fx.js';
+import { fxGeo, rgb } from './fxkit.js';
+
+/**
+ * Status visuals + hit feedback for enemies (FxModule 'statusFx').
+ *
+ * Material variants: enemy materials are shared & cached (one material serves every scuttler), so tints
+ * and the hit flash swap each mesh to a cached VARIANT of its own material (white-hot flash, icy, burning,
+ * poisoned, chilled). Variants are created once per (material, variant) and share the shader program, so a
+ * swap costs nothing but a pointer write. Every frame the desired variant is recomputed statelessly from the
+ * enemy (hitFlash, statuses), which keeps it robust against the stealth look and model material swaps.
+ *
+ * Status visuals (one pass over game.enemies, emission throttled by enemy count and quality):
+ *   burn       flames + smoke wisps, warm tint         freeze  ice crystal cluster (instanced) + icy tint
+ *   slow       drifting frost motes, cool tint          poison  rising green bubbles + drips, green tint
+ *   stun       orbiting stars (instanced)               shred   metal sparks + falling armour flakes
+ *   vulnerable red marker above the head (instanced)    reveal  (stealth revealed) cyan shimmer ring + glints
+ *   haste      speed streaks behind the enemy           regen   rising green plus signs
+ */
+
+// ------------------------------------------------------------------ material variants
+const VARIANTS = {
+  flash: { emissive: '#ffffff', intensity: 1.15 },
+  flash2: { emissive: '#ffe9d6', intensity: 0.5 },
+  frozen: { emissive: '#3aa8ff', intensity: 0.5, tint: '#cfefff', mix: 0.55 },
+  chill: { emissive: '#2f8fe0', intensity: 0.2, tint: '#d8eeff', mix: 0.2 },
+  burn: { emissive: '#ff4d0f', intensity: 0.32 },
+  poison: { emissive: '#4cc21a', intensity: 0.22, tint: '#d4ffb0', mix: 0.2 },
+};
+const variantCache = new WeakMap(); // base material -> { key: variant }
+const variantBase = new WeakMap(); // variant -> base material
+
+function variantOf(base, key) {
+  if (!base.emissive) return base; // basic / shader materials keep their look
+  let byKey = variantCache.get(base);
+  if (!byKey) variantCache.set(base, (byKey = Object.create(null)));
+  let v = byKey[key];
+  if (!v) {
+    const V = VARIANTS[key];
+    v = base.clone();
+    v.emissive.copy(rgb(V.emissive));
+    const glowy = base.emissiveIntensity > 1 && (base.emissive.r + base.emissive.g + base.emissive.b) > 0.3;
+    v.emissiveIntensity = key.startsWith('flash') ? Math.max(V.intensity, glowy ? base.emissiveIntensity : 0) : glowy ? base.emissiveIntensity : V.intensity;
+    if (glowy && !key.startsWith('flash')) v.emissive.copy(base.emissive).lerp(rgb(V.emissive), 0.5);
+    if (V.tint) v.color.lerp(rgb(V.tint), V.mix);
+    v.userData = { shared: true };
+    v.name = (base.name || 'mat') + ':' + key;
+    variantBase.set(v, base);
+    byKey[key] = v;
+  }
+  return v;
+}
+
+/** collect the meshes of a model once (cached on the model) */
+function meshesOf(model) {
+  let list = model.userData._fxMeshes;
+  if (!list) {
+    list = [];
+    model.traverse((o) => {
+      if (o.isMesh && o.material && !Array.isArray(o.material) && !o.isInstancedMesh) list.push(o);
+    });
+    model.userData._fxMeshes = list;
+  }
+  return list;
+}
+
+/** set the material variant (or null for the base look) on every mesh of an enemy model */
+export function applyVariant(model, key) {
+  const list = meshesOf(model);
+  if (!key && !model.userData._fxVar) {
+    // fast path: nothing applied — still heal stale variants restored by other code (cheap check)
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i];
+      const b = variantBase.get(o.material);
+      if (b) o.material = b;
+    }
+    return;
+  }
+  for (let i = 0; i < list.length; i++) {
+    const o = list[i];
+    const cur = o.material;
+    const base = variantBase.get(cur) || cur;
+    const want = key ? variantOf(base, key) : base;
+    if (cur !== want) o.material = want;
+  }
+  model.userData._fxVar = key;
+}
+
+// ------------------------------------------------------------------ instanced status props
+const ICE_MAT = () =>
+  new THREE.MeshStandardMaterial({ color: '#dff6ff', emissive: '#4fc3f7', emissiveIntensity: 0.6, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.8, flatShading: true, depthWrite: false });
+const STAR_MAT = () => new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe066').multiplyScalar(2.2), toneMapped: true });
+const MARK_MAT = () => new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2d2d').multiplyScalar(2), transparent: true, opacity: 0.9, depthWrite: false });
+const RING_MAT = () =>
+  new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: { uColor: { value: new THREE.Color('#62f6ff').multiplyScalar(1.6) }, uTime: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; uniform float uTime; varying vec2 vUv;
+      void main() {
+        float r = length(vUv);
+        float ang = atan(vUv.y, vUv.x);
+        float ring = max(0.0, 1.0 - abs(r - 0.85) / 0.1);
+        float dash = 0.55 + 0.45 * step(0.5, fract(ang * 1.9099 + uTime * 0.6));
+        float a = ring * ring * dash + max(0.0, 0.75 - r) * 0.18;
+        if (a <= 0.004) discard;
+        gl_FragColor = vec4(uColor, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+
+class InstSet {
+  constructor(scene, geo, material, cap, renderOrder = 0) {
+    this.mesh = new THREE.InstancedMesh(geo, material, cap);
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+    this.mesh.renderOrder = renderOrder;
+    this.mesh.castShadow = false;
+    this.mesh.receiveShadow = false;
+    this.cap = cap;
+    this.n = 0;
+    scene.add(this.mesh);
+  }
+
+  begin() {
+    this.n = 0;
+  }
+
+  add(m) {
+    if (this.n >= this.cap) return;
+    this.mesh.setMatrixAt(this.n++, m);
+  }
+
+  end() {
+    this.mesh.count = this.n;
+    this.mesh.visible = this.n > 0;
+    if (this.n > 0) {
+      const a = this.mesh.instanceMatrix;
+      if (a.clearUpdateRanges) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, this.n * 16);
+      }
+      a.needsUpdate = true;
+    }
+  }
+
+  dispose() {
+    this.mesh.parent?.remove(this.mesh);
+    this.mesh.dispose?.();
+    this.mesh.material.dispose();
+  }
+}
+
+// ------------------------------------------------------------------ particle option objects (reused)
+const O = (o) => o;
+const flameOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#fff1b0', color2: '#ff3d00', size: 0.14, life: 0.45, speed: 0.7, spread: 0.1, up: 0.3, upBias: 0.9, gravity: -1.6, drag: 1.8, grow: 0.3, bright: 1.6 });
+const smokeOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#4a3f38', color2: '#1f1b18', size: 0.2, life: 0.9, speed: 0.3, up: 0.3, upBias: 0.8, gravity: -0.6, drag: 1.2, grow: 1.6, shape: 'smoke' });
+const frostOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#7fd8ff', size: 0.09, life: 0.9, speed: 0.25, spread: 0.3, up: 0.2, upBias: -0.4, gravity: 0.3, drag: 1, shape: 'star', bright: 1.3 });
+const iceGlint = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#b3e5fc', size: 0.14, life: 0.35, speed: 0.05, spread: 0.2, shape: 'star', bright: 2 });
+const bubbleOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#d9ff8a', color2: '#5bd41a', size: 0.1, life: 0.8, speed: 0.45, spread: 0.18, up: 0.2, upBias: 1, gravity: -0.4, drag: 1.4, grow: 0.5, shape: 'ring', bright: 1.2 });
+const dripOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#9cff57', color2: '#2e7d32', size: 0.07, life: 0.45, speed: 0.2, spread: 0.15, gravity: 5, drag: 0.5, bright: 1 });
+const shredSpark = O({ x: 0, y: 0, z: 0, count: 2, color: '#ffffff', color2: '#ffab40', size: 0.07, life: 0.3, speed: 2.2, up: 0.8, upBias: 0.4, gravity: 6, drag: 1.5, shape: 'ember', bright: 1.8 });
+const shredFlake = O({ x: 0, y: 0, z: 0, count: 1, color: '#9ea7ad', color2: '#5f676c', size: 0.07, life: 0.6, speed: 0.9, up: 0.6, upBias: 0.3, gravity: 7, drag: 1, shape: 'chunk' });
+const revealOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#62f6ff', size: 0.12, life: 0.6, speed: 0.35, spread: 0.25, up: 0.3, upBias: 0.8, gravity: -0.5, shape: 'star', bright: 1.6 });
+const hasteOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#ffe0b2', size: 0.07, life: 0.22, speed: 2.6, dir: { x: 1, y: 0, z: 0 }, cone: 0.05, drag: 3, bright: 1.1 });
+const dustOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#d7c7b0', color2: '#a89880', size: 0.16, life: 0.5, speed: 0.5, up: 0.3, upBias: 0.3, drag: 3, grow: 1, shape: 'smoke' });
+const regenOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#e8ffe0', color2: '#2ee66b', size: 0.13, life: 0.9, speed: 0.4, spread: 0.25, up: 0.1, upBias: 1, gravity: -0.6, drag: 1.2, shape: 'plus', bright: 1.4 });
+
+/** probabilistic emission count for `rate` per second over dt */
+function roll(rate, dt) {
+  const p = rate * dt;
+  const n = Math.floor(p);
+  return n + (Math.random() < p - n ? 1 : 0);
+}
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _e = new THREE.Euler();
+
+FxModules.push({
+  name: 'statusFx',
+  init(fx) {
+    fx.state.statusFx = {
+      ice: new InstSet(fx.scene, fxGeo('shard'), ICE_MAT(), 160, 3),
+      stars: new InstSet(fx.scene, fxGeo('star'), STAR_MAT(), 240, 4),
+      marks: new InstSet(fx.scene, fxGeo('chevron'), MARK_MAT(), 160, 25),
+      rings: new InstSet(fx.scene, fxGeo('ground'), RING_MAT(), 96, 16),
+      t: 0,
+    };
+  },
+  update(fx, dt) {
+    const st = fx.state.statusFx;
+    if (!st) return;
+    st.t += dt;
+    const game = fx.game;
+    const views = fx.views?.enemyViews;
+    const list = game.enemies;
+    const count = list.length;
+    // emission scale: fewer particles per enemy when the screen is crowded
+    const crowd = count > 160 ? 0.35 : count > 90 ? 0.55 : count > 45 ? 0.8 : 1;
+    const emit = dt > 0;
+    const now = game.time;
+    const camQ = fx.camera.quaternion;
+    const T = st.t;
+    st.ice.begin();
+    st.stars.begin();
+    st.marks.begin();
+    st.rings.begin();
+    st.rings.mesh.material.uniforms.uTime.value = T;
+
+    for (let i = 0; i < count; i++) {
+      const e = list[i];
+      if (!e.alive) continue;
+      const v = views?.get(e.id);
+      const model = v?.model;
+      if (!model) continue;
+      const hidden = v.hidden || !model.visible;
+      const S = e.statuses;
+      const size = e.size || 1;
+
+      // ---- material variant (hit flash > frozen > burning > poisoned > chilled)
+      let key = null;
+      if (!hidden) {
+        if (e.hitFlash > 0) key = e.hitFlash > 0.05 ? 'flash' : 'flash2';
+        else if (S.freeze) key = 'frozen';
+        else if (S.burn) key = 'burn';
+        else if (S.poison && (S.poison.stacks || 1) >= 2) key = 'poison';
+        else if (S.slow && S.slow.power >= 0.2) key = 'chill';
+      }
+      applyVariant(model, key);
+      if (hidden) continue;
+
+      // anchor points
+      const baseY = model.position.y;
+      const h = model.userData.height ?? 0.8 * size;
+      const midY = baseY + h * 0.5;
+      const topY = baseY + h;
+      const x = e.x;
+      const z = e.z;
+      const rad = 0.16 * size;
+
+      // ---- burning
+      if (S.burn) {
+        if (emit) {
+          const n = roll(16 * crowd * Math.min(2, size), dt);
+          for (let k = 0; k < n; k++) {
+            flameOpt.x = x + (Math.random() - 0.5) * rad * 1.6;
+            flameOpt.y = baseY + h * (0.15 + Math.random() * 0.55);
+            flameOpt.z = z + (Math.random() - 0.5) * rad * 1.6;
+            flameOpt.size = 0.1 + 0.06 * size;
+            fx.sparks.emit(flameOpt);
+          }
+          if (Math.random() < 2.5 * crowd * dt) {
+            smokeOpt.x = x;
+            smokeOpt.y = topY;
+            smokeOpt.z = z;
+            smokeOpt.size = 0.16 + 0.08 * size;
+            fx.smoke.emit(smokeOpt);
+          }
+        }
+      }
+      // ---- frozen: ice cluster + glints
+      if (S.freeze) {
+        const s = 0.75 + size * 0.55;
+        _e.set(0, (e.id * 1.7) % 6.28, 0);
+        _q.setFromEuler(_e);
+        _m.compose(_p.set(x, baseY - 0.02, z), _q, _s.set(s, s * (0.8 + h * 0.4), s));
+        st.ice.add(_m);
+        if (emit && Math.random() < 3 * dt) {
+          iceGlint.x = x + (Math.random() - 0.5) * rad * 2;
+          iceGlint.y = baseY + Math.random() * h;
+          iceGlint.z = z + (Math.random() - 0.5) * rad * 2;
+          fx.sparks.emit(iceGlint);
+        }
+      } else if (S.slow && emit) {
+        // ---- slowed: frost motes drifting down
+        const n = roll((3 + S.slow.power * 8) * crowd, dt);
+        for (let k = 0; k < n; k++) {
+          frostOpt.x = x;
+          frostOpt.y = topY + 0.05;
+          frostOpt.z = z;
+          frostOpt.spread = rad * 1.5;
+          fx.sparks.emit(frostOpt);
+        }
+      }
+      // ---- poisoned: bubbles + drips
+      if (S.poison && emit) {
+        const stacks = S.poison.stacks || 1;
+        const n = roll((3 + stacks * 1.6) * crowd, dt);
+        for (let k = 0; k < n; k++) {
+          bubbleOpt.x = x;
+          bubbleOpt.y = baseY + h * (0.3 + Math.random() * 0.5);
+          bubbleOpt.z = z;
+          bubbleOpt.spread = rad;
+          fx.sparks.emit(bubbleOpt);
+        }
+        if (Math.random() < 2 * crowd * dt) {
+          dripOpt.x = x;
+          dripOpt.y = baseY + h * 0.4;
+          dripOpt.z = z;
+          fx.sparks.emit(dripOpt);
+        }
+      }
+      // ---- stunned (not frozen): orbiting stars
+      const stunned = S.stun || (e.stunned && !S.freeze);
+      let headY = topY + 0.1;
+      if (stunned) {
+        const r = 0.14 + 0.1 * size;
+        const sc = 0.055 + 0.015 * size;
+        const spin = T * 5 + e.id;
+        for (let k = 0; k < 3; k++) {
+          const a = spin + (k * Math.PI * 2) / 3;
+          _e.set(0.3 * Math.sin(a * 2), -a * 1.5, 0.25 * Math.cos(a));
+          _q.setFromEuler(_e);
+          _m.compose(_p.set(x + Math.cos(a) * r, headY + 0.05 + Math.sin(a * 2 + k) * 0.03, z + Math.sin(a) * r), _q, _s.set(sc, sc, sc));
+          st.stars.add(_m);
+        }
+        headY += 0.18;
+      }
+      // ---- vulnerable: red marker above the head, facing the camera
+      if (S.vulnerable) {
+        const pulse = 1 + Math.sin(T * 8 + e.id) * 0.12;
+        const sc = (0.07 + 0.02 * size) * pulse;
+        _m.compose(_p.set(x, headY + 0.12 + Math.sin(T * 4 + e.id) * 0.04, z), camQ, _s.set(sc, sc, sc));
+        st.marks.add(_m);
+      }
+      // ---- shredded: sparks + flakes of armour
+      if (S.shred && emit) {
+        if (Math.random() < 3.5 * crowd * dt) {
+          shredSpark.x = x;
+          shredSpark.y = midY;
+          shredSpark.z = z;
+          fx.sparks.emit(shredSpark);
+        }
+        if (Math.random() < 1.6 * crowd * dt) {
+          shredFlake.x = x;
+          shredFlake.y = midY + 0.05;
+          shredFlake.z = z;
+          fx.smoke.emit(shredFlake);
+        }
+      }
+      // ---- revealed stealth: shimmer ring + glints
+      if (e.stealth && now < e.revealedUntil) {
+        const r = 0.32 + 0.22 * size;
+        _q.identity();
+        _m.compose(_p.set(x, baseY + 0.07, z), _q, _s.set(r, r, r));
+        st.rings.add(_m);
+        if (emit && Math.random() < 5 * crowd * dt) {
+          revealOpt.x = x;
+          revealOpt.y = baseY + Math.random() * h;
+          revealOpt.z = z;
+          revealOpt.spread = rad * 1.4;
+          fx.sparks.emit(revealOpt);
+        }
+      }
+      // ---- haste: streaks behind + dust kicks
+      if (S.haste && emit && !e.stunned) {
+        const ca = Math.cos(e.angle);
+        const sa = Math.sin(e.angle);
+        if (Math.random() < 10 * crowd * dt) {
+          hasteOpt.dir.x = -ca;
+          hasteOpt.dir.z = -sa;
+          const side = (Math.random() - 0.5) * rad * 2.2;
+          const yy = baseY + h * (0.25 + Math.random() * 0.6);
+          for (let k = 0; k < 3; k++) {
+            hasteOpt.x = x - ca * (0.1 + k * 0.08) * size - sa * side;
+            hasteOpt.y = yy;
+            hasteOpt.z = z - sa * (0.1 + k * 0.08) * size + ca * side;
+            fx.sparks.emit(hasteOpt);
+          }
+        }
+        if (!e.flying && Math.random() < 3 * crowd * dt) {
+          dustOpt.x = x - ca * 0.15 * size;
+          dustOpt.y = 0.05;
+          dustOpt.z = z - sa * 0.15 * size;
+          fx.smoke.emit(dustOpt);
+        }
+      }
+      // ---- regenerating (status)
+      if (S.regen && emit && Math.random() < 4 * crowd * dt) {
+        regenOpt.x = x;
+        regenOpt.y = baseY + h * 0.4;
+        regenOpt.z = z;
+        regenOpt.spread = rad * 1.4;
+        fx.sparks.emit(regenOpt);
+      }
+    }
+    st.ice.end();
+    st.stars.end();
+    st.marks.end();
+    st.rings.end();
+  },
+  dispose(fx) {
+    const st = fx.state.statusFx;
+    if (!st) return;
+    st.ice.dispose();
+    st.stars.dispose();
+    st.marks.dispose();
+    st.rings.dispose();
+    fx.state.statusFx = null;
+  },
+});
