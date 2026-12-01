@@ -98,6 +98,7 @@ export function bossHpFor(n, difficulty = 1) {
 /**
  * Support / disruptor abilities: [base, waves per +1]. An enemy with any of them is capped at
  * base + floor(n / per) per group, so healers, cloakers, EMP gremlins or bombers never make up a whole wave.
+ * Stealthy flyers are capped the same way (2 + n / 5).
  */
 const SUPPORT_CAPS = {
   healAura: [2, 8],
@@ -113,7 +114,8 @@ const SUPPORT_CAPS = {
 };
 
 function supportCap(def, n) {
-  let cap = Infinity;
+  // invisible flyers need detection AND anti-air in the same place: always a small group
+  let cap = def.flying && def.stealth ? 2 + Math.floor(n / 5) : Infinity;
   for (const a of def.abilities || []) {
     const c = SUPPORT_CAPS[typeof a === 'string' ? a : a.id];
     if (c) cap = Math.min(cap, c[0] + Math.floor(n / c[1]));

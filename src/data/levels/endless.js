@@ -280,7 +280,7 @@ export const ENDLESS_LEVELS = [
       [[14, -1], [11, 4], [13, 7], [16, 11], [21, 7], [24, 8]],
       [[-1, 12], [6, 10], [12, 8], [16, 10], [21, 6], [24, 8]],
     ],
-    endlessDifficulty: 1.15,
+    endlessDifficulty: 1.4,
     startGold: 1000,
     lives: 20,
     events: [
