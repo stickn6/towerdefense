@@ -66,11 +66,16 @@ export class FloatingText {
     this._v = new THREE.Vector3();
     this.stacks = new Map(); // stack key -> { t, n }
     this.time = 0;
+    this._frameSpawns = 0;
     injectStyle();
   }
 
   spawn(x, y, z, text, o = {}) {
     if (!this.layer) return null;
+    // mass kills: cap low-priority texts (gold, plain damage) per frame to avoid DOM churn spikes
+    const low = o.cls === 'gold' || o.cls === 'dmg';
+    if (low && this._frameSpawns >= 10) return null;
+    this._frameSpawns++;
     if (this.items.length >= this.max) this._remove(0);
     let el = this.pool.pop();
     if (!el) {
@@ -133,6 +138,7 @@ export class FloatingText {
 
   update(dt, width, height) {
     this.time += dt;
+    this._frameSpawns = 0;
     const v = this._v;
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];

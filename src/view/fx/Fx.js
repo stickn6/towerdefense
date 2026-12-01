@@ -53,7 +53,7 @@ export class Fx {
     this.text = new FloatingText(layer, camera);
     this.pool = new MeshPool(scene);
     this.decals = new DecalLayer(scene, 96);
-    this._lightsOn = this.quality === 'high';
+    this._lightsOn = this.quality === 'high' && this.settings.fxLights !== false;
     this.lights = new LightPool(scene, this._lightsOn ? 2 : 0);
     this.transients = [];
     this.time = 0;
@@ -122,9 +122,14 @@ export class Fx {
     this.transients.push({ obj: null, life: Math.max(1e-4, delay), age: 0, update: null, dispose: false, pooled: false, onEnd: fn });
   }
 
+  /**
+   * Add camera trauma. Small, frequent shakes (mortar shots, rail fire) can only build up to a low
+   * ceiling so a busy late game never turns into constant shaking; big events go up to full trauma.
+   */
   shake(amount) {
     if (this.settings.screenShake === false || !(amount > 0)) return;
-    this.trauma = Math.min(1, this.trauma + amount * 0.85);
+    const cap = amount < 0.15 ? 0.3 : amount < 0.4 ? 0.6 : 1;
+    if (this.trauma < cap) this.trauma = Math.min(cap, this.trauma + amount * 0.85);
   }
 
   flashScreen(color = '#ffffff', amount = 0.3) {
@@ -153,7 +158,7 @@ export class Fx {
     const dens = DENSITY[q] ?? 1;
     this.sparks.density = dens;
     this.smoke.density = dens;
-    const wantLights = q === 'high';
+    const wantLights = q === 'high' && this.settings.fxLights !== false;
     if (wantLights !== this._lightsOn) {
       this._lightsOn = wantLights;
       this.lights.dispose();
