@@ -483,6 +483,8 @@ function diveUpdate(game, hero, dt) {
   hero.state.dive = null;
   hero.state.lastX = hero.x;
   hero.state.lastZ = hero.z;
+  // a move order given mid-dive resumes once she lands
+  if (Math.hypot(hero.moveX - hero.x, hero.moveZ - hero.z) > 0.05) hero.moving = true;
   const x = d.tx;
   const z = d.tz;
   const ap = hero.stats.abilityPower;
