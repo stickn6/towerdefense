@@ -652,6 +652,14 @@ function riftMaterial(color) {
   return m;
 }
 
+// shader warm-up: the rift material is created per event (see ../warmup.js)
+FxModules.push({
+  name: 'worldRift',
+  warmup() {
+    return [new THREE.Mesh(tearGeo, riftMaterial('#ffffff'))];
+  },
+});
+
 FxHandlers.portal = (fx, d) => {
   const color = d.color || fx.map?.theme?.portal || '#c04dff';
   const radius = d.radius ?? 0.7;

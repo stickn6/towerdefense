@@ -6,6 +6,7 @@ import { Interaction } from './Interaction.js';
 import { Fx } from './fx/Fx.js';
 import { WORLDS } from '../data/worlds.js';
 import '../view/fx/index.js';
+import { warmUpShaders } from './warmup.js';
 
 /**
  * Everything 3D for one running level. Created by App.startLevel(), disposed on exit.
@@ -68,6 +69,8 @@ export class GameView {
     // biome art direction: fog, light colours/direction, rim light, exposure, bloom (src/view/map/MapView.js)
     this.map.applyEnvironment?.(this);
     this.time = 0;
+    // link every shader the battle can need now (lights, fog and render target are final at this point)
+    this.warmup = warmUpShaders(this);
   }
 
   /**
@@ -94,6 +97,7 @@ export class GameView {
   }
 
   dispose() {
+    this.warmup?.dispose();
     this.interaction.dispose();
     this.fx.dispose();
     this.views.dispose();

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FxHandlers, GameEventFx, ring, yOf } from './Fx.js';
+import { FxHandlers, FxModules, GameEventFx, ring, yOf } from './Fx.js';
 import { rgb } from './fxkit.js';
 import { ScreenFx } from '../Renderer.js';
 import { buildEnemyModel } from '../models/enemyModels.js';
@@ -112,6 +112,18 @@ function ghostify(model) {
   });
   return mats;
 }
+
+// shader warm-up: the boss-death ghost uses transparent clones of the boss model's materials
+FxModules.push({
+  name: 'deathFx',
+  warmup(fx, { enemyDefs = [] } = {}) {
+    const boss = enemyDefs.find((d) => d.boss);
+    if (!boss) return [];
+    const ghost = buildEnemyModel(boss);
+    ghostify(ghost);
+    return [ghost];
+  },
+});
 
 const WHITE = new THREE.Color('#ffffff');
 const HOT_GLOW = new THREE.Color('#ff9a3c');

@@ -260,7 +260,28 @@ export class Fx {
     cam.rotateZ(nr * s * 0.035);
   }
 
+  /**
+   * Shader warm-up objects from the fx modules (FxModules[].warmup(fx, ctx) -> Object3D[]): compiled
+   * once at level load (see ../warmup.js) and kept, with their materials, until dispose() so their
+   * programs stay linked. ctx: { enemyDefs }.
+   */
+  warmup(ctx = {}) {
+    const out = [];
+    for (const m of FxModules) {
+      if (!m.warmup) continue;
+      try {
+        for (const o of m.warmup(this, ctx) || []) out.push(o);
+      } catch (err) {
+        console.error(`[Fx] module ${m.name} warmup error`, err);
+      }
+    }
+    this._warm = out;
+    return out;
+  }
+
   dispose() {
+    for (const o of this._warm || []) disposeDeep(o);
+    this._warm = null;
     for (const m of FxModules) if (m.dispose) this._safe(() => m.dispose(this));
     for (const off of this._offs) off();
     for (const tr of this.transients) {
