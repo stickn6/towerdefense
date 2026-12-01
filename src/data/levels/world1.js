@@ -76,8 +76,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Three Bolts',
-      desc: 'No Cannons and no more than three towers, against enemies with 75% more health. Make every bolt count.',
-      modifiers: { bannedTowers: ['cannon'], maxTowers: 3, enemyHp: 1.75 },
+      desc: 'No Cannons and no more than three towers, against faster enemies with 3.5× their usual health. Make every bolt count.',
+      modifiers: { bannedTowers: ['cannon'], maxTowers: 3, enemyHp: 3.5, enemySpeed: 1.15 },
     },
     tips: [
       'Pick a tower from the build bar, then click a grass tile to build it. The Hollow follow the road to your Aether Core.',
@@ -153,8 +153,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Glass Bastion',
-      desc: 'Only 5 lives, and enemies have 35% more health. Every leak hurts.',
-      modifiers: { livesMul: 0.25, livesCap: 5, enemyHp: 1.35 },
+      desc: 'Only 5 lives, and enemies have 2.4× their usual health. Every leak hurts.',
+      modifiers: { livesMul: 0.25, livesCap: 5, enemyHp: 2.4 },
     },
     tips: [
       'Flyers ignore the road and head straight for the Core. Keep a few anti-air towers near their flight line.',
@@ -229,8 +229,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Swift Swarm',
-      desc: 'Enemies move 40% faster and have 20% more health. Blink and the switchbacks are behind them.',
-      modifiers: { enemySpeed: 1.4, enemyHp: 1.2 },
+      desc: 'Enemies move 40% faster and have 30% more health. Blink and the switchbacks are behind them.',
+      modifiers: { enemySpeed: 1.4, enemyHp: 1.3 },
     },
     tips: [
       'Fully upgraded towers can choose one of two specializations — each branch changes how the tower plays.',
@@ -309,8 +309,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Austerity',
-      desc: 'No Aether Mines, 30% less starting gold and 15% less gold per kill. Spend wisely.',
-      modifiers: { bannedTowers: ['mine'], startGoldMul: 0.7, bounty: 0.85 },
+      desc: 'No Aether Mines, 30% less starting gold, 15% less gold per kill — and the mill’s raiders have 2.2× their usual health. Spend wisely.',
+      modifiers: { bannedTowers: ['mine'], startGoldMul: 0.7, bounty: 0.85, enemyHp: 2.2 },
     },
     tips: [
       'Aether Mines earn gold at the start of every wave. Build them early — they pay for themselves.',
@@ -409,8 +409,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Thick Hides',
-      desc: 'The Hollow drank from the falls: enemies have 40% more health.',
-      modifiers: { enemyHp: 1.4 },
+      desc: 'The Hollow drank from the falls: enemies have 60% more health.',
+      modifiers: { enemyHp: 1.6 },
     },
     tips: [
       'Two roads, one Core. The roads merge in the middle — towers there defend both.',

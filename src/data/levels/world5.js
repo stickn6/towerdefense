@@ -41,8 +41,8 @@ export const WORLD5_LEVELS = [
       flyCut: true,
       world: 4,
       index: 0,
-      hpScale: 3.553,
-      bossScale: 1.512,
+      hpScale: 3.766,
+      bossScale: 1.603,
       name: 'Edge of Everything',
       desc: 'Beyond the last cavern the world simply ends. Three shards of land hang over the starfield, joined by fragile bridges — and the Hollow swarm is born out there.',
       decor: 0.02,
@@ -74,8 +74,8 @@ export const WORLD5_LEVELS = [
       ],
       challenge: {
         name: 'Endless Rifts',
-        desc: 'Rift storms tear open twice as often, and the swarm moves 10% faster.',
-        modifiers: { eventRate: 2, enemySpeed: 1.1 },
+        desc: 'Rift storms tear open twice as often, and the swarm moves 10% faster with 12% more health.',
+        modifiers: { eventRate: 2, enemySpeed: 1.1, enemyHp: 1.12 },
       },
       tips: [
         'The Shattered Void: rifts tear open on the road and fling enemies forward. Do not leave the far end of a road undefended.',
@@ -144,8 +144,8 @@ export const WORLD5_LEVELS = [
       ],
       challenge: {
         name: 'Starved Stars',
-        desc: 'Enemies drop 25% less gold, but you start with 250 extra. Spend it wisely.',
-        modifiers: { bounty: 0.75, startGold: 250 },
+        desc: 'Enemies drop 25% less gold and have 12% more health, but you start with 250 extra. Spend it wisely.',
+        modifiers: { bounty: 0.75, startGold: 250, enemyHp: 1.12 },
       },
       tips: [
         'Flyers loop far out over the nebula before diving at the Core: anti-air along the edges gets extra shots.',
@@ -176,8 +176,8 @@ export const WORLD5_LEVELS = [
       flyCut: true,
       world: 4,
       index: 2,
-      hpScale: 1.888,
-      bossScale: 1.452,
+      hpScale: 1.926,
+      bossScale: 1.481,
       name: 'Broken Causeway',
       desc: 'An ancient causeway, snapped in two by the Void. Two roads cross twice on the western shard and leap the chasm on narrow bridges. The rifts are restless here.',
       decor: 0.02,
@@ -211,8 +211,8 @@ export const WORLD5_LEVELS = [
       ],
       challenge: {
         name: 'Sixteen Pillars',
-        desc: 'The broken causeway holds at most 16 towers.',
-        modifiers: { maxTowers: 16 },
+        desc: 'The broken causeway holds at most 16 towers, and the swarm has 25% more health.',
+        modifiers: { maxTowers: 16, enemyHp: 1.25 },
       },
       tips: [
         'Both roads cross on the western shard — towers there cover two roads twice over.',
@@ -244,8 +244,8 @@ export const WORLD5_LEVELS = [
       flyCut: true,
       world: 4,
       index: 3,
-      hpScale: 2.175,
-      bossScale: 1.5,
+      hpScale: 2.284,
+      bossScale: 1.575,
       name: 'Abyssal Maw',
       desc: 'A gaping pit in the middle of the island breathes void. One road circles it, one bridges straight across its throat — and a rift has opened on the shore. Something huge lives down there.',
       decor: 0.02,
@@ -281,8 +281,8 @@ export const WORLD5_LEVELS = [
       ],
       challenge: {
         name: 'Inflation',
-        desc: 'All towers and upgrades cost 15% more.',
-        modifiers: { towerCost: { all: 1.15 } },
+        desc: 'All towers and upgrades cost 15% more, and enemies have 15% more health.',
+        modifiers: { towerCost: { all: 1.15 }, enemyHp: 1.15 },
       },
       tips: [
         'The northern road bridges straight over the Maw — towers on both rims can reach it.',
@@ -315,8 +315,8 @@ export const WORLD5_LEVELS = [
       id: 'w5l5',
       world: 4,
       index: 4,
-      hpScale: 2.415,
-      bossScale: 1.61,
+      hpScale: 2.343,
+      bossScale: 1.562,
       name: 'Throne of Shards',
       desc: 'The shattered throne of a forgotten sky-king. Three roads become one long royal avenue — and the old tyrants of every world come to claim the seat.',
       decor: 0.02,
@@ -362,8 +362,8 @@ export const WORLD5_LEVELS = [
       ],
       challenge: {
         name: 'Elemental Purge',
-        desc: 'Tesla Coils, Flame Braziers, Frost Spires and Venom Hives are banned, and the court’s champions have +12% health.',
-        modifiers: { bannedTowers: ['tesla', 'flame', 'frost', 'venom'], enemyHp: 1.12 },
+        desc: 'Tesla Coils, Flame Braziers, Frost Spires and Venom Hives are banned, and the court’s champions have +25% health.',
+        modifiers: { bannedTowers: ['tesla', 'flame', 'frost', 'venom'], enemyHp: 1.25 },
       },
       tips: [
         'All three roads join the royal avenue in the middle of the map: your strongest towers belong there.',
@@ -421,7 +421,7 @@ export const WORLD5_LEVELS = [
       { id: 'voidSurge', first: 70, every: 55, duration: 6 },
       { id: 'starfall', first: 25, every: 32, count: 2, damage: 80 },
     ],
-    waves: scaleBosses(1.12, scaleWaves(ramp(1.159, 2.061), [
+    waves: scaleBosses(1.12, scaleWaves(ramp(1.205, 2.143), [
       { g: ['10 voidling /0.7 @0', '10 voidling /0.7 @1'], bonus: 30, message: 'This is the end of the world, Warden. Hold the Heart of the Void.' },
       { g: ['8 siphoner /0.5 @0', '8 siphoner /0.5 @1', '10 shardling /0.4 +4 @0', '10 shardling /0.4 +4 @1'], bonus: 32 },
       { g: ['4 golem /1.6 @0', '4 golem /1.6 @1', '6 harpy /0.6 +5 @0', '6 harpy /0.6 +5 @1'], bonus: 34 },
@@ -498,8 +498,8 @@ export const WORLD5_LEVELS = [
     ])),
     challenge: {
       name: 'The Last Light',
-      desc: 'Only 20 lives — the Herald alone could end it — and the dark of the Void shortens every tower’s range by 5%.',
-      modifiers: { lives: -5, livesCap: 20, towerRange: { all: 0.95 } },
+      desc: 'Only 20 lives — the Herald alone could end it — the dark of the Void shortens every tower’s range by 5%, and the Herald’s host has 15% more health.',
+      modifiers: { lives: -5, livesCap: 20, towerRange: { all: 0.95 }, enemyHp: 1.15 },
     },
     tips: [
       'Four roads converge on the Core: two long spiral arms from the corners and two short fault lines straight across from east and west.',

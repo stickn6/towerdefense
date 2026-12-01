@@ -72,8 +72,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Lightless',
-        desc: 'The dark deepens: towers have a further -10% range and Arcane Beacons cannot be built. Find the Shades by other means.',
-        modifiers: { towerRange: { all: 0.9 }, bannedTowers: ['beacon'] },
+        desc: 'The dark deepens: towers have a further -10% range, Arcane Beacons cannot be built and the Hollow, bold in the dark, has 2.2× its usual health. Find the Shades by other means.',
+        modifiers: { towerRange: { all: 0.9 }, bannedTowers: ['beacon'], enemyHp: 2.2 },
       },
       tips: [
         'Crystal Hollows: darkness reduces every tower’s range by 15%.',
@@ -137,8 +137,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Steel Only',
-        desc: 'Only physical-damage towers may be built (Ballista, Cannon, Mortar, Railgun) against enemies with +15% health — and the Golems will adapt.',
-        modifiers: { bannedTowers: ['frost', 'tesla', 'flame', 'prism', 'venom', 'vortex', 'missile'], enemyHp: 1.15 },
+        desc: 'Only physical-damage towers may be built (Ballista, Cannon, Mortar, Railgun) against enemies with +30% health — and the Golems will adapt.',
+        modifiers: { bannedTowers: ['frost', 'tesla', 'flame', 'prism', 'venom', 'vortex', 'missile'], enemyHp: 1.3 },
       },
       tips: [
         'Towers next to a crossing cover both roads — the most valuable tiles on the map.',
@@ -167,8 +167,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l3',
-      hpScale: 3.249,
-      bossScale: 1.71,
+      hpScale: 3.119,
+      bossScale: 1.642,
       world: 3,
       index: 2,
       name: 'Mirrormere',
@@ -203,8 +203,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Mirror Match',
-        desc: 'Enemies have +25% health and towers cannot be sold.',
-        modifiers: { enemyHp: 1.25, noSell: true },
+        desc: 'Enemies have +45% health and towers cannot be sold.',
+        modifiers: { enemyHp: 1.45, noSell: true },
       },
       tips: [
         'The lone isle in the middle of the lake is a power node within reach of both shores.',
@@ -281,8 +281,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Grounded Arsenal',
-        desc: 'No Skyhammer Batteries and no Ballistae: bring down the sky with what remains.',
-        modifiers: { bannedTowers: ['missile', 'ballista'] },
+        desc: 'No Skyhammer Batteries and no Ballistae, and enemies have +50% health: bring down the sky with what remains.',
+        modifiers: { bannedTowers: ['missile', 'ballista'], enemyHp: 1.5 },
       },
       tips: [
         'No darkness here: the chasm is open to the sky — but Shard Gales howl through it, hurling flyers forward while stripping their armor. Have anti-air ready.',
@@ -356,8 +356,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: "Forgemaster's Oath",
-        desc: 'Towers cannot be sold and you may build at most 16 of them.',
-        modifiers: { noSell: true, maxTowers: 16 },
+        desc: 'Towers cannot be sold, you may build at most 16 of them, and the forge’s creations have +50% health.',
+        modifiers: { noSell: true, maxTowers: 16, enemyHp: 1.5 },
       },
       tips: [
         'The east island is where all three roads meet. Its bridge is your last line.',
@@ -388,7 +388,7 @@ export const WORLD4_LEVELS = [
     {
       id: 'w4l6',
       hpScale: ramp(1.701, 3.544),
-      bossScale: 1.215,
+      bossScale: 1.13,
       world: 3,
       index: 5,
       name: 'Heart of the Prism',
@@ -433,8 +433,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: "Titan's Wrath",
-        desc: 'The Titan’s light hardens its servants: enemies have +8% health and every tower costs 10% more.',
-        modifiers: { enemyHp: 1.08, towerCost: { all: 1.1 } },
+        desc: 'The Titan’s light hardens its servants: enemies have +25% health and every tower costs 10% more.',
+        modifiers: { enemyHp: 1.25, towerCost: { all: 1.1 } },
       },
       tips: [
         'Every road joins the ring around the Core. Towers inside the ring can hit enemies on several sides of it.',
