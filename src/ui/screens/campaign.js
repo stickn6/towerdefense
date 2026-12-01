@@ -84,6 +84,7 @@ export function campaignScreen(ui, params) {
               }
               ui.sfx('click');
               world = i;
+              ui.screenParams = { world }; // come back to this world after a level
               renderTabs();
               renderWorld();
               scheduleBackdrop();
@@ -241,6 +242,7 @@ export function campaignScreen(ui, params) {
       const n = world + dir;
       if (n >= 0 && n < WORLDS.length && p.isWorldUnlocked(n)) {
         world = n;
+        ui.screenParams = { world };
         renderTabs();
         renderWorld();
         scheduleBackdrop();

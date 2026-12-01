@@ -24,7 +24,7 @@ export function creditsScreen(ui) {
         roll('Engine', 'three.js — WebGL rendering', 'Vite — build tooling', 'Everything else: hand-written vanilla JavaScript'),
         roll('Art direction', 'Flat-shaded low-poly models', 'Procedural islands, skies & weather', 'Emissive aether glow with bloom'),
         roll('Audio', 'Procedural WebAudio synthesis — no samples'),
-        roll('Typography', 'Cinzel & Inter (Google Fonts)'),
+        roll('Typography', 'Cinzel & Inter — SIL Open Font License'),
         roll(
           'Content',
           `${pl(WORLDS.length, 'world')} · ${pl(LEVELS.filter((l) => !l.endless).length, 'level')} · ${pl(LEVELS.filter((l) => l.endless).length, 'endless map')}`,
