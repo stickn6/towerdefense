@@ -80,8 +80,9 @@ const MIN = new Set(['livesCap']);
 export function applyModSpec(mods, spec) {
   if (!spec) return mods;
   for (const [k, v] of Object.entries(spec)) {
-    if (MIN.has(k)) mods[k] = Math.min(mods[k] ?? Infinity, v);
-    else if (ASSIGN.has(k)) mods[k] = v;
+    if (MIN.has(k)) {
+      if (typeof v === 'number') mods[k] = Math.min(mods[k] ?? Infinity, v);
+    } else if (ASSIGN.has(k)) mods[k] = v;
     else if (Array.isArray(v)) mods[k] = [...(mods[k] || []), ...v];
     else if (typeof v === 'object' && v) {
       mods[k] = mods[k] || {};

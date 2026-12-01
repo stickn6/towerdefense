@@ -54,7 +54,7 @@ game.castSpell(slot, x, z)  game.moveHero(x, z)  game.heroAbility(x, z)
 game.spawnEnemy(defId, {lane, wave, hpMul, dist, parent})   // pass wave: parent.wave for summons/splits!
 game.damageEnemy(e, amount, type, source, flags)            // armor/resist/abilities/shield applied
 game.hitEnemy(e, hitSpec, mul)  game.dealHit(hitSpec, x, z, target)   // HitSpec below
-game.applyStatus(e, id, params, source)   game.healEnemy(e, n)   game.killEnemy(e, source)
+game.applyStatus(e, id, params, source)   game.removeStatus(e, id)   game.healEnemy(e, n)   game.killEnemy(e, source)
 game.enemiesInRadius(x, z, r, {air, ground, includeHidden, minRange, exclude})
 game.findTarget(x, z, range, {air, ground, mode, minRange})  game.findTargets(..., {count, exclude})
 game.predictEnemyPos(e, seconds)  game.randomEnemy(filter)
@@ -124,7 +124,9 @@ Wave group DSL: `"<count> <enemyId> [/interval] [+delay] [@lane|@*] [*hpMul]"`.
 
 ### modSpec (src/sim/mods.js)
 Plain object applied to `game.mods`: numbers multiply (`enemyHp: 1.2`), additive keys add (`startGold, lives, interest, maxTowers`),
-maps multiply per key (`towerDamage: {all: 0.9, cannon: 1.2}`), arrays concat (`bannedTowers`), `noSell/sellRatio` assign.
+maps multiply per key (`towerDamage: {all: 0.9, cannon: 1.2}`), arrays concat (`bannedTowers`), `noSell/sellRatio` assign,
+caps keep the lowest value (`livesCap: 5`: "Only 5 lives" whatever the difficulty and star upgrades; starting lives =
+`computeMaxLives(level, mods)`). Every key must exist in `defaultMods()` (tools/check.mjs).
 
 ### Hero (src/content/heroes.js) / Spell (src/content/spells.js)
 See doc comments in src/sim/Hero.js and src/sim/SpellBook.js. `unlock?: {level}|{stars}|{achievement}` checked via `profile.isUnlocked()`.
