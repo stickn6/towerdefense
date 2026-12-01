@@ -5,8 +5,7 @@
 .hud { position: absolute; inset: 0; pointer-events: none; --dock-w: 190px; }
 .hud .interactive { pointer-events: auto; }
 .dmg-vignette { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 30, 50, 0.55) 100%); }
-.hud.ended .buildbar, .hud.ended .dock-left, .hud.ended .sel-panel, .hud.ended .announcer .mode-hint, .hud.ended .tip-slot, .hud.ended .intro-stack { opacity: 0; transform: translateY(16px); pointer-events: none !important; transition: opacity 0.4s, transform 0.4s; }
-.hud.ended .buildbar { transform: translate(-50%, 16px); }
+.hud.ended .buildbar-wrap, .hud.ended .dock-left, .hud.ended .sel-panel, .hud.ended .announcer .mode-hint, .hud.ended .tip-slot, .hud.ended .intro-stack { opacity: 0; transform: translateY(16px); pointer-events: none !important; transition: opacity 0.4s, transform 0.4s; }
 
 .hud-group {
   display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 14px;
@@ -299,10 +298,12 @@
 .ability-btn { width: 50px; height: 50px; margin-bottom: 4px; }
 
 /* ------------------------------------------------------------------ build bar */
-.buildbar { position: absolute; left: 50%; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); max-width: calc(100% - 2 * var(--dock-w) - 24px); padding: 6px; border-radius: 18px;
+/* the wrap spans the free width next to the left dock; the bar centers inside it */
+.buildbar-wrap { position: absolute; left: calc(var(--dock-w) + 16px + var(--safe-l)); right: calc(var(--dock-w) + 16px + var(--safe-r)); bottom: calc(10px + var(--safe-b)); display: flex; justify-content: center; pointer-events: none; transition: opacity 0.3s, transform 0.3s; }
+.hud:not(.has-hero):not(.has-spells) .buildbar-wrap { left: 12px; right: 12px; }
+.buildbar { position: relative; max-width: 100%; min-width: 0; padding: 6px; border-radius: 18px;
   background: linear-gradient(180deg, rgba(30, 42, 80, 0.6), rgba(8, 12, 26, 0.82)); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: opacity 0.3s, transform 0.3s; }
-.hud:not(.has-hero):not(.has-spells) .buildbar { max-width: calc(100% - 24px); }
 .build-scroll { display: flex; gap: 5px; overflow-x: auto; overflow-y: visible; scrollbar-width: none; padding-top: 6px; margin-top: -6px; scroll-snap-type: x proximity; }
 .build-scroll::-webkit-scrollbar { display: none; }
 .build-card {
@@ -376,14 +377,16 @@
 .pause-keys { margin-top: 12px; text-align: center; font-size: 11.5px; }
 
 /* ------------------------------------------------------------------ responsive HUD */
+@media (max-width: 1340px) {
+  .buildbar-wrap { right: calc(12px + var(--safe-r)); }
+}
 @media (max-width: 1180px) {
+  .build-card { width: 60px; }
   .wave-preview .pv-name { display: none; }
   .level-tag { display: none; }
 }
 @media (max-width: 1020px) {
-  .hud { --dock-w: 0px; }
-  .buildbar { left: auto; right: calc(10px + var(--safe-r)); transform: none; max-width: calc(100% - 260px); }
-  .hud.ended .buildbar { transform: translateY(16px); }
+  .build-card { width: 58px; }
   .wave-preview { display: none; }
   .bossbar { width: min(520px, calc(100% - 24px)); top: calc(66px + var(--safe-t)); }
 }
@@ -410,8 +413,8 @@
   .call-label { font-size: 12.5px; }
   .bossbar { top: calc(108px + var(--safe-t)); min-width: 0; width: calc(100% - 16px); padding: 6px 10px 8px; }
   .boss-name { font-size: 13px; }
-  .buildbar { left: 0; right: 0; bottom: 0; transform: none; max-width: none; border-radius: 16px 16px 0 0; padding: 6px 6px calc(6px + var(--safe-b)); border-bottom: 0; }
-  .hud.ended .buildbar { transform: translateY(16px); }
+  .buildbar-wrap, .hud:not(.has-hero):not(.has-spells) .buildbar-wrap { left: 0; right: 0; bottom: 0; }
+  .buildbar { width: 100%; border-radius: 16px 16px 0 0; padding: 6px 6px calc(6px + var(--safe-b)); border-bottom: 0; }
   .build-card { width: 58px; height: 70px; }
   .bc-icon { font-size: 23px; }
   .bc-name { font-size: 9px; max-width: 54px; }

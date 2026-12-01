@@ -39,7 +39,7 @@ export class BuildBar {
       this.cards.push({ id, def, card, costEl, countEl, banned, cost: -1, state: '', n: -1 });
     }
     this.scroller = h('div.build-scroll', null, this.cards.map((c) => c.card));
-    this.el = h('div.buildbar.interactive', null, this.scroller);
+    this.el = h('div.buildbar-wrap', null, h('div.buildbar.interactive', null, this.scroller));
     this.active = null;
   }
 
