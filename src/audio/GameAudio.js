@@ -192,8 +192,8 @@ export class GameAudio {
       this._updateIntensity();
     });
     on('waveCleared', () => {
-      E.play('waveCleared');
-      // intensity drops once the field is empty (checked in tick)
+      // the last wave's clear is covered by the victory fanfare; intensity drops once the field is empty (tick)
+      if (g.waves.hasNext && g.state === 'playing') E.play('waveCleared');
     });
     on('goldChanged', ({ delta, reason }) => {
       if (reason === 'wave') E.play('gold', { delay: 0.35 });

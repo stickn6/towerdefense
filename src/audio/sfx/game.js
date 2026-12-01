@@ -45,7 +45,7 @@ S.branch = {
 };
 
 S.sell = {
-  vol: 0.5, gap: 0.08, max: 2, prio: 2, vary: [0.02, 0.05], rev: 0.15,
+  vol: 0.8, gap: 0.08, max: 2, prio: 2, vary: [0.02, 0.05], rev: 0.15,
   fn(v) {
     noise(v, { color: 'pink', filter: 'bandpass', f: 3000, f2: 500, glide: 0.25, q: 1.2, a: 0.01, d: 0.25, g: 0.12 });
     [1568, 1319, 1175].forEach((f, i) => {
@@ -56,7 +56,7 @@ S.sell = {
 };
 
 S.coin = {
-  vol: 0.4, gap: 0.05, max: 3, prio: 1, vary: [0.02, 0.1], rev: 0.12,
+  vol: 0.6, gap: 0.05, max: 3, prio: 1, vary: [0.02, 0.1], rev: 0.12,
   fn(v) {
     const lp = filt(v, { type: 'lowpass', f: 5500 });
     tone(v, { type: 'square', f: 988, a: 0.001, h: 0.045, d: 0.03, g: 0.06, dest: lp });
@@ -85,7 +85,7 @@ S.gold = {
 };
 
 S.stolen = {
-  vol: 0.5, gap: 0.3, max: 1, prio: 2, vary: [0.02, 0.05], rev: 0.15,
+  vol: 0.65, gap: 0.3, max: 1, prio: 2, vary: [0.02, 0.05], rev: 0.15,
   fn(v) {
     [1319, 1175, 988, 784].forEach((f, i) => {
       const lp = filt(v, { type: 'lowpass', f: 4000, t: i * 0.06 });
@@ -119,7 +119,7 @@ S.waveEarly = {
 };
 
 S.waveCleared = {
-  vol: 0.5, gap: 0.6, max: 1, prio: 2, vary: [0, 0.03], rev: 0.45,
+  vol: 0.7, gap: 0.6, max: 1, prio: 2, vary: [0, 0.03], rev: 0.45,
   fn(v) {
     [72, 76, 79, 84].forEach((m, i) => bell(v, { m, t: i * 0.11, d: 1.4, g: 0.07, ratio: 2, index: 1.1 }));
     chord(v, [60, 67, 72], 0.33, choir, { d: 0.6, a: 0.25, r: 1.2, g: 0.05 });
@@ -174,7 +174,7 @@ S.leak = {
 };
 
 S.lowLives = {
-  vol: 0.55, gap: 6, max: 1, prio: 3, vary: [0, 0], rev: 0.2,
+  vol: 0.8, gap: 6, max: 1, prio: 3, vary: [0, 0], rev: 0.2,
   fn(v) {
     const lp = filt(v, { type: 'lowpass', f: 2000, q: 2 });
     for (let i = 0; i < 3; i++) {
@@ -229,7 +229,7 @@ S.levelUp = {
 
 // ------------------------------------------------------------------ enemy abilities & world
 S.warning = {
-  vol: 0.4, gap: 0.4, max: 2, prio: 1, vary: [0, 0.05], rev: 0.2,
+  vol: 0.65, gap: 0.4, max: 2, prio: 1, vary: [0, 0.05], rev: 0.2,
   fn(v) {
     const lp = filt(v, { type: 'lowpass', f: 3000 });
     tone(v, { type: 'triangle', f: 988, t: 0, a: 0.002, h: 0.05, d: 0.06, g: 0.12, dest: lp });
@@ -238,7 +238,7 @@ S.warning = {
 };
 
 S.bombDrop = {
-  vol: 0.4, gap: 0.3, max: 2, prio: 1, vary: [0.05, 0.1], rev: 0.15,
+  vol: 0.8, gap: 0.3, max: 2, prio: 1, vary: [0.05, 0.1], rev: 0.15,
   fn(v, o) {
     const d = Math.max(0.3, Math.min(1.5, o.dur ?? 0.8));
     tone(v, { type: 'sine', f: 2000, f2: 600, glide: d, a: 0.08, h: d - 0.1, d: 0.05, g: 0.06 });
@@ -284,7 +284,7 @@ S.emp = {
 };
 
 S.towerDisabled = {
-  vol: 0.35, gap: 0.25, max: 2, prio: 1, vary: [0.05, 0.1], rev: 0.15,
+  vol: 0.55, gap: 0.25, max: 2, prio: 1, vary: [0.05, 0.1], rev: 0.15,
   fn(v) {
     tone(v, { type: 'triangle', f: 700, f2: 120, glide: 0.35, a: 0.002, d: 0.35, g: 0.12 });
     crackle(v, { n: 4, span: 0.25, f: 3500, g: 0.1, q: 2 });
@@ -301,7 +301,7 @@ S.freezeBlast = {
 };
 
 S.freeze = {
-  vol: 0.3, gap: 0.12, max: 2, prio: 0, vary: [0.08, 0.15], rev: 0.25,
+  vol: 0.45, gap: 0.12, max: 2, prio: 0, vary: [0.08, 0.15], rev: 0.25,
   fn(v) {
     crackle(v, { n: 5, span: 0.08, f: 5000, g: 0.12, q: 4, filter: 'highpass' });
     fm(v, { f: 2794, ratio: 2.76, index: 0.8, a: 0.0006, d: 0.25, g: 0.05 });
@@ -335,7 +335,7 @@ S.summon = {
 };
 
 S.heal = {
-  vol: 0.3, gap: 0.6, max: 1, prio: 0, vary: [0.03, 0.1], rev: 0.35,
+  vol: 0.42, gap: 0.6, max: 1, prio: 0, vary: [0.03, 0.1], rev: 0.35,
   fn(v) {
     [76, 81, 88].forEach((m, i) => bell(v, { m, t: i * 0.07, d: 0.6, g: 0.04, ratio: 2, index: 0.8 }));
   },
@@ -379,7 +379,7 @@ S.split = {
 };
 
 S.dash = {
-  vol: 0.35, gap: 0.2, max: 2, prio: 0, vary: [0.08, 0.1], rev: 0.1,
+  vol: 0.7, gap: 0.2, max: 2, prio: 0, vary: [0.08, 0.1], rev: 0.1,
   fn(v) {
     noise(v, { color: 'pink', filter: 'bandpass', f: 500, f2: 2500, glide: 0.18, q: 1.5, a: 0.03, d: 0.2, g: 0.3 });
   },
@@ -411,7 +411,7 @@ S.blink = {
 };
 
 S.phase = {
-  vol: 0.3, gap: 0.2, max: 2, prio: 0, vary: [0.05, 0.1], rev: 0.35,
+  vol: 0.45, gap: 0.2, max: 2, prio: 0, vary: [0.05, 0.1], rev: 0.35,
   fn(v, o) {
     tone(v, { type: 'sine', f: o.on ? 900 : 300, f2: o.on ? 300 : 900, glide: 0.25, a: 0.05, d: 0.25, g: 0.1, vib: [10, 40] });
   },
@@ -434,14 +434,14 @@ S.cleanse = {
 };
 
 S.adapt = {
-  vol: 0.3, gap: 0.3, max: 1, prio: 0, vary: [0.05, 0.1], rev: 0.3,
+  vol: 0.5, gap: 0.3, max: 1, prio: 0, vary: [0.05, 0.1], rev: 0.3,
   fn(v) {
     fm(v, { f: 520, f2: 1040, ratio: 1.41, index: 3, index2: 0.5, a: 0.01, d: 0.4, g: 0.07 });
   },
 };
 
 S.buff = {
-  vol: 0.4, gap: 0.4, max: 1, prio: 1, vary: [0.02, 0.05], rev: 0.4,
+  vol: 0.6, gap: 0.4, max: 1, prio: 1, vary: [0.02, 0.05], rev: 0.4,
   fn(v) {
     swell(v, { t: 0, d: 0.35, f: 600, f2: 5000, g: 0.06 });
     [72, 79, 84].forEach((m, i) => bell(v, { m, t: 0.3 + i * 0.05, d: 0.8, g: 0.045, ratio: 2, index: 1 }));
@@ -461,7 +461,7 @@ S.portal = {
 const spellSwell = (v, f, f2, g = 0.12) => swell(v, { t: 0, d: 0.3, f, f2, g });
 
 S.spell = {
-  vol: 0.55, gap: 0.2, max: 2, prio: 2, vary: [0.02, 0.05], rev: 0.4,
+  vol: 0.8, gap: 0.2, max: 2, prio: 2, vary: [0.02, 0.05], rev: 0.4,
   fn(v) {
     spellSwell(v, 600, 6000, 0.08);
     [72, 76, 79, 83, 86].forEach((m, i) => bell(v, { m, t: 0.2 + i * 0.04, d: 0.9, g: 0.04, ratio: 3.5, index: 1.2 }));
@@ -505,7 +505,7 @@ S.spellArcane = {
 };
 
 S.spellHoly = {
-  vol: 0.55, gap: 0.2, max: 2, prio: 2, vary: [0.02, 0.05], rev: 0.55,
+  vol: 0.7, gap: 0.2, max: 2, prio: 2, vary: [0.02, 0.05], rev: 0.55,
   fn(v) {
     chord(v, [60, 64, 67, 72], 0, choir, { d: 0.6, a: 0.2, r: 1.2, g: 0.045 });
     [84, 88, 91].forEach((m, i) => bell(v, { m, t: 0.2 + i * 0.08, d: 1.4, g: 0.04, ratio: 2, index: 0.8 }));
@@ -532,7 +532,7 @@ S.spellVoid = {
 };
 
 S.spellGold = {
-  vol: 0.55, gap: 0.2, max: 2, prio: 2, vary: [0.02, 0.05], rev: 0.3,
+  vol: 0.7, gap: 0.2, max: 2, prio: 2, vary: [0.02, 0.05], rev: 0.3,
   fn(v) {
     S.gold.fn(v, {});
     chord(v, [72, 76, 79], 0.15, bell, { d: 0.8, g: 0.04, ratio: 2, index: 1, strum: 0.04 });
@@ -550,7 +550,7 @@ S.spellEarth = {
 
 // ------------------------------------------------------------------ hero
 S.heroAttack = {
-  vol: 0.4, gap: 0.08, max: 2, prio: 1, vary: [0.08, 0.12], rev: 0.12,
+  vol: 0.6, gap: 0.08, max: 2, prio: 1, vary: [0.08, 0.12], rev: 0.12,
   fn(v) {
     noise(v, { color: 'pink', filter: 'bandpass', f: 900, f2: 3000, glide: 0.08, q: 1.5, a: 0.01, d: 0.1, g: 0.3 });
     tone(v, { type: 'triangle', f: 600, f2: 900, glide: 0.06, a: 0.002, d: 0.08, g: 0.08 });
@@ -558,7 +558,7 @@ S.heroAttack = {
 };
 
 S.heroZap = {
-  vol: 0.4, gap: 0.08, max: 2, prio: 1, vary: [0.08, 0.12], rev: 0.15,
+  vol: 0.55, gap: 0.08, max: 2, prio: 1, vary: [0.08, 0.12], rev: 0.15,
   fn(v) {
     crackle(v, { n: 5, span: 0.08, f: 4000, g: 0.18, q: 2.5 });
     tone(v, { type: 'square', f: 1800, f2: 600, glide: 0.08, a: 0.001, d: 0.09, g: 0.04 });
@@ -575,7 +575,7 @@ S.heroFire = {
 };
 
 S.heroArcane = {
-  vol: 0.4, gap: 0.08, max: 2, prio: 1, vary: [0.06, 0.12], rev: 0.25,
+  vol: 0.5, gap: 0.08, max: 2, prio: 1, vary: [0.06, 0.12], rev: 0.25,
   fn(v) {
     fm(v, { f: 1175, f2: 1760, ratio: 1.5, index: 1.8, a: 0.002, d: 0.2, g: 0.08 });
     noise(v, { filter: 'highpass', f: 4000, a: 0.005, d: 0.08, g: 0.06 });
@@ -602,7 +602,7 @@ S.heroAbility = {
 
 // ------------------------------------------------------------------ UI (unpanned, unaffected by game speed)
 S.click = {
-  vol: 0.4, gap: 0.03, max: 3, prio: 3, vary: [0.03, 0.05], rev: 0.02, ui: true,
+  vol: 0.5, gap: 0.03, max: 3, prio: 3, vary: [0.03, 0.05], rev: 0.02, ui: true,
   fn(v) {
     tone(v, { type: 'sine', f: 1500, f2: 1100, glide: 0.02, a: 0.0006, d: 0.035, g: 0.22 });
     noise(v, { filter: 'bandpass', f: 4000, q: 2, a: 0.0005, d: 0.012, g: 0.08 });
@@ -710,14 +710,14 @@ S.unlock = {
 };
 
 S.whoosh = {
-  vol: 0.35, gap: 0.1, max: 2, prio: 3, vary: [0.05, 0.05], rev: 0.15, ui: true,
+  vol: 0.6, gap: 0.1, max: 2, prio: 3, vary: [0.05, 0.05], rev: 0.15, ui: true,
   fn(v) {
     noise(v, { color: 'pink', filter: 'bandpass', f: 300, f2: 2500, glide: 0.2, q: 1.2, a: 0.1, d: 0.2, g: 0.2 });
   },
 };
 
 S.notify = {
-  vol: 0.35, gap: 0.2, max: 1, prio: 3, vary: [0, 0], rev: 0.25, ui: true,
+  vol: 0.5, gap: 0.2, max: 1, prio: 3, vary: [0, 0], rev: 0.25, ui: true,
   fn(v) {
     bell(v, { m: 88, d: 0.6, g: 0.06, ratio: 2, index: 1 });
     bell(v, { m: 84, t: 0.1, d: 0.8, g: 0.05, ratio: 2, index: 1 });
@@ -781,7 +781,7 @@ S.ambChime = {
 };
 
 S.ambRumble = {
-  vol: 0.3, gap: 3, max: 1, prio: 0, vary: [0.1, 0.3], rev: 0.5, amb: true,
+  vol: 0.2, gap: 3, max: 1, prio: 0, vary: [0.1, 0.3], rev: 0.5, amb: true,
   fn(v) {
     noise(v, { color: 'brown', filter: 'lowpass', f: 160, f2: 90, glide: 2.5, a: 1.2, h: 0.5, d: 1.5, g: 0.6 });
     const osc = tone(v, { type: 'sine', f: 196, f2: 185, glide: 2, t: 0.6, a: 0.8, d: 1.2, g: 0.04 });

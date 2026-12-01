@@ -13,13 +13,14 @@ export function pad(v, o) {
   const d = o.d ?? 2;
   const g = o.g ?? 0.1;
   const cut = o.cutoff ?? 1400;
+  const hold = Math.max(0.05, d - a * 0.6); // release starts near the end of the chord
   const lp = filt(v, { type: 'lowpass', f: cut * 0.45, f2: cut, glide: a + d * 0.5, q: o.q ?? 0.5, t: o.t, dest: o.dest });
   const f = mtof(o.m);
   const det = o.det ?? 7;
   const spec = o.wave ? { wave: o.wave } : { type: o.type || 'sawtooth' };
-  tone(v, { ...spec, f, det: -det, t: o.t, a, h: d, d: r, g: g * 0.5, dest: lp });
-  tone(v, { ...spec, f, det: det, t: o.t, a: a * 1.1, h: d, d: r, g: g * 0.5, dest: lp });
-  if (o.sub) tone(v, { type: 'sine', f: f * 0.5, t: o.t, a, h: d, d: r, g: g * o.sub, dest: lp });
+  tone(v, { ...spec, f, det: -det, t: o.t, a, h: hold, d: r, g: g * 0.5, dest: lp });
+  tone(v, { ...spec, f, det: det, t: o.t, a: a * 1.1, h: hold, d: r, g: g * 0.5, dest: lp });
+  if (o.sub) tone(v, { type: 'sine', f: f * 0.5, t: o.t, a, h: hold, d: r, g: g * o.sub, dest: lp });
 }
 
 /** airy formant "choir" pad */
@@ -28,12 +29,13 @@ export function choir(v, o) {
   const r = o.r ?? 1.8;
   const d = o.d ?? 2;
   const g = o.g ?? 0.08;
+  const hold = Math.max(0.05, d - a * 0.6);
   const f = mtof(o.m);
   const out = filt(v, { type: 'lowpass', f: o.cutoff ?? 2600, q: 0.3, t: o.t, dest: o.dest });
   const f1 = filt(v, { type: 'bandpass', f: o.f1 ?? 650, q: 3, t: o.t, dest: out });
   const f2 = filt(v, { type: 'bandpass', f: o.f2 ?? 1150, q: 4, t: o.t, dest: out });
   for (const [det, dest] of [[-6, f1], [5, f2], [0, f1]]) {
-    tone(v, { wave: 'choir', f, det, t: o.t, a, h: d, d: r, g: g * 0.9, dest, vib: [4.8 + Math.random(), 9, a * 0.7] });
+    tone(v, { wave: 'choir', f, det, t: o.t, a, h: hold, d: r, g: g * 0.9, dest, vib: [4.8 + Math.random(), 9, a * 0.7] });
   }
 }
 

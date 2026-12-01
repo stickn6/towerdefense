@@ -9,7 +9,7 @@
  *   6. runs a level at 3x with lots of towers + a boss: bounded voices, intensity follows the action
  *   7. fails on any console error / page error
  *
- * Usage: node tools/audio-test.mjs [--port 5230] [--quick] [--verbose]
+ * Usage: node tools/audio-test.mjs [--port 5230] [--quick] [--verbose] [--only sfx,music,realtime,level]
  */
 import { createServer } from 'vite';
 import { createRequire } from 'node:module';
@@ -28,6 +28,8 @@ const flag = (name) => args.includes('--' + name);
 const port = parseInt(opt('port', '5230'), 10);
 const quick = flag('quick');
 const verbose = flag('verbose');
+const only = opt('only', '');
+const want = (k) => !only || only.split(',').includes(k);
 
 const server = await createServer({ root, server: { port, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
 await server.listen();
@@ -76,6 +78,7 @@ try {
   console.log(`    ${names.length} sounds, ${tracks.length} tracks: ${tracks.join(', ')}`);
 
   // ---------------------------------------------------------------- 2. offline SFX levels
+  if (want('sfx')) {
   console.log('\n[2] offline render of every SFX');
   const levels = await ev(async (list) => {
     const out = {};
@@ -104,8 +107,10 @@ try {
   const peaks = Object.entries(levels).filter(([, r]) => !r.error).sort((a, b) => b[1].peak - a[1].peak);
   console.log(`    loudest: ${peaks.slice(0, 4).map(([n, r]) => `${n} ${r.peakDb.toFixed(1)}dB`).join(', ')}`);
   console.log(`    quietest: ${peaks.slice(-4).map(([n, r]) => `${n} ${r.peakDb.toFixed(1)}dB`).join(', ')}`);
+  }
 
   // ---------------------------------------------------------------- 3. offline music levels
+  if (want('music')) {
   console.log('\n[3] offline render of every music track');
   const secs = quick ? 6 : 12;
   for (const id of tracks) {
@@ -123,8 +128,10 @@ try {
       check(ok, `${id.padEnd(8)} i${r.intensity}: rms ${r.rmsDb.toFixed(1)} dB, peak ${r.peakDb.toFixed(1)} dB, ${r.notes} notes`);
     }
   }
+  }
 
   // ---------------------------------------------------------------- 4. realtime: every sound + track
+  if (want('realtime')) {
   console.log('\n[4] realtime playback of every sound and track');
   const played = await ev(async (list) => {
     const a = window.__app.audio;
@@ -145,8 +152,10 @@ try {
     st = await ev(() => window.__app.audio.stats());
     check(st.track === id && st.musicVoices > 0, `track ${id} plays (${st.musicVoices} live music voices)`);
   }
+  }
 
   // ---------------------------------------------------------------- 5. a level at 3x
+  if (want('level')) {
   console.log('\n[5] level at 3x: voices bounded, adaptive intensity');
   await ev(() => {
     const app = window.__app;
@@ -243,6 +252,7 @@ try {
   st = await ev(() => window.__app.audio.stats());
   check(st.voicesTotal < 12, `voices released after leaving levels (${st.voicesTotal})`);
   check(st.state === 'running', 'context still running at the end');
+  }
 } catch (err) {
   fails.push('driver error: ' + err.message);
   console.error('driver error:', err);

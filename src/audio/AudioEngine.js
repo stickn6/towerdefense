@@ -210,7 +210,8 @@ export class AudioEngine {
     set(this.sfxBus.gain, sfx);
     set(this.uiBus.gain, sfx);
     set(this.ambBus.gain, sfx);
-    set(this.musicVol.gain, vcurve(v.music) * 0.9);
+    // music sits under the SFX: x^1.5 law, default slider (0.5) ~ -27 dBFS RMS at wave intensity
+    set(this.musicVol.gain, Math.pow(Math.max(0, Math.min(1, Number(v.music) || 0)), 1.5) * 2.2);
     if (this.track) this.track.silent = this._musicSilent();
   }
 
@@ -563,7 +564,7 @@ export class AudioEngine {
     const v = new Voice(ctx, out, 0.01, 1);
     def.fn(v, opts);
     const buf = await ctx.startRendering();
-    return { ...measure(buf), end: v.end };
+    return { ...measure(buf, v.end), end: v.end };
   }
 
   /** render `seconds` of a music track at an intensity -> { peak, rms, notes } */
@@ -580,7 +581,7 @@ export class AudioEngine {
     const tp = new TrackPlayer(ctx, TRACKS[id], { dry: ctx.destination, wet: rev });
     tp.start(0, 0.01);
     tp.setIntensity(intensity, true);
-    tp.schedule(seconds);
+    tp.schedule(seconds, false);
     const buf = await ctx.startRendering();
     return { ...measure(buf), notes: tp.notes };
   }
@@ -588,18 +589,20 @@ export class AudioEngine {
 
 const EMPTY = Object.freeze({});
 
-function measure(buf) {
+/** peak + RMS (RMS over the first `active` seconds when given, i.e. while the sound is sounding) */
+function measure(buf, active = 0) {
   let peak = 0;
   let sum = 0;
   let n = 0;
+  const len = active > 0 ? Math.min(buf.length, Math.ceil(active * buf.sampleRate)) : buf.length;
   for (let ch = 0; ch < buf.numberOfChannels; ch++) {
     const d = buf.getChannelData(ch);
     for (let i = 0; i < d.length; i++) {
       const a = Math.abs(d[i]);
       if (a > peak) peak = a;
-      sum += d[i] * d[i];
+      if (i < len) sum += d[i] * d[i];
     }
-    n += d.length;
+    n += len;
   }
   const rms = Math.sqrt(sum / Math.max(1, n));
   return { peak, rms, peakDb: 20 * Math.log10(peak + 1e-9), rmsDb: 20 * Math.log10(rms + 1e-9), seconds: buf.length / buf.sampleRate };

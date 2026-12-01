@@ -149,11 +149,11 @@ export class TrackPlayer {
     }
   }
 
-  /** schedule all 16th steps that start before `until` */
-  schedule(until) {
+  /** schedule all 16th steps that start before `until` (catchUp=false for offline renders) */
+  schedule(until, catchUp = true) {
     if (this.stopped) return;
     // fell far behind (tab throttled / long GC): skip ahead instead of bursting notes
-    if (until - this.time > 2) {
+    if (catchUp && until - this.time > 2) {
       const skip = Math.floor((until - this.time - 0.2) / this.sps);
       this.step += skip;
       this.time += skip * this.sps;

@@ -23,7 +23,7 @@ S.ballista = {
 };
 
 S.cannon = {
-  vol: 0.6, gap: 0.07, max: 4, prio: 0, vary: [0.06, 0.12], rev: 0.12,
+  vol: 0.42, gap: 0.07, max: 4, prio: 0, vary: [0.06, 0.12], rev: 0.12,
   fn(v, o) {
     const s = 1 + ((o.level || 1) - 1) * 0.12;
     tone(v, { type: 'sine', f: 150 / s, f2: 42, glide: 0.22, a: 0.002, d: 0.3 * s, g: 0.62 });
@@ -34,7 +34,7 @@ S.cannon = {
 };
 
 S.frost = {
-  vol: 0.45, gap: 0.06, max: 4, prio: 0, vary: [0.05, 0.15], rev: 0.25,
+  vol: 0.6, gap: 0.06, max: 4, prio: 0, vary: [0.05, 0.15], rev: 0.25,
   fn(v) {
     const base = Math.random() < 0.5 ? 1568 : 1760;
     fm(v, { f: base, ratio: 3.01, index: 1.3, index2: 0.1, a: 0.002, d: 0.5, g: 0.12 });
@@ -103,7 +103,7 @@ S.venom = {
 };
 
 S.missile = {
-  vol: 0.5, gap: 0.05, max: 4, prio: 0, vary: [0.08, 0.15], rev: 0.1,
+  vol: 0.75, gap: 0.05, max: 4, prio: 0, vary: [0.08, 0.15], rev: 0.1,
   fn(v, o) {
     const big = o.branch === 'b';
     noise(v, { filter: 'bandpass', f: big ? 220 : 400, f2: big ? 1800 : 2900, glide: big ? 0.6 : 0.35, a: 0.01, h: 0.05, d: big ? 0.7 : 0.35, g: 0.32, q: 1.2 });
@@ -123,7 +123,7 @@ S.railCharge = {
 };
 
 S.railgun = {
-  vol: 0.6, gap: 0.08, max: 3, prio: 1, vary: [0.04, 0.1], rev: 0.22,
+  vol: 0.5, gap: 0.08, max: 3, prio: 1, vary: [0.04, 0.1], rev: 0.22,
   fn(v) {
     noise(v, { filter: 'highpass', f: 2600, a: 0.0004, d: 0.08, g: 0.6 });
     tone(v, { type: 'square', f: 2700, f2: 880, glide: 0.25, a: 0.0005, d: 0.28, g: 0.07 });
@@ -194,7 +194,7 @@ S.hitArcane = {
 };
 
 S.hitShock = {
-  vol: 0.28, gap: 0.05, max: 3, prio: 0, vary: [0.1, 0.2], rev: 0.05,
+  vol: 0.6, gap: 0.05, max: 3, prio: 0, vary: [0.1, 0.2], rev: 0.05,
   fn(v) {
     crackle(v, { n: 4, span: 0.06, f: 4500, g: 0.2, q: 3 });
   },
@@ -220,7 +220,7 @@ S.boom = {
 };
 
 S.boomLarge = {
-  vol: 0.7, gap: 0.12, max: 3, prio: 1, vary: [0.05, 0.1], rev: 0.32, duck: 0.15,
+  vol: 0.6, gap: 0.12, max: 3, prio: 1, vary: [0.05, 0.1], rev: 0.32, duck: 0.15,
   fn(v) {
     tone(v, { type: 'sine', f: 75, f2: 26, glide: 0.6, a: 0.003, d: 0.9, g: 0.7 });
     const dr = drive(v, 3);
@@ -263,14 +263,6 @@ S.quake = {
     noise(v, { color: 'brown', filter: 'lowpass', f: 260, f2: 90, glide: 0.9, a: 0.02, h: 0.2, d: 0.9, g: 0.9 });
     tone(v, { type: 'sine', f: 52, f2: 30, glide: 1, a: 0.01, h: 0.2, d: 0.9, g: 0.5 });
     crackle(v, { t: 0.05, n: 8, span: 0.7, f: 900, g: 0.12, q: 1.5 });
-  },
-};
-
-S.chainZap = {
-  vol: 0.35, gap: 0.08, max: 2, prio: 0, vary: [0.1, 0.15], rev: 0.08,
-  fn(v) {
-    crackle(v, { n: 6, span: 0.12, f: 3500, g: 0.15, q: 2.5 });
-    tone(v, { type: 'square', f: 1400, f2: 300, glide: 0.1, a: 0.001, d: 0.1, g: 0.03 });
   },
 };
 
@@ -343,7 +335,7 @@ S.flyerDown = {
 };
 
 S.shatter = {
-  vol: 0.4, gap: 0.04, max: 4, prio: 0, vary: [0.1, 0.15], rev: 0.25,
+  vol: 0.55, gap: 0.04, max: 4, prio: 0, vary: [0.1, 0.15], rev: 0.25,
   fn(v, o) {
     const big = (o.size || 1) > 1.1;
     crackle(v, { n: big ? 10 : 6, span: big ? 0.18 : 0.1, f: 5200, g: 0.15, q: 4, filter: 'highpass' });
@@ -364,7 +356,7 @@ S.voidPop = {
 };
 
 S.bossDeath = {
-  vol: 0.85, gap: 0.5, max: 2, prio: 3, vary: [0.02, 0.05], rev: 0.4, duck: 0.6,
+  vol: 0.68, gap: 0.5, max: 2, prio: 3, vary: [0.02, 0.05], rev: 0.4, duck: 0.6,
   fn(v) {
     // huge boom
     tone(v, { type: 'sine', f: 70, f2: 24, glide: 1.4, a: 0.004, d: 2.2, g: 0.75 });
