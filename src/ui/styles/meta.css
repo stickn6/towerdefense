@@ -55,6 +55,8 @@
 
 /* spells */
 .spells-wrap { max-width: 1000px; margin: 0 auto; }
+.spells-wrap .spell-grid { margin-top: 4px; }
+.spells-wrap .spell-slots + .sect-label { margin-top: 30px; }
 .spell-slots { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
 .spell-slot {
   --c: #5ef2ff; position: relative; width: 150px; height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; color: var(--text);
@@ -214,7 +216,24 @@
 .modal.settings-modal .set-sec { background: rgba(0, 0, 0, 0.2); box-shadow: none; backdrop-filter: none; }
 
 /* credits */
-.credits-wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; max-width: 1000px; margin: 0 auto; align-items: start; }
+.credits-wrap { max-width: 620px; margin: 0 auto; }
+.cr-rec { margin-top: 8px; }
+.records-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 1200px; margin: 0 auto; align-items: start; }
+.rec-sec { padding: 16px; }
+.rec-wide { grid-row: span 2; }
+.rec-stats { grid-template-columns: repeat(5, 1fr); }
+.rank-list { display: flex; flex-direction: column; gap: 6px; }
+.rank-row { display: grid; grid-template-columns: 26px minmax(90px, 1fr) 1.3fr 56px; align-items: center; gap: 10px; font-size: 13px; }
+.rank-row:not(:has(.bar)) { grid-template-columns: 26px 1fr auto; }
+.rank-i { font-size: 18px; text-align: center; }
+.rank-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-v { text-align: right; font-variant-numeric: tabular-nums; }
+.rec-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.rec-table td { padding: 6px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.rec-table tr.dim { opacity: 0.55; }
+.rt-l { width: 34px; color: var(--muted); font-weight: 800; }
+.rt-n { font-weight: 700; }
+.rt-b, .rt-p { color: var(--text-2); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .credits-roll { padding: 26px; text-align: center; }
 .cr-logo .logo-top { font-size: 16px; }
 .cr-logo .logo-main { font-size: 48px; }
@@ -231,7 +250,9 @@
 
 @media (max-width: 900px) {
   .hd-cols { grid-template-columns: 1fr; }
-  .credits-wrap { grid-template-columns: 1fr; }
+  .records-grid { grid-template-columns: 1fr; }
+  .rec-wide { grid-row: auto; }
+  .rec-stats { grid-template-columns: repeat(2, 1fr); }
   .bestiary-split, .codex-split { grid-template-columns: 1fr; }
   .bestiary { max-height: none; }
   .codex-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }

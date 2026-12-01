@@ -426,12 +426,12 @@
   .hero-face { inset: 4px; }
   .sel-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 58%; border-radius: 18px 18px 0 0; padding: 12px 12px calc(12px + var(--safe-b)); z-index: 6; animation: sheetUp 0.25s ease both; }
   @keyframes sheetUp { from { transform: translateY(40%); opacity: 0.5; } }
-  .intro-stack { left: 8px; right: 8px; width: auto; top: calc(160px + var(--safe-t)); }
+  .intro-stack { left: 8px; right: 70px; width: auto; top: auto; bottom: calc(92px + var(--safe-b)); }
   .intro-card { padding: 10px 12px 12px; }
   .ic-portrait { width: 64px; height: 64px; }
   .ic-name { font-size: 16px; }
   .ic-counter { display: none; }
-  .tip-slot { bottom: calc(100px + var(--safe-b)); width: calc(100% - 80px); left: 8px; transform: none; }
+  .tip-slot { top: calc(112px + var(--safe-t)); bottom: auto; left: 8px; right: 8px; width: auto; transform: none; }
   .tch-btns { flex-direction: column; }
   .mode-hint { bottom: calc(88px + var(--safe-b)); font-size: 12px; }
   .mh-keys { display: none; }

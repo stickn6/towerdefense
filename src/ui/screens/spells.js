@@ -12,7 +12,7 @@ export function spellsScreen(ui) {
   const p = ui.app.profile;
   const list = spellList();
   const { el, body } = shell(ui, { title: 'Spells', subtitle: `Equip up to ${MAX_SPELLS} spells — cast them in battle with Z, X and C`, icon: '✨', cls: 'spells' });
-  let slot = 0;
+  let slot = Math.min(equippedSpells(p).length, MAX_SPELLS - 1);
   const slotsEl = h('div.spell-slots');
   const grid = h('div.spell-grid');
 

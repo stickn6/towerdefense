@@ -21,6 +21,16 @@ const NODE_POS = [
   [90, 32],
 ];
 
+/** portrait phones: the road winds downwards instead */
+const NODE_POS_V = [
+  [28, 9],
+  [70, 24],
+  [30, 41],
+  [70, 57],
+  [30, 74],
+  [68, 90],
+];
+
 export const LEVELS_PER_WORLD = 6;
 
 export function worldStars(profile, w) {
@@ -94,6 +104,7 @@ export function campaignScreen(ui, params) {
   };
 
   const renderWorld = () => {
+    const POS = window.innerWidth < 700 && window.innerHeight > window.innerWidth ? NODE_POS_V : NODE_POS;
     const w = WORLDS[world];
     const list = levelsOfWorld(world);
     const st = worldStars(p, world);
@@ -105,11 +116,12 @@ export function campaignScreen(ui, params) {
     list.forEach((l, i) => {
       if (p.isLevelUnlocked(l.id)) lastOpen = i;
     });
-    const road = curve(NODE_POS.slice(0, LEVELS_PER_WORLD));
+    const vertical = POS === NODE_POS_V;
+    const road = curve(POS.slice(0, LEVELS_PER_WORLD), vertical);
     pathSvg.append(svg('path', { d: road, class: 'road-bg' }), svg('path', { d: road, class: 'road-dash' }));
-    if (lastOpen > 0) pathSvg.append(svg('path', { d: curve(NODE_POS.slice(0, lastOpen + 1)), class: 'road-done' }));
+    if (lastOpen > 0) pathSvg.append(svg('path', { d: curve(POS.slice(0, lastOpen + 1), vertical), class: 'road-done' }));
 
-    NODE_POS.slice(0, LEVELS_PER_WORLD).forEach(([x, y], i) => {
+    POS.slice(0, LEVELS_PER_WORLD).forEach(([x, y], i) => {
       const l = list[i];
       if (!l) {
         nodesWrap.append(h('div.level-node.placeholder', { style: { left: x + '%', top: y + '%' }, tip: 'More levels are on the way' }, h('span.node-num', null, '·')));
@@ -194,7 +206,7 @@ export function campaignScreen(ui, params) {
         ),
       ),
       h(
-        'div.world-map',
+        'div.world-map' + (vertical ? '.vertical' : ''),
         { style: { '--sky1': th.skyTop, '--sky2': th.skyBottom, '--grass': th.grass, '--grass2': th.grass2, '--cliff': th.cliff, '--acc': th.accent, '--path': th.path } },
         h('div.map-deco', null, islands()),
         pathSvg,
@@ -238,15 +250,20 @@ export function campaignScreen(ui, params) {
   };
 }
 
-/** smooth curve through percentage points */
-function curve(pts) {
+/** smooth curve through percentage points (horizontal or vertical tangents) */
+function curve(pts, vertical = false) {
   if (!pts.length) return '';
   let d = `M ${pts[0][0]} ${pts[0][1]}`;
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1];
     const [x1, y1] = pts[i];
-    const mx = (x1 - x0) * 0.5;
-    d += ` C ${x0 + mx} ${y0}, ${x1 - mx} ${y1}, ${x1} ${y1}`;
+    if (vertical) {
+      const my = (y1 - y0) * 0.5;
+      d += ` C ${x0} ${y0 + my}, ${x1} ${y1 - my}, ${x1} ${y1}`;
+    } else {
+      const mx = (x1 - x0) * 0.5;
+      d += ` C ${x0 + mx} ${y0}, ${x1 - mx} ${y1}, ${x1} ${y1}`;
+    }
   }
   return d;
 }

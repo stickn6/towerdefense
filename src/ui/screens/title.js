@@ -79,6 +79,7 @@ export function titleScreen(ui) {
         tile('⭐', 'Upgrades', () => ui.go('upgrades'), avail > 0 ? String(avail) : null, avail > 0 ? `${avail} stars to spend` : null),
         tile('📖', 'Codex', () => ui.go('codex')),
         tile('🏆', 'Feats', () => ui.go('achievements'), null, `Achievements: ${achDone}/${ACHIEVEMENTS.length}`),
+        tile('📊', 'Records', () => ui.go('records')),
         tile('⚙️', 'Settings', () => ui.go('settings')),
         tile('📜', 'Credits', () => ui.go('credits')),
       ),

@@ -8,6 +8,7 @@ import { codexScreen } from './codex.js';
 import { achievementsScreen } from './achievements.js';
 import { settingsScreen } from './settings.js';
 import { creditsScreen } from './credits.js';
+import { recordsScreen } from './records.js';
 
 /** name -> (ui, params) => { el, destroy?, onKey?(e) -> handled, update?(dt), onBack?() } */
 export const SCREENS = {
@@ -21,4 +22,5 @@ export const SCREENS = {
   achievements: achievementsScreen,
   settings: settingsScreen,
   credits: creditsScreen,
+  records: recordsScreen,
 };
