@@ -263,11 +263,17 @@ IMPACTS.quake = (p, game) => {
 };
 
 // ------------------------------------------------------------------ describe
+function targetsLine(tower) {
+  const t = tower.def?.targets || {};
+  return t.air && t.ground ? 'Hits ground and air' : t.air ? 'Air only' : 'Ground only';
+}
+
 function baseLines(tower) {
   const s = tower.stats || {};
   const out = [];
   describeHitMods(s, out);
   describeStatuses(s.statuses, out);
+  out.push(targetsLine(tower));
   return out;
 }
 
@@ -301,7 +307,7 @@ function describeVenom(tower) {
 function describeRocket(tower) {
   const s = tower.stats || {};
   const out = baseLines(tower);
-  if (s.salvo && s.multishot > 1) out.push('Extra missiles focus remaining targets');
+  if (s.salvo && s.multishot > 1) out.push('Ripple-fires; spare missiles double up on targets');
   return out;
 }
 
