@@ -302,11 +302,11 @@
 
 /* ------------------------------------------------------------------ responsive */
 @media (max-width: 900px) {
-  .campaign-layout { grid-template-columns: 1fr; }
+  .campaign-layout { grid-template-columns: minmax(0, 1fr); }
   .world-tabs { flex-direction: row; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
   .world-tab { flex: none; min-width: 180px; scroll-snap-align: start; }
   .world-tab:hover { transform: none; }
-  .split { grid-template-columns: 1fr; }
+  .split { grid-template-columns: minmax(0, 1fr); }
   .split-list { position: static; }
 }
 @media (max-width: 700px) {
@@ -331,8 +331,8 @@
   .world-banner-prog { align-items: flex-start; }
   .world-map { height: 360px; }
   .world-map.vertical { height: 540px; }
-  .world-map.vertical .node-name { display: block; top: 50%; left: auto; right: calc(100% + 10px); transform: translateY(-50%); font-size: 11px; }
-  .world-map.vertical .level-node:nth-child(even) .node-name { right: auto; left: calc(100% + 10px); }
+  .world-map.vertical .node-name { display: block; top: 50%; left: calc(100% + 10px); right: auto; transform: translateY(-50%); font-size: 11px; max-width: 150px; white-space: normal; text-align: left; line-height: 1.2; }
+  .world-map.vertical .level-node:nth-child(even) .node-name { left: auto; right: calc(100% + 10px); text-align: right; }
   .level-node { width: 50px; height: 50px; }
   .level-node.boss { width: 56px; height: 56px; }
   .level-node .node-num { font-size: 18px; }

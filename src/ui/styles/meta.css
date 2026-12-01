@@ -221,7 +221,7 @@
 .records-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 1200px; margin: 0 auto; align-items: start; }
 .rec-sec { padding: 16px; }
 .rec-wide { grid-row: span 2; }
-.rec-stats { grid-template-columns: repeat(5, 1fr); }
+.cr-stats.rec-stats { grid-template-columns: repeat(5, 1fr); }
 .rank-list { display: flex; flex-direction: column; gap: 6px; }
 .rank-row { display: grid; grid-template-columns: 26px minmax(90px, 1fr) 1.3fr 56px; align-items: center; gap: 10px; font-size: 13px; }
 .rank-row:not(:has(.bar)) { grid-template-columns: 26px 1fr auto; }
@@ -250,10 +250,10 @@
 
 @media (max-width: 900px) {
   .hd-cols { grid-template-columns: 1fr; }
-  .records-grid { grid-template-columns: 1fr; }
+  .records-grid { grid-template-columns: minmax(0, 1fr); }
   .rec-wide { grid-row: auto; }
-  .rec-stats { grid-template-columns: repeat(2, 1fr); }
-  .bestiary-split, .codex-split { grid-template-columns: 1fr; }
+  .cr-stats.rec-stats { grid-template-columns: repeat(2, 1fr); }
+  .bestiary-split, .codex-split { grid-template-columns: minmax(0, 1fr); }
   .bestiary { max-height: none; }
   .codex-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
   .codex-item { flex: none; }

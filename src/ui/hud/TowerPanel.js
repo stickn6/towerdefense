@@ -208,6 +208,10 @@ export class TowerPanel {
     const L = this.live;
     const t = L.t;
     const g = this.game;
+    // affordability is checked every frame; everything else ~8x per second (no per-frame allocations)
+    if (L.upgBtn) toggleClass(L.upgBtn, 'poor', g.gold < L.upgCost);
+    for (let i = 0; i < L.branchBtns.length; i++) toggleClass(L.branchBtns[i].btn, 'poor', g.gold < L.branchBtns[i].cost);
+    if (!force && ++L.tick % 8 !== 0) return;
     setText(L.killsEl, formatNumber(t.kills || 0));
     setText(L.dmgEl, formatNumber(t.damageDealt || 0));
     // live stat values (+ buff arrows)
@@ -238,16 +242,13 @@ export class TowerPanel {
       setBuff(L.statEls.rate, buffR);
       setBuff(L.statEls.range, buffG);
     }
-    // affordability
-    if (L.upgBtn) toggleClass(L.upgBtn, 'poor', g.gold < L.upgCost);
-    for (const bb of L.branchBtns) toggleClass(bb.btn, 'poor', g.gold < bb.cost);
     setText(L.sellVal, String(t.sellValue()));
     if (this.sellArmed && performance.now() > this.sellArmed) {
       this.sellArmed = 0;
       toggleClass(L.sellBtn, 'armed', false);
     }
     // behaviour lines can change (mine income earned, beacon targets): refresh a few times a second
-    if (++L.tick % 20 === 0) {
+    if (L.tick % 24 === 0) {
       const lines = describeTower(t);
       const k = lines.join('|');
       if (k !== L.lines) {

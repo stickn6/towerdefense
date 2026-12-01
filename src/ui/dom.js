@@ -89,5 +89,11 @@ export function mount(el, ...children) {
   return el;
 }
 
+/** text with digit runs wrapped in <span class="num"> (display fonts render '1' like 'I') */
+export function numText(text) {
+  const parts = String(text).split(/(\d[\d,.]*)/);
+  return parts.filter((x) => x !== '').map((x) => (/^\d/.test(x) ? h('span.num', null, x) : x));
+}
+
 /** element is (still) in the document */
 export const alive = (el) => !!el && el.isConnected;

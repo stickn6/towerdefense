@@ -1,4 +1,4 @@
-import { h } from '../dom.js';
+import { h, numText } from '../dom.js';
 import { getLevel, levelsOfWorld } from '../../data/levels/index.js';
 import { WORLDS } from '../../data/worlds.js';
 import { TOWERS } from '../../data/towers.js';
@@ -125,7 +125,7 @@ export function showResult(hud, { result, progress = {}, ctx = {} }) {
       'div.result.panel',
       null,
       h('div.res-kicker', null, kicker),
-      h('h1.res-title', null, title),
+      h('h1.res-title', null, numText(title)),
       starRow,
       h('div.res-sub', null, sub),
       rewards.length ? h('div.res-rewards', null, rewards) : null,

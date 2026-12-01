@@ -36,7 +36,7 @@ export class BuildBar {
         countEl,
         banned ? h('span.bc-ban', null, '⛔') : null,
       );
-      this.cards.push({ id, def, card, costEl, countEl, banned, cost: -1, state: '' });
+      this.cards.push({ id, def, card, costEl, countEl, banned, cost: -1, state: '', n: -1 });
     }
     this.scroller = h('div.build-scroll', null, this.cards.map((c) => c.card));
     this.el = h('div.buildbar.interactive', null, this.scroller);
@@ -136,7 +136,10 @@ export class BuildBar {
       if (c.def.limit) {
         let n = 0;
         for (const t of g.towers) if (t.type === c.id) n++;
-        setText(c.countEl, `${n}/${c.def.limit}`);
+        if (n !== c.n) {
+          c.n = n;
+          setText(c.countEl, `${n}/${c.def.limit}`);
+        }
         if (n >= c.def.limit) state = 'limit';
       }
       if (full) state = 'limit';

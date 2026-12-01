@@ -1,4 +1,4 @@
-import { h, mount } from '../dom.js';
+import { h, mount, numText } from '../dom.js';
 import { TOWERS } from '../../data/towers.js';
 import { enemyIcon } from '../glossary.js';
 import { pill } from '../components/widgets.js';
@@ -42,7 +42,7 @@ export class Announcer {
       'div.wb.' + b.kind,
       null,
       b.kind === 'boss' ? h('div.wb-warn', null, '⚠ Warning ⚠') : null,
-      h('div.wb-title', null, b.title),
+      h('div.wb-title', null, numText(b.title)),
       b.sub ? h('div.wb-sub', null, b.sub) : null,
       h('div.wb-line'),
     );

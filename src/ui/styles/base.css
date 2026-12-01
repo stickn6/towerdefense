@@ -138,6 +138,7 @@ kbd {
 .btn.on { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan) inset, 0 0 14px rgba(94, 242, 255, 0.35); --b1: rgba(40, 110, 160, 0.9); --b2: rgba(18, 52, 90, 0.95); }
 
 /* ------------------------------------------------------------------ text */
+.num { font-family: var(--font-ui); font-weight: 900; letter-spacing: 0.02em; }
 .h-display { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.06em; }
 .muted { color: var(--muted); }
 .gold-text { color: var(--gold); }
