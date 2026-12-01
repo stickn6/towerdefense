@@ -48,7 +48,9 @@ const coinGeo = () => geo('coin', () => new THREE.CylinderGeometry(0.1, 0.1, 0.0
 
 /** per-effect material (disposed with the transient) */
 const addM = (color, opacity = 1) => additiveMat(color, opacity);
-const solidM = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+/** normal-blended; flat (discs/rings) draws both faces in one pass, closed shapes keep back-then-front */
+const solidM = (color, opacity = 1, flat = false) =>
+  new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: flat });
 const sharedMat = (m) => {
   m.userData.shared = true;
   return m;
@@ -441,7 +443,7 @@ FxHandlers.frostNova = (fx, d) => {
   flash(fx, d.x, 0.3, d.z, r * 0.8, '#e1f5fe', 0.35, 0.6);
   fx.sparks.emit({ x: d.x, y: 0.3, z: d.z, count: 80, color: '#ffffff', color2: c, size: 0.2, life: 1, speed: r * 2.8, up: 0.35, upBias: 0.1, drag: 3 });
   // frost decal
-  const decal = new THREE.Mesh(unitDisc(), solidM('#d6f2ff', 0.3));
+  const decal = new THREE.Mesh(unitDisc(), solidM('#d6f2ff', 0.3, true));
   decal.position.set(d.x, 0.035, d.z);
   fx.addTransient(decal, dur + 0.8, (o, t) => {
     const tt = t * (dur + 0.8);
@@ -820,7 +822,7 @@ const ZONE_VIS = {
         o.castShadow = true;
         g.add(o);
       }
-      const crack = new THREE.Mesh(unitDisc(), solidM('#4e342e', 0.35));
+      const crack = new THREE.Mesh(unitDisc(), solidM('#4e342e', 0.35, true));
       crack.scale.setScalar(z.radius);
       crack.position.y = 0.025;
       g.add(crack);
@@ -882,7 +884,7 @@ const ZONE_VIS = {
   blizzard: {
     create(fx, z) {
       const g = new THREE.Group();
-      const frost = new THREE.Mesh(unitDisc(), solidM('#e8f8ff', 0.0));
+      const frost = new THREE.Mesh(unitDisc(), solidM('#e8f8ff', 0.0, true));
       frost.scale.setScalar(z.radius);
       frost.position.y = 0.035;
       g.add(frost);
@@ -983,7 +985,7 @@ const ZONE_VIS = {
   crater: {
     create(fx, z) {
       const g = new THREE.Group();
-      const scorch = new THREE.Mesh(unitDisc(), solidM('#1b0f0a', 0.75));
+      const scorch = new THREE.Mesh(unitDisc(), solidM('#1b0f0a', 0.75, true));
       scorch.scale.setScalar(z.radius * 1.15);
       scorch.position.y = 0.032;
       const lava = new THREE.Mesh(unitRing(), addM('#ff6d00', 0.8));
@@ -1081,7 +1083,7 @@ const ZONE_VIS = {
   miasma: {
     create(fx, z) {
       const g = new THREE.Group();
-      const pool = new THREE.Mesh(unitDisc(), solidM('#558b2f', 0));
+      const pool = new THREE.Mesh(unitDisc(), solidM('#558b2f', 0, true));
       pool.scale.setScalar(z.radius);
       pool.position.y = 0.033;
       const glowRing = new THREE.Mesh(unitRing(), addM((z.visual.fx || z.visual.color) || '#8cff5a', 0));

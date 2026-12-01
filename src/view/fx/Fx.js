@@ -295,7 +295,9 @@ function disposeDeep(obj) {
 // ====================================================================== shared helpers
 /** a NEW additive material (owned by the caller's transient: disposed with it) */
 export function additiveMat(color, opacity = 1) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  // additive: draw order does not matter, so both faces go in one pass (three otherwise draws
+  // transparent DoubleSide objects twice, back then front, with a program lookup each time)
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 }
 
 /** expanding soft ring on the ground (pooled) */

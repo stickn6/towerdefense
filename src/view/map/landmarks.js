@@ -15,6 +15,7 @@ function swirlMaterial(color, opts = {}) {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true, // additive: no back-then-front double draw
     blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: { value: 0 },
@@ -50,6 +51,7 @@ function shaftMaterial(color, strength = 0.6) {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true, // additive: no back-then-front double draw
     blending: THREE.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(color) }, uStrength: { value: strength } },
     vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -266,7 +268,7 @@ export function makeCore(theme) {
   light.position.y = 1.3;
   g.add(light);
   // shockwave ring for leaks
-  const waveMat = own(new THREE.MeshBasicMaterial({ color: '#ff4a5a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const waveMat = own(new THREE.MeshBasicMaterial({ color: '#ff4a5a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
   const wave = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), waveMat);
   wave.rotation.x = -Math.PI / 2;
   wave.position.y = 0.3;

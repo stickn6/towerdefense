@@ -124,7 +124,7 @@ FxHandlers.pull = (fx, d) => {
   const r = d.radius ?? 2;
   const c = d.color || '#8c9eff';
   // collapsing ring
-  const m = new THREE.Mesh(RING_GEO(), solidMat(c, 0.75));
+  const m = new THREE.Mesh(RING_GEO(), solidMat(c, 0.75, true));
   m.rotation.x = -Math.PI / 2;
   m.position.set(d.x, 0.08, d.z);
   m.scale.setScalar(r);
@@ -299,9 +299,13 @@ GameEventFx.towerFired = (fx, { tower: t }) => {
 };
 
 // ====================================================================== helpers
-/** normal-blended translucent material (reads better than additive on bright terrain) */
-function solidMat(color, opacity) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+/**
+ * normal-blended translucent material (reads better than additive on bright terrain).
+ * flat: the mesh is a flat disc/ring, so both faces can go in one pass (closed shapes keep three's
+ * back-then-front ordering).
+ */
+function solidMat(color, opacity, flat = false) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: flat });
 }
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);

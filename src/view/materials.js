@@ -43,6 +43,8 @@ export function basic(color, opts = {}) {
       depthWrite: opts.depthWrite ?? !opts.transparent,
       side: opts.side ?? THREE.FrontSide,
       toneMapped: opts.toneMapped ?? true,
+      // additive double-sided materials need no back-then-front split (see three's transparent DoubleSide path)
+      forceSinglePass: opts.forceSinglePass ?? (!!opts.additive && opts.side === THREE.DoubleSide),
     });
     cache.set(key, m);
   }

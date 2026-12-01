@@ -355,6 +355,9 @@ function shaderMat(vs, fs, uniforms, { additive = true, depthTest = true, side =
     depthWrite: false,
     depthTest,
     side,
+    // every kind is either additive (order-free) or a flat ground quad: one pass for both faces instead
+    // of three's back-then-front double draw of transparent DoubleSide objects
+    forceSinglePass: true,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
 }

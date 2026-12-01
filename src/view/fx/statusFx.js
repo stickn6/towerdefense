@@ -101,6 +101,7 @@ const RING_MAT = () =>
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     uniforms: { uColor: { value: new THREE.Color('#62f6ff').multiplyScalar(1.6) }, uTime: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
