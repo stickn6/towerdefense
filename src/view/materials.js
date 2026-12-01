@@ -63,6 +63,8 @@ export function clearMaterialCache() {
 export function disposeObject(obj, { materials = false } = {}) {
   obj.traverse((o) => {
     if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose();
+    // per-object GPU state: instance buffers (+ their vertex array objects)
+    if (o.isInstancedMesh) o.dispose();
     if (materials && o.material) {
       const list = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of list) if (!isCached(m)) m.dispose();

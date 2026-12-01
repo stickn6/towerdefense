@@ -1,5 +1,5 @@
 import { mat } from '../../materials.js';
-import { G, Kit, M, lvlOf, pedestal } from './kit.js';
+import { G, Kit, M, geo, lvlOf, pedestal, setInst } from './kit.js';
 
 /**
  * Skyhammer Battery: tilted launcher pod with loaded rockets that disappear when fired and reload.
@@ -21,14 +21,14 @@ export function missileModel(tier, branch) {
   const tilt = k.group(turret, 0, 0.2, 0);
   tilt.rotation.z = branch === 'b' ? 0.55 : 0.32;
   const barrel = k.group(tilt);
-  const rockets = []; // loaded rocket groups (hidden when fired)
-
-  const addRocket = (parent, x, y, z, len, r, nose) => {
-    const g = k.group(parent, x, y, z);
-    A(g, G.tube(r, r, len, 6), mat('#eceff1'), [0, 0, 0]);
-    A(g, G.cone(r, r * 2.6, 6), nose, [len / 2 + r * 1.3, 0, 0], [0, 0, -Math.PI / 2]);
-    rockets.push(g);
-    return g;
+  // Loaded rockets. The small rockets of a pod are identical, so they are drawn instanced (one draw for the
+  // tubes, one for the noses: the Swarm Pod used to be 16 meshes); a fired rocket is hidden by scaling its
+  // instances to 0. The Doomsday warhead is a single merged group, hidden via `visible`.
+  const rockets = []; // { x, y, z } slots of the instanced rockets, or { group } for the warhead
+  let rocketSpec = null; // { len, r, nose } shared by every instanced rocket of this model
+  const addRocket = (x, y, z, len, r, nose) => {
+    rocketSpec = { len, r, nose };
+    rockets.push({ x, y, z });
   };
 
   if (branch === 'b') {
@@ -45,7 +45,7 @@ export function missileModel(tier, branch) {
       A(w, G.box(0.1, 0.005, 0.08), mat('#b71c1c'), [-0.2, Math.cos(a) * 0.1, Math.sin(a) * 0.1], [a, 0, 0]);
     }
     A(w, G.tube(0.06, 0.07, 0.04, 8), M.ironDark(), [-0.27, 0, 0]);
-    rockets.push(w);
+    rockets.push({ group: w });
     // silo hatch doors
     for (const s of [1, -1]) A(k.root, G.box(0.3, 0.03, 0.14), mat('#fdd835'), [0, top + 0.01, s * 0.27]);
     for (const s of [1, -1]) A(k.root, G.box(0.3, 0.032, 0.03), mat('#212121'), [0, top + 0.012, s * 0.27]);
@@ -59,7 +59,7 @@ export function missileModel(tier, branch) {
         const y = -0.04 + r * 0.11;
         const z = -0.15 + c * 0.1;
         A(tilt, G.tube(0.04, 0.04, 0.03, 6), mat('#151515'), [0.215, y, z]);
-        addRocket(barrel, 0.15, y, z, 0.12, 0.022, M.emit('#ff5722', 0.4));
+        addRocket(0.15, y, z, 0.12, 0.022, M.emit('#ff5722', 0.4));
       }
   } else {
     // individual launch tubes on a cradle: 2 (L1), 2 big (L2), 2x3 pack (L3)
@@ -76,7 +76,7 @@ export function missileModel(tier, branch) {
         A(tilt, G.tube(r, r, tubeL, 8), olive, [tubeL / 2 - 0.1, y, z]);
         A(tilt, G.tube(r + 0.008, r + 0.008, 0.035, 8), lvl >= 2 ? mat('#fdd835') : oliveD, [tubeL - 0.12, y, z]);
         A(tilt, G.tube(r * 0.75, r * 0.75, 0.01, 8), mat('#151515'), [tubeL - 0.1, y, z]);
-        addRocket(barrel, tubeL - 0.2, y, z, 0.14, r * 0.72, mat('#e53935'));
+        addRocket(tubeL - 0.2, y, z, 0.14, r * 0.72, mat('#e53935'));
       }
   }
   // radar dish (L2+, spins)
@@ -88,6 +88,33 @@ export function missileModel(tier, branch) {
     A(radar, G.cyl(0.008, 0.008, 0.08, 4), M.ironDark(), [0.04, 0, 0], [0, 0, Math.PI / 2]);
     k.mesh(radar, G.oct(0.018), M.glow('#ff1744', 2.5), [0.08, 0, 0]);
   }
+  let tubes = null;
+  let noses = null;
+  if (rocketSpec) {
+    const { len, r, nose } = rocketSpec;
+    const f = (v) => Math.round(v * 1000);
+    const noseGeo = geo(`rocketNose${f(len)},${f(r)}`, () =>
+      G.cone(r, r * 2.6, 6)
+        .clone()
+        .rotateZ(-Math.PI / 2)
+        .translate(len / 2 + r * 1.3, 0, 0),
+    );
+    tubes = k.instanced(barrel, G.tube(r, r, len, 6), mat('#eceff1'), rockets.length);
+    noses = k.instanced(barrel, noseGeo, nose, rockets.length);
+  }
+  const showRocket = (i, on) => {
+    const rk = rockets[i];
+    if (rk.group) {
+      rk.group.visible = on;
+      return;
+    }
+    const s = on ? 1 : 0;
+    setInst(tubes, i, rk.x, rk.y, rk.z, s, s, s);
+    setInst(noses, i, rk.x, rk.y, rk.z, s, s, s);
+    tubes.instanceMatrix.needsUpdate = true;
+    noses.instanceMatrix.needsUpdate = true;
+  };
+  for (let i = 0; i < rockets.length; i++) showRocket(i, true);
   const muzzle = k.marker(tilt, branch === 'b' ? 0.45 : branch === 'a' ? 0.23 : 0.24 + lvl * 0.03, branch === 'b' ? 0.05 : lvl >= 3 ? 0.06 : 0.0, 0);
   const root = k.finish();
   root.userData.muzzle = muzzle;
@@ -98,7 +125,7 @@ export function missileModel(tier, branch) {
   root.userData.onFire = () => {
     if (!rockets.length) return;
     const idx = next;
-    rockets[idx].visible = false;
+    showRocket(idx, false);
     reload[idx] = branch === 'b' ? 2.2 : 0.9;
     next = (next + 1) % rockets.length;
   };
@@ -106,7 +133,7 @@ export function missileModel(tier, branch) {
     for (let i = 0; i < rockets.length; i++) {
       if (reload[i] > 0) {
         reload[i] -= dt;
-        if (reload[i] <= 0) rockets[i].visible = true;
+        if (reload[i] <= 0) showRocket(i, true);
       }
     }
     if (radar) radar.rotation.y += dt * 2.5;

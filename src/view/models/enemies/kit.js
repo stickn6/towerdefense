@@ -256,6 +256,7 @@ export function rig(def, extra = 1) {
   body.scale.setScalar((def.size ?? 1) * UNIT * extra);
   root.add(body);
   root.userData.scale = (def.size ?? 1) * UNIT * extra;
+  root.userData.boss = !!def.boss;
   return { root, body };
 }
 
@@ -300,14 +301,24 @@ export function finish(root, { height, update, reset, walkRate = 6, noShadow = n
     const mt = m.material;
     if ((mt.emissiveIntensity >= 1.2 || mt.transparent || mt.isMeshBasicMaterial) && !quiet.includes(m)) quiet.push(m);
   }
-  // small fodder: only the main body casts a shadow (leg/wing shadows are invisible at that size)
-  if ((root.userData.scale || 1) < 0.5) {
-    let first = true;
+  // regular enemies: only the largest solid part casts a shadow. Limb / wing / armour-plate shadows are
+  // lost inside the body's at this scale, and every caster is one more shadow-pass draw per enemy.
+  // Bosses keep their full silhouette.
+  if (!root.userData.boss) {
+    root.updateMatrixWorld(true);
+    let best = null;
+    let bestR = -1;
     for (const m of look.meshes) {
       if (quiet.includes(m)) continue;
-      if (first) first = false;
-      else quiet.push(m);
+      const g = m.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const r = g.boundingSphere.radius * m.matrixWorld.getMaxScaleOnAxis();
+      if (r > bestR) {
+        bestR = r;
+        best = m;
+      }
     }
+    for (const m of look.meshes) if (m !== best && !quiet.includes(m)) quiet.push(m);
   }
   noShadow = quiet;
   const s = root.userData.scale || UNIT;

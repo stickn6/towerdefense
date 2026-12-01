@@ -200,7 +200,13 @@ export class Interaction {
   _clearGhost() {
     if (this.ghost) {
       this.group.remove(this.ghost);
-      this.ghost.traverse((o) => o.geometry?.dispose());
+      // the ghost's materials are private clones; its geometries are mostly the shared tower-kit ones
+      this.ghost.traverse((o) => {
+        if (!o.isMesh) return;
+        if (!o.geometry.userData?.shared) o.geometry.dispose();
+        o.material.dispose();
+        if (o.isInstancedMesh) o.dispose();
+      });
       this.ghost = null;
       this.ghostKey = null;
     }
