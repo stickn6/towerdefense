@@ -6,30 +6,28 @@
  * Endless-only level fields read by waveGen:
  *   enemyPool / bossPool     this map's roster (preferred over the world's pools)
  *   latePool, latePoolWave   extra enemies that join the pool from wave `latePoolWave` (default 20)
- *   endlessDifficulty        budget multiplier (default 1 + world * 0.05)
- *   unlockBonus              lets tougher enemies appear earlier (default world * 1.5)
+ *   endlessDifficulty        budget multiplier (default 1 + world * 0.05; tuned per map below)
+ *   unlockBonus              lets tougher enemies appear earlier (default world * 0.6)
  * Unlocks (Profile): the first three campaign levels of the world cleared.
+ * Balance (tools/simulate.mjs endless --waves 150, skill 0.8): the bot falls around wave ~70 / 55 / 55 / 45 / 45
+ * (w1e..w5e). Multi-lane maps share a long trunk road near the Core so one strong defense can cover it.
  *
- * World events of worlds 1-3 live in other modules; `events` lists them through `optional()` so this file
- * never depends on module load order (an id that is not registered is simply left out).
+ * World events of worlds 1-3 live in other modules; `events` is a getter that keeps only the registered ones, so
+ * this file never depends on module load order (an id that is not registered is simply left out).
  */
 import { WorldEvents } from '../../sim/registry.js';
 
 const ALL_TOWERS = ['ballista', 'cannon', 'frost', 'tesla', 'flame', 'mortar', 'prism', 'venom', 'mine', 'beacon', 'railgun', 'vortex', 'missile'];
 
-/** level.events getter that keeps only registered world events (see header) */
-function optional(list) {
-  return {
-    get events() {
-      return list.filter((ev) => WorldEvents[typeof ev === 'string' ? ev : ev.id]);
-    },
-  };
-}
-
 function endless(def) {
   const { events, ...rest } = def;
   const level = { index: 99, endless: true, towers: ALL_TOWERS, decor: 0.03, waveDelay: 12, ...rest };
-  if (events) Object.defineProperties(level, Object.getOwnPropertyDescriptors(optional(events)));
+  if (events) {
+    Object.defineProperty(level, 'events', {
+      enumerable: true,
+      get: () => events.filter((ev) => WorldEvents[typeof ev === 'string' ? ev : ev.id]),
+    });
+  }
   return level;
 }
 
@@ -157,6 +155,7 @@ export const ENDLESS_LEVELS = [
     enemyPool: ['scuttler', 'runner', 'brute', 'harpy', 'splitter', 'phantom', 'ironclad', 'spellward', 'burrower', 'lantern', 'shellback'],
     latePool: ['troll', 'charger', 'gargoyle'],
     bossPool: ['boss_sandwyrm', 'boss_thornback'],
+    tips: ['The caravan roads cross three times before they merge: towers at a crossing guard both roads.'],
   }),
 
   // ------------------------------------------------------------------ Frostpeak Reach
@@ -199,6 +198,7 @@ export const ENDLESS_LEVELS = [
     enemyPool: ['scuttler', 'brute', 'troll', 'frostborn', 'charger', 'gargoyle', 'broodmother', 'shieldbearer', 'harpy', 'carrier', 'purifier'],
     latePool: ['ironclad', 'wraith', 'golem'],
     bossPool: ['boss_sandwyrm', 'boss_rime', 'boss_stormwing'],
+    tips: ['Both glacier roads meet below the crater and climb it together — the shared road up to the Core is where your strongest towers belong.'],
   }),
 
   // ------------------------------------------------------------------ Crystal Hollows
@@ -243,6 +243,7 @@ export const ENDLESS_LEVELS = [
     enemyPool: ['shardling', 'golem', 'wraith', 'saboteur', 'juggernaut', 'phantom', 'ironclad', 'spellward', 'gargoyle', 'burrower', 'mirrorknight', 'wyvern', 'clockwork', 'lantern'],
     latePool: ['voidling', 'bombardier', 'troll'],
     bossPool: ['boss_rime', 'boss_prism', 'boss_stormwing'],
+    tips: ['Darkness shortens your range, but Aether Surges empower towers on power nodes — and this geode is full of them.'],
   }),
 
   // ------------------------------------------------------------------ The Shattered Void
@@ -291,5 +292,6 @@ export const ENDLESS_LEVELS = [
     enemyPool: ['voidling', 'siphoner', 'voidmoth', 'wraith', 'phantom', 'juggernaut', 'golem', 'saboteur', 'charger', 'troll', 'bombardier', 'mirrorknight', 'clockwork', 'wyvern'],
     latePool: ['shellback', 'carrier', 'purifier'],
     bossPool: ['boss_prism', 'boss_hydra', 'boss_stormwing', 'boss_herald'],
+    tips: ['Every road merges on the middle shard and crosses one last bridge to the Core. Rifts fling enemies forward; starfall smites the biggest packs.'],
   }),
 ];
