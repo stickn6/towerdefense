@@ -49,6 +49,7 @@ export const WORLD1_LEVELS = campaign(0, [
     lives: 20,
     waveDelay: 15,
     towers: T1,
+    hpRamp: [1, 1.4],
     waves: [
       ['6 scuttler /1.5'],
       ['9 scuttler /1.1'],
@@ -123,6 +124,7 @@ export const WORLD1_LEVELS = campaign(0, [
     lives: 20,
     waveDelay: 15,
     towers: T2,
+    hpRamp: [1.1, 1.7, 1.2],
     waves: [
       ['10 scuttler /1'],
       {
@@ -192,6 +194,7 @@ export const WORLD1_LEVELS = campaign(0, [
     lives: 20,
     waveDelay: 15,
     towers: T3,
+    hpRamp: [1.1, 1.75, 1.2],
     waves: [
       ['12 scuttler /0.8'],
       ['6 runner /0.7', '6 wisp /1.3 +4', '6 runner /0.7 +9'],
@@ -269,7 +272,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T4,
     events: ['gale'],
-    hpRamp: [1, 1.2],
+    hpRamp: [1.2, 2.1, 1.2],
     waves: [
       ['14 scuttler /0.7', '6 runner /0.6 +8'],
       ['10 wisp /0.9', '10 scuttler /0.9 +3'],
@@ -375,7 +378,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T5,
     events: ['thornbloom'],
-    hpRamp: [1, 1.3, 1.5],
+    hpRamp: [1.2, 2.1, 1.3],
     waves: [
       { g: ['10 scuttler /0.9 @0', '10 scuttler /0.9 @1 +4'], name: 'Two Roads', message: 'Enemies now come down both roads!' },
       ['8 runner /0.6 @0', '8 wisp /1 @1 +3'],
@@ -459,13 +462,13 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T5,
     events: ['gale', { id: 'thornbloom', interval: 28 }],
-    hpRamp: [1, 1.35, 1.5],
+    hpRamp: [1.1, 1.8, 1.4],
     waves: [
       ['20 scuttler /0.5', '10 runner /0.5 +8'],
-      ['12 wisp /0.7', '30 swarmling /0.2 +4'],
+      ['6 wisp /1.1', '30 swarmling /0.2 +4'],
       ['4 brute /2.5', '4 shieldbearer /2.5 +3', '3 shaman /3 +6'],
       ['14 ghoul /0.9', '20 runner /0.35 +6'],
-      ['14 wisp /0.6', '40 swarmling /0.14 +6'],
+      ['10 wisp /0.8', '40 swarmling /0.14 +6'],
       {
         g: ['1 brute *6 +2', '16 scuttler /0.6', '4 shaman /2.5 +4'],
         name: 'Elder Brute',
