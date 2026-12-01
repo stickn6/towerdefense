@@ -281,7 +281,7 @@ export const WORLD1_LEVELS = campaign(0, [
       {
         g: ['10 scuttler /0.9', '3 shaman /3 +3'],
         name: 'Menders',
-        message: 'Menders heal nearby allies. Set a tower to target "Strongest" or burst them down first.',
+        message: 'Menders heal the pack around them every few seconds. Burst them down before they patch everyone up!',
       },
       ['30 swarmling /0.2', '4 brute /3 +6'],
       {
@@ -484,7 +484,7 @@ export const WORLD1_LEVELS = campaign(0, [
       {
         g: ['3 shaman *4 /6', '30 scuttler /0.35 +2', '10 shieldbearer /1.6 +8'],
         name: 'The Elder Circle',
-        message: 'Elder Menders chant — their healing is mighty!',
+        message: 'Elder Menders chant — tough as old oaks, and their healing never stops!',
         bonus: 50,
       },
       ['20 wisp /0.5', '14 brute /1.4 +6'],
