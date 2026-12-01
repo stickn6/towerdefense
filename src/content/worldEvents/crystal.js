@@ -19,6 +19,7 @@
  */
 import { WorldEvents } from '../../sim/registry.js';
 import { announce, powerNodes, tickCycle } from './eventKit.js';
+import { yOf } from '../enemies/util.js';
 
 const SURGE_COLOR = '#ff9df5';
 const BLOOM_COLOR = '#c9b3ff';
@@ -100,6 +101,12 @@ WorldEvents.crystalBloom = {
       const s = enemy.state.crystalBloom;
       if (!s) return;
       enemy.state.crystalBloom = 0;
+      // the bloom only lent its capacity: give back the enemy's own maxShield so shield regen
+      // (Bulwark) recharges to its normal value, not to the bloomed one
+      if (enemy.state.bloomMaxRaise > 0) {
+        enemy.maxShield = Math.max(0, enemy.maxShield - enemy.state.bloomMaxRaise);
+        enemy.state.bloomMaxRaise = 0;
+      }
       const dmg = s * p.shatter;
       game.fx('explosion', { x: enemy.x, y: enemy.y + 0.4, z: enemy.z, radius: p.radius, color: BLOOM_COLOR });
       for (const o of game.enemiesInRadius(enemy.x, enemy.z, p.radius, { includeHidden: true, exclude: enemy })) {
@@ -119,9 +126,11 @@ WorldEvents.crystalBloom = {
           if (!e.alive || e.untargetable) continue;
           const amount = Math.round(e.maxHp * p.shield);
           e.shield += amount;
-          e.maxShield = Math.max(e.maxShield, e.shield);
+          const raise = Math.max(0, e.shield - e.maxShield);
+          e.maxShield += raise;
+          e.state.bloomMaxRaise = (e.state.bloomMaxRaise || 0) + raise;
           e.state.crystalBloom = (e.state.crystalBloom || 0) + amount;
-          game.fx('shieldUp', { enemy: e, color: BLOOM_COLOR });
+          game.fx('shieldUp', { enemy: e, x: e.x, y: yOf(e), z: e.z, size: e.size, big: true, color: BLOOM_COLOR });
           game.fx('flash', { x: e.x, y: e.y + 0.5, z: e.z, color: BLOOM_COLOR, size: 1.2 });
           k++;
         }
