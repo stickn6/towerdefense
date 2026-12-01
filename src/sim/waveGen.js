@@ -232,15 +232,34 @@ export function composeWave(n, ctx, rng) {
   }
   let delay = isBoss ? 5 : 0;
   const twin = E.twin && lanes > 1;
-  for (const { id, budget: b } of parts) {
+  const cap = Math.round(Math.min(70, 28 + n * 0.6) * (E.countMul > 1 ? 1.3 : 1));
+  // a crowd of small fry only gets so much tougher: whatever budget they cannot hold arrives as heavies
+  let overflow = 0;
+  const addHeavies = () => {
+    if (overflow <= 0) return;
+    const heavy = avail
+      .filter((id) => !ENEMIES[id].flying && supportCap(ENEMIES[id], n) === Infinity && !ENEMIES[id].stealth)
+      .sort((a, b) => threatOf(ENEMIES[b]) - threatOf(ENEMIES[a]))[0];
+    if (!heavy || parts.some((pt) => pt.id === heavy && pt.heavy)) return;
+    parts.push({ id: heavy, budget: overflow, heavy: true });
+    overflow = 0;
+  };
+  for (let pi = 0; pi < parts.length; pi++) {
+    const { id, budget: b } = parts[pi];
     const def = ENEMIES[id];
     const th = threatOf(def);
-    let count = Math.max(1, Math.round((b / th) * (T.countMul || 1) * (E.countMul || 1)));
+    const mulC = (T.countMul || 1) * (E.countMul || 1);
+    let count = Math.max(1, Math.round((b / th) * mulC));
     // keep crowds manageable: beyond the cap, surplus budget becomes extra health instead of extra bodies
-    const cap = Math.round(Math.min(70, 28 + n * 0.6) * (E.countMul > 1 ? 1.3 : 1));
     let gMul = E.hpMul || 1;
     if (count > cap) {
-      gMul *= count / cap;
+      let inflate = count / cap;
+      const maxInflate = th < 2 ? 2.5 : th < 5 ? 4 : Infinity;
+      if (inflate > maxInflate && !parts[pi].heavy) {
+        overflow += ((inflate - maxInflate) * cap * th) / mulC;
+        inflate = maxInflate;
+      }
+      gMul *= inflate;
       count = cap;
     }
     let interval = Math.min(2.6, 0.28 + th * 0.07) * (T.interval || 1) * (E.intervalMul || 1);
@@ -255,6 +274,7 @@ export function composeWave(n, ctx, rng) {
       groups.push(`${count} ${id} /${interval.toFixed(2)} +${d} ${lane}${hp}`);
     }
     delay += Math.min(9, count * interval * 0.45);
+    if (pi === parts.length - 1) addHeavies();
   }
 
   // ---- champion (every x5 wave from wave 15)
@@ -318,10 +338,12 @@ export function generateWave(i, level, game) {
  * A finite wave list (daily challenge / random map). The last wave is a boss wave (`finalBoss` or the
  * last entry of bossPool); boss waves also appear every `bossEvery` waves before that.
  * spec = { seed, count = 20, pool, latePool?, latePoolWave?, bossPool, finalBoss?, lanes = 1, difficulty = 1,
- *          bossEvery = 10, unlockBonus = 0, towers? (anti-air check) }
+ *          hpScale = 1 (extra health without extra bodies, so no extra bounty), bossEvery = 10, unlockBonus = 0,
+ *          towers? (anti-air check) }
  */
 export function generateWaveSet(spec) {
   const count = spec.count ?? 20;
+  const hpScale = spec.hpScale ?? 1;
   const rng = new RNG(hashString(`waveset:${spec.seed}`));
   const antiAir = spec.antiAir ?? hasAntiAir(spec.towers);
   const bossPool = (spec.bossPool || []).filter((id) => ENEMIES[id] && (antiAir || !ENEMIES[id].flying));
@@ -340,7 +362,7 @@ export function generateWaveSet(spec) {
   const waves = [];
   for (let n = 1; n <= count; n++) {
     const w = composeWave(n, { ...ctx, final: n === count }, rng);
-    waves.push({ g: w.g, name: w.name, message: w.message, bonus: w.bonus, hpMul: w.hpMul });
+    waves.push({ g: w.g, name: w.name, message: w.message, bonus: w.bonus, hpMul: +(w.hpMul * hpScale).toFixed(3) });
   }
   return waves;
 }

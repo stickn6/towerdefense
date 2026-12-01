@@ -67,8 +67,12 @@ function worldBosses(wi) {
   return { bossPool: [prev[0] || fin, fin], finalBoss: fin };
 }
 
-/** wave budget multiplier of generated maps per world (tuned with the balance bot: 20 waves, normal) */
-const WORLD_DIFFICULTY = [1.4, 1.4, 1.32, 1.3, 1.38];
+/**
+ * Generated maps per world (tuned with the balance bot: 20 waves, normal): wave budget multiplier, and a
+ * health multiplier (tougher enemies without extra bounty — bigger waves alone also pay for their defense).
+ */
+const WORLD_DIFFICULTY = [1.4, 1.4, 1.4, 1.4, 1.4];
+const WORLD_HP = [1.85, 1.4, 1.15, 1.0, 1.2];
 
 const SIZES = { small: [20, 12], medium: [23, 13], large: [26, 15] };
 
@@ -88,9 +92,19 @@ export function generateRandomLevel(seed = 1, opts = {}) {
   let diff = typeof opts.difficulty === 'number' ? opts.difficulty : 1;
   if (!(diff > 0)) diff = 1;
 
-  // ---- roads (retry with fresh randomness until the layout is good)
+  // ---- roads: carve a few candidate layouts and keep the one that spreads best over the island
   let roads = null;
-  for (let attempt = 0; attempt < 40 && !roads; attempt++) roads = carveRoads(rng, w, h, lanes, attempt);
+  let bestCover = -1;
+  for (let attempt = 0, found = 0; attempt < 40 && found < 6; attempt++) {
+    const r = carveRoads(rng, w, h, lanes, attempt);
+    if (!r) continue;
+    found++;
+    const c = coverage(r.paths, w, h);
+    if (c > bestCover) {
+      bestCover = c;
+      roads = r;
+    }
+  }
   if (!roads) roads = fallbackRoads(w, h, lanes);
 
   // ---- terrain
@@ -108,7 +122,8 @@ export function generateRandomLevel(seed = 1, opts = {}) {
     bossPool,
     finalBoss,
     lanes: roads.paths.length,
-    difficulty: (WORLD_DIFFICULTY[world] ?? 1.3) * diff,
+    difficulty: (WORLD_DIFFICULTY[world] ?? 1.4) * diff,
+    hpScale: (WORLD_HP[world] ?? 1.1) * lengthFactor(roads.paths),
     unlockBonus: world * 0.6,
     towers,
   });
@@ -272,6 +287,37 @@ function walk(rng, cols, rows, start, done, minSteps, maxSteps, blocked) {
     return false;
   };
   return rec(start[0], start[1]) ? path : null;
+}
+
+/** longer roads give the towers more time: scale the waves a little with the average road length */
+function lengthFactor(paths) {
+  let len = 0;
+  for (const wp of paths) for (let i = 0; i < wp.length - 1; i++) len += Math.abs(wp[i + 1][0] - wp[i][0]) + Math.abs(wp[i + 1][1] - wp[i][1]);
+  const avg = len / paths.length;
+  return Math.max(0.92, Math.min(1.2, 0.8 + (0.2 * avg) / 45));
+}
+
+/** fraction of the island within 2 tiles of a road (higher = the roads use the whole map) */
+function coverage(paths, w, h) {
+  const near = new Uint8Array(w * h);
+  for (const wp of paths)
+    for (let i = 0; i < wp.length - 1; i++) {
+      let [x, z] = wp[i];
+      const [x1, z1] = wp[i + 1];
+      const sx = Math.sign(x1 - x);
+      const sz = Math.sign(z1 - z);
+      const steps = Math.max(Math.abs(x1 - x), Math.abs(z1 - z));
+      for (let k = 0; k <= steps; k++, x += sx, z += sz)
+        for (let dz = -2; dz <= 2; dz++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = x + dx;
+            const nz = z + dz;
+            if (nx >= 0 && nz >= 0 && nx < w && nz < h) near[nz * w + nx] = 1;
+          }
+    }
+  let n = 0;
+  for (let i = 0; i < near.length; i++) n += near[i];
+  return n / near.length;
 }
 
 /** drop collinear waypoints */
@@ -449,15 +495,19 @@ function decorate(rng, w, h, paths, world) {
 // ------------------------------------------------------------------ daily mutators
 /**
  * Daily mutators. `mods` is a modSpec merged into the game mods; `waves` tweaks the wave generator;
- * `pick(rng, ctx)` can build a modSpec dynamically. `tag` prevents two mutators of the same kind.
+ * `pick(rng)` can build a modSpec dynamically. `tag` prevents two mutators of the same kind; `heat` is a rough
+ * difficulty score (a day's mutators add up to at most MAX_HEAT so no daily stacks every handicap).
  */
+const MAX_HEAT = 1.5;
+
 export const MUTATORS = [
-  { id: 'glass', tag: 'damage', icon: '💥', name: 'Glass Cannons', desc: 'Towers deal +50% damage, but enemies move 30% faster.', mods: { towerDamage: { all: 1.5 }, enemySpeed: 1.3 } },
-  { id: 'goldRush', tag: 'economy', icon: '💰', name: 'Gold Rush', desc: 'Enemies drop double gold, but you start with half your gold.', mods: { bounty: 2, startGoldMul: 0.5 } },
-  { id: 'fog', tag: 'range', icon: '🌫️', name: 'Fog of War', desc: 'A thick fog rolls in: all towers have -20% range.', mods: { towerRange: { all: 0.8 } } },
-  { id: 'ironclad', tag: 'health', icon: '🛡️', name: 'Ironclad Horde', desc: 'Enemies have +40% health — and drop +20% gold.', mods: { enemyHp: 1.4, bounty: 1.2 } },
+  { id: 'glass', heat: 0, tag: 'damage', icon: '💥', name: 'Glass Cannons', desc: 'Towers deal +50% damage, but enemies move 30% faster.', mods: { towerDamage: { all: 1.5 }, enemySpeed: 1.3 } },
+  { id: 'goldRush', heat: 0, tag: 'economy', icon: '💰', name: 'Gold Rush', desc: 'Enemies drop double gold, but you start with half your gold.', mods: { bounty: 2, startGoldMul: 0.5 } },
+  { id: 'fog', heat: 1, tag: 'range', icon: '🌫️', name: 'Fog of War', desc: 'A thick fog rolls in: all towers have -15% range.', mods: { towerRange: { all: 0.85 } } },
+  { id: 'ironclad', heat: 1, tag: 'health', icon: '🛡️', name: 'Ironclad Horde', desc: 'Enemies have +40% health — and drop +20% gold.', mods: { enemyHp: 1.4, bounty: 1.2 } },
   {
     id: 'austerity',
+    heat: 1,
     tag: 'ban',
     icon: '🚫',
     name: 'Austerity',
@@ -475,19 +525,19 @@ export const MUTATORS = [
       return { mods: { bannedTowers: ['mine', 'flame', 'mortar'] }, desc: 'Banned today: Aether Mine, Flame Brazier and Mortar.' };
     },
   },
-  { id: 'frenzy', tag: 'speed', icon: '⚡', name: 'Frenzy', desc: 'Everything is faster: enemies +20% speed, towers fire 25% faster.', mods: { enemySpeed: 1.2, towerRate: { all: 1.25 } } },
-  { id: 'interest', tag: 'economy', icon: '🏦', name: 'Compound Interest', desc: 'Earn 4% interest on your banked gold after every wave — but wave bonuses are halved.', mods: { interest: 0.04, waveBonus: 0.5 } },
-  { id: 'noRefunds', tag: 'build', icon: '🔒', name: 'No Refunds', desc: 'Towers cost 15% less, but cannot be sold.', mods: { noSell: true, towerCost: { all: 0.85 } } },
-  { id: 'glassCore', tag: 'lives', icon: '💔', name: 'Glass Core', desc: 'Only 10 lives — but every kill pays +25% gold.', mods: { lives: -10, bounty: 1.25 } },
-  { id: 'eliteFew', tag: 'build', icon: '🎖️', name: 'The Elite Few', desc: 'Build at most 12 towers — but they deal +35% damage.', mods: { maxTowers: 12, towerDamage: { all: 1.35 } } },
-  { id: 'arcaneStorm', tag: 'spells', icon: '✨', name: 'Arcane Storm', desc: 'Spells recharge twice as fast and hit 30% harder; towers deal 10% less damage.', mods: { spellCooldown: 0.5, spellPower: 1.3, towerDamage: { all: 0.9 } } },
-  { id: 'heroesJourney', tag: 'hero', icon: '🦸', name: "Hero's Journey", desc: 'Your hero deals double damage and levels up twice as fast; towers cost 15% more.', mods: { heroDamage: 2, heroXp: 2, towerCost: { all: 1.15 } } },
-  { id: 'inflation', tag: 'cost', icon: '📈', name: 'Inflation', desc: 'Towers and upgrades cost 25% more, but you start with 250 extra gold.', mods: { towerCost: { all: 1.25 }, startGold: 250 } },
-  { id: 'longShots', tag: 'range', icon: '🎯', name: 'Long Shots', desc: 'All towers have +25% range but fire 15% slower.', mods: { towerRange: { all: 1.25 }, towerRate: { all: 0.85 } } },
-  { id: 'bossRush', tag: 'waves', icon: '👹', name: 'Boss Rush', desc: 'A boss every 5 waves! Bosses and all other enemies drop +25% gold.', mods: { bounty: 1.25 }, waves: { bossEvery: 5 } },
-  { id: 'motherLode', tag: 'economy', icon: '⛏️', name: 'Mother Lode', desc: 'Aether Mines produce double gold, but enemies have +20% health.', mods: { mineIncome: 2, enemyHp: 1.2 } },
-  { id: 'cataclysm', tag: 'events', icon: '🌪️', name: 'Cataclysm', desc: 'World events strike 60% more often — and the island is never calm.', mods: { eventRate: 1.6 }, needsEvents: true },
-  { id: 'hasteDay', tag: 'speed', icon: '⏩', name: 'Fast Forward', desc: 'Calling a wave early pays triple, but enemies have +15% health.', mods: { earlyCall: 3, enemyHp: 1.15 } },
+  { id: 'frenzy', heat: 0, tag: 'speed', icon: '⚡', name: 'Frenzy', desc: 'Everything is faster: enemies +20% speed, towers fire 25% faster.', mods: { enemySpeed: 1.2, towerRate: { all: 1.25 } } },
+  { id: 'interest', heat: 0, tag: 'economy', icon: '🏦', name: 'Compound Interest', desc: 'Earn 4% interest on your banked gold after every wave — but wave bonuses are halved.', mods: { interest: 0.04, waveBonus: 0.5 } },
+  { id: 'noRefunds', heat: 0, tag: 'build', icon: '🔒', name: 'No Refunds', desc: 'Towers cost 15% less, but cannot be sold.', mods: { noSell: true, towerCost: { all: 0.85 } } },
+  { id: 'glassCore', heat: 1, tag: 'lives', icon: '💔', name: 'Glass Core', desc: 'Only 10 lives — but every kill pays +25% gold.', mods: { lives: -10, bounty: 1.25 } },
+  { id: 'eliteFew', heat: 0.5, tag: 'build', icon: '🎖️', name: 'The Elite Few', desc: 'Build at most 12 towers — but they deal +35% damage.', mods: { maxTowers: 12, towerDamage: { all: 1.35 } } },
+  { id: 'arcaneStorm', heat: 0, tag: 'spells', icon: '✨', name: 'Arcane Storm', desc: 'Spells recharge twice as fast and hit 30% harder; towers deal 10% less damage.', mods: { spellCooldown: 0.5, spellPower: 1.3, towerDamage: { all: 0.9 } } },
+  { id: 'heroesJourney', heat: 0, tag: 'hero', icon: '🦸', name: "Hero's Journey", desc: 'Your hero deals double damage and levels up twice as fast; towers cost 15% more.', mods: { heroDamage: 2, heroXp: 2, towerCost: { all: 1.15 } } },
+  { id: 'inflation', heat: 1, tag: 'cost', icon: '📈', name: 'Inflation', desc: 'Towers and upgrades cost 25% more, but you start with 250 extra gold.', mods: { towerCost: { all: 1.25 }, startGold: 250 } },
+  { id: 'longShots', heat: -0.5, tag: 'range', icon: '🎯', name: 'Long Shots', desc: 'All towers have +25% range but fire 15% slower.', mods: { towerRange: { all: 1.25 }, towerRate: { all: 0.85 } } },
+  { id: 'bossRush', heat: 0.5, tag: 'waves', icon: '👹', name: 'Boss Rush', desc: 'A boss every 5 waves! Bosses and all other enemies drop +25% gold.', mods: { bounty: 1.25 }, waves: { bossEvery: 5 } },
+  { id: 'motherLode', heat: 0.5, tag: 'economy', icon: '⛏️', name: 'Mother Lode', desc: 'Aether Mines produce double gold, but enemies have +20% health.', mods: { mineIncome: 2, enemyHp: 1.2 } },
+  { id: 'cataclysm', heat: 0.5, tag: 'events', icon: '🌪️', name: 'Cataclysm', desc: 'World events strike 60% more often — and the island is never calm.', mods: { eventRate: 1.6 }, needsEvents: true },
+  { id: 'hasteDay', heat: 0.5, tag: 'speed', icon: '⏩', name: 'Fast Forward', desc: 'Calling a wave early pays triple, but enemies have +15% health.', mods: { earlyCall: 3, enemyHp: 1.15 } },
 ];
 
 /**
@@ -502,12 +552,14 @@ export function generateDaily(dateKey = todayKey()) {
   const picked = [];
   const tags = new Set();
   const candidates = rng.shuffle(MUTATORS.slice());
+  let heat = 0;
   for (const m of candidates) {
     if (picked.length >= count) break;
-    if (tags.has(m.tag)) continue;
+    if (tags.has(m.tag) || heat + (m.heat || 0) > MAX_HEAT) continue;
     if (m.needsEvents && !WORLD_EVENTS[world]?.some((list) => list.some((ev) => WorldEvents[typeof ev === 'string' ? ev : ev.id]))) continue;
     picked.push(m);
     tags.add(m.tag);
+    heat += m.heat || 0;
   }
   const mutators = [];
   const extraMods = {};
@@ -530,7 +582,8 @@ export function generateDaily(dateKey = todayKey()) {
       bossPool,
       finalBoss,
       lanes: level.paths.length,
-      difficulty: WORLD_DIFFICULTY[world] ?? 1.3,
+      difficulty: WORLD_DIFFICULTY[world] ?? 1.4,
+      hpScale: (WORLD_HP[world] ?? 1.1) * lengthFactor(level.paths),
       unlockBonus: world * 0.6,
       bossEvery: waveOpts.bossEvery,
       towers: level.towers,
