@@ -162,6 +162,11 @@ section('profile: load, corruption, migration');
   const st4 = new MemStorage({ [KEY]: good });
   ok(Profile.load({ storage: st4 }).loadStatus === 'loaded' && st4.getItem('aether-bastion-save-backup') === good, 'clean load refreshes backup');
 
+  // a save from a newer build is kept, not wiped
+  const st7 = new MemStorage({ [KEY]: JSON.stringify({ version: SAVE_VERSION + 1, levels: { [firstLevel.id]: { stars: 3 } }, future: { x: 1 } }) });
+  const p7 = Profile.load({ storage: st7 });
+  ok(p7.loadStatus === 'loaded' && p7.stars(firstLevel.id) === 3 && p7.data.future?.x === 1 && p7.data.version === SAVE_VERSION + 1, 'newer-version save loads without data loss');
+
   // storage that throws
   const bad = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
   const p5 = Profile.load({ storage: bad });

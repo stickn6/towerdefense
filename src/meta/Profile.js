@@ -113,12 +113,12 @@ function numMap(v) {
  * Structural check used by import() and load(): returns a list of problems that make the object
  * unusable as a save (empty list = acceptable; minor issues are repaired by sanitize()).
  */
-export function validateSave(data) {
+export function validateSave(data, { allowNewer = false } = {}) {
   const errors = [];
   if (!isObj(data)) return ['not an object'];
   if (data.version != null && (typeof data.version !== 'number' || !Number.isFinite(data.version) || data.version < 0))
     errors.push('bad version');
-  else if (data.version > SAVE_VERSION) errors.push(`save is from a newer version (${data.version})`);
+  else if (data.version > SAVE_VERSION && !allowNewer) errors.push(`save is from a newer version (${data.version})`);
   if (!isObj(data.levels)) errors.push('missing levels');
   for (const k of ['endless', 'daily', 'upgrades', 'achievements', 'stats', 'seen', 'settings', 'heroes', 'spells', 'endlessStats'])
     if (data[k] != null && !isObj(data[k])) errors.push(`${k} must be an object`);
@@ -168,7 +168,7 @@ export function migrateSave(data) {
     if (m) data = m(data) || data;
     v++;
   }
-  data.version = SAVE_VERSION;
+  data.version = Math.max(v, SAVE_VERSION);
   return data;
 }
 
@@ -177,7 +177,7 @@ export function sanitizeSave(raw) {
   const base = freshData();
   const d = isObj(raw) ? raw : {};
   const out = base;
-  out.version = SAVE_VERSION;
+  out.version = Math.max(SAVE_VERSION, Math.floor(num(d.version, SAVE_VERSION)));
   out.created = num(d.created, base.created);
 
   if (isObj(d.levels))
@@ -303,7 +303,8 @@ export class Profile {
       if (!raw) return null;
       try {
         const d = JSON.parse(raw);
-        return validateSave(d).length ? null : d;
+        // a save written by a newer build is kept (unknown sections survive) rather than wiped
+        return validateSave(d, { allowNewer: true }).length ? null : d;
       } catch {
         return null;
       }
