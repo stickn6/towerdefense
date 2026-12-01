@@ -693,17 +693,22 @@ DecorBuilders.voidShard = (t, rng) => {
 
 DecorBuilders.floatingRubble = (t, rng) => {
   const parts = [
-    [at(new THREE.RingGeometry(0.16, 0.3, 12), 0, 0.022, 0, -Math.PI / 2, 0, 0), t.foliage2, 0.9],
+    [at(new THREE.RingGeometry(0.16, 0.3, 12), 0, 0.022, 0, -Math.PI / 2, 0, 0), t.foliage2, 1.3],
     [warp(at(dodec(0.14), 0, 0.03, 0, 0, 0, 0, [1.4, 0.4, 1.4]), 0.2, rng.next() * 9), '#1a1230'],
+    [at(oct(0.07), 0, 0.14, 0, 0, 0, 0, [1, 1.8, 1]), t.foliage, { glow: 2, bob: 0.04 }],
   ];
   const n = rng.int(3, 5);
   for (let i = 0; i < n; i++) {
     const a = rng.next() * Math.PI * 2;
-    const r = rng.range(0, 0.25);
-    const s = rng.range(0.07, 0.16);
-    const y = rng.range(0.3, 0.85);
-    parts.push([warp(at(dodec(s), Math.cos(a) * r, y, Math.sin(a) * r, rng.next(), rng.next(), 0), 0.2, rng.next() * 9), jc(t.rock, rng, 0.1), { bob: rng.range(0.05, 0.1) }]);
-    parts.push([at(box(s * 1.2, 0.012, 0.02), Math.cos(a) * r, y - s * 0.5, Math.sin(a) * r, 0, rng.next() * 3, 0), t.foliage, { glow: 2.2, bob: 0.07 }]);
+    const r = rng.range(0.05, 0.27);
+    const sz = rng.range(0.07, 0.15);
+    const y = rng.range(0.32, 0.85);
+    const bob = rng.range(0.05, 0.1);
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    parts.push([warp(at(dodec(sz), x, y, z, rng.next(), rng.next(), 0), 0.2, rng.next() * 9), jc(t.rock, rng, 0.1), { bob }]);
+    // glowing shard hanging under each rock
+    parts.push([at(oct(sz * 0.45), x, y - sz * 0.95, z, 0, rng.next(), 0, [0.8, 1.9, 0.8]), rng.chance(0.5) ? t.foliage : t.foliage2, { glow: 2.2, bob }]);
   }
   return compose(parts);
 };
