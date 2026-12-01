@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { glow, mat, shared } from '../materials.js';
+import { VALE_MODELS } from './enemies/vale.js';
+import { DUNES_MODELS } from './enemies/dunes.js';
+import { FROST_MODELS } from './enemies/frost.js';
+import { CRYSTAL_MODELS } from './enemies/crystal.js';
+import { VOID_MODELS } from './enemies/void.js';
 
 /**
  * ENEMY MODELS. EnemyModels[enemyId] = (def) => THREE.Object3D
@@ -11,14 +16,20 @@ import { glow, mat, shared } from '../materials.js';
  *   - userData.height: height of the model top (health bar placement), default 0.8 * size
  *   - userData.setHidden(bool): optional custom look for unrevealed stealth units
  *     (default: the view makes the model semi-transparent via a per-model material swap)
+ *   - userData.reset(enemy): optional, called when a pooled model is (re)assigned to an enemy
  * PERFORMANCE: models are pooled per enemy type and reused. Build geometries ONCE per type
  * (cache them in a module-level map and mark them with shared()) and use cached materials
  * from ../materials.js. Do not keep per-enemy state in closures that survives reuse without
  * resetting it in update().
+ *
+ * The real models live in ./enemies/*.js (one file per world) and are authored with the kit in
+ * ./enemies/kit.js: merged vertex-colored static bodies + a few animated limbs per creature, so a
+ * typical enemy costs 3-7 draw calls. Per-instance animation state is reset via userData.reset.
  */
 export const EnemyModels = Object.create(null);
+Object.assign(EnemyModels, VALE_MODELS, DUNES_MODELS, FROST_MODELS, CRYSTAL_MODELS, VOID_MODELS);
 
-/** generic fallback: blob body with eyes and legs */
+/** generic fallback: blob body with eyes and legs (used for enemy ids without a dedicated model) */
 const geoCache = new Map();
 function cachedGeo(key, make) {
   let g = geoCache.get(key);
@@ -28,11 +39,10 @@ function cachedGeo(key, make) {
 
 export function genericEnemy(def) {
   const g = new THREE.Group();
-  const s = (def.size ?? 1) * 0.42;
+  const s = (def.size ?? 1) * 0.3;
   const body = new THREE.Mesh(cachedGeo('body' + s, () => new THREE.IcosahedronGeometry(s, 1)), mat(def.color || '#999999'));
   body.position.y = s * 1.05;
   body.scale.set(1.15, 0.9, 1);
-  body.castShadow = true;
   g.add(body);
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(cachedGeo('eye' + s, () => new THREE.SphereGeometry(s * 0.16, 6, 4)), glow(def.boss ? '#ff3d3d' : '#fff59d', 2));
@@ -56,15 +66,14 @@ export function genericEnemy(def) {
       legs.push(wing);
     }
   }
-  const phase = Math.random() * 6;
   g.userData.height = s * 2.2;
   g.userData.update = (dt, e, t) => {
-    const k = t * 10 * (e.baseSpeed || 1) + phase;
+    const k = t * 10 * (e.baseSpeed || 1) + e.id;
     if (def.flying) {
-      legs.forEach((w, i) => (w.rotation.x = ((i ? 1 : -1) * Math.PI) / 2 + Math.sin(k * 1.5) * 0.5 * (i ? 1 : -1)));
+      for (let i = 0; i < legs.length; i++) legs[i].rotation.x = ((i ? 1 : -1) * Math.PI) / 2 + Math.sin(k * 1.5) * 0.5 * (i ? 1 : -1);
     } else {
       body.position.y = s * 1.05 + Math.abs(Math.sin(k)) * s * 0.12;
-      legs.forEach((l, i) => (l.rotation.z = Math.sin(k + (i % 2) * Math.PI) * 0.5));
+      for (let i = 0; i < legs.length; i++) legs[i].rotation.z = Math.sin(k + (i % 2) * Math.PI) * 0.5;
     }
   };
   return g;
