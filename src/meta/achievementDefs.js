@@ -33,7 +33,8 @@ export const ACHIEVEMENT_CATEGORIES = [
 ];
 
 const campaignLevels = () => LEVELS.filter((l) => !l.endless && !l.hidden);
-const isBattle = (ctx) => !ctx?.mode || ctx.mode === 'campaign' || ctx.mode === 'daily' || ctx.mode === 'random';
+/** a finite battle (not an endless run) */
+const isBattle = (ctx) => ctx?.mode !== 'endless';
 const fmt = (n) => n.toLocaleString('en-US');
 
 // ---------------------------------------------------------------------- campaign

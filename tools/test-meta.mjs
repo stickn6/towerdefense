@@ -21,6 +21,13 @@ import { UPGRADES, UPGRADE_CATEGORIES, totalTreeCost, costToRank, upgradeEffect 
 import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, AchievementTracker, achievementTarget } from '../src/meta/achievements.js';
 
 const verbose = process.argv.includes('--verbose');
+// expected warnings (corrupted saves, failing storage) are counted, not printed
+let warnings = 0;
+const realWarn = console.warn;
+console.warn = (...a) => {
+  warnings++;
+  if (verbose) realWarn('    [warn]', ...a.map((x) => (x instanceof Error ? x.message : x)));
+};
 let passed = 0;
 const failures = [];
 function ok(cond, msg) {
@@ -634,7 +641,7 @@ section('achievements: robustness');
   t.dispose();
 }
 
-console.log(`\n${passed} passed, ${failures.length} failed`);
+console.log(`\n${passed} passed, ${failures.length} failed (${warnings} expected warnings)`);
 if (failures.length) {
   for (const f of failures) console.log('  - ' + f);
   process.exit(1);
