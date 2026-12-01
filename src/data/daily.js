@@ -499,6 +499,8 @@ function decorate(rng, w, h, paths, world) {
  * difficulty score (a day's mutators add up to at most MAX_HEAT so no daily stacks every handicap).
  */
 const MAX_HEAT = 1.5;
+/** dailies are a challenge: tougher waves than a plain random map of the same world (most mutators even out) */
+const DAILY_HP = 1.3;
 
 export const MUTATORS = [
   { id: 'glass', heat: 0, tag: 'damage', icon: '💥', name: 'Glass Cannons', desc: 'Towers deal +50% damage, but enemies move 30% faster.', mods: { towerDamage: { all: 1.5 }, enemySpeed: 1.3 } },
@@ -589,6 +591,7 @@ export function generateDaily(dateKey = todayKey()) {
       towers: level.towers,
     });
   }
+  level.waves = level.waves.map((w) => ({ ...w, hpMul: +((w.hpMul ?? 1) * DAILY_HP).toFixed(3) }));
   level.name = `Daily: ${level.name}`;
   if (extraMods.bannedTowers) level.desc += ` Banned: ${extraMods.bannedTowers.map((id) => TOWERS[id]?.name || id).join(', ')}.`;
   return { level, mutators, extraMods };
