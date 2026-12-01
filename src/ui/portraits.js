@@ -45,6 +45,22 @@ export function portrait(kind, id, opts = {}) {
   return el;
 }
 
+/**
+ * Render portraits ahead of time (e.g. at level start, while the player is still building) so that
+ * HUD cards never have to spin up the offscreen renderer mid-battle.
+ *   prewarm([{ kind, id, tier?, branch?, silhouette? }, ...])
+ */
+export function prewarm(list) {
+  if (disabled) return;
+  for (const o of list) {
+    const key = `${o.kind}:${o.id}:${o.tier || 1}:${o.branch || ''}:${o.silhouette ? 's' : ''}`;
+    if (cache.has(key) || waiting.has(key)) continue;
+    waiting.set(key, []);
+    queue.push({ key, kind: o.kind, id: o.id, tier: o.tier || 1, branch: o.branch || null, sil: !!o.silhouette });
+  }
+  schedule();
+}
+
 function setImg(el, url) {
   if (!url) return;
   const img = new Image();
@@ -64,7 +80,7 @@ function schedule() {
 function work() {
   timer = null;
   const t0 = performance.now();
-  while (queue.length && performance.now() - t0 < 14) {
+  while (queue.length && performance.now() - t0 < 8) {
     const job = queue.shift();
     let url = null;
     try {
@@ -74,7 +90,7 @@ function work() {
       url = null;
     }
     cache.set(job.key, url);
-    for (const el of waiting.get(job.key) || []) if (el.isConnected || true) setImg(el, url);
+    for (const el of waiting.get(job.key) || []) setImg(el, url);
     waiting.delete(job.key);
     if (disabled) break;
   }
@@ -169,7 +185,7 @@ function render(job) {
   camera.updateProjectionMatrix();
   scene.overrideMaterial = job.sil ? c.silMat : null;
   renderer.render(scene, camera);
-  const url = c.canvas.toDataURL('image/png');
+  const url = c.canvas.toDataURL('image/webp', 0.92);
   scene.remove(model);
   scene.overrideMaterial = null;
   return url;

@@ -50,6 +50,12 @@ export class UI {
     window.addEventListener('keydown', (e) => this._onKey(e));
     // stop the browser context menu over the UI / canvas (right-click cancels in game)
     app.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    // in battle, clicked buttons must not keep focus (Space would re-activate them)
+    this.root.addEventListener('click', (e) => {
+      if (!this.hud) return;
+      const b = e.target instanceof Element ? e.target.closest('button') : null;
+      if (b) b.blur();
+    });
     // generic hover / click sounds for buttons
     this.root.addEventListener('pointerenter', (e) => this._hoverSound(e), true);
 
@@ -195,8 +201,8 @@ export class UI {
   // ---------------------------------------------------------------- input
   _onKey(e) {
     const tag = e.target?.tagName;
-    if (tag === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
-    if (tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const typing = (tag === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') || tag === 'TEXTAREA' || tag === 'SELECT';
+    if (typing && e.code !== 'Escape') return;
     if (e.repeat && e.code === 'Space') return;
     // modals first
     if (this.modals.length) {

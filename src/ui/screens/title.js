@@ -4,6 +4,8 @@ import { endlessLevels } from '../../data/levels/index.js';
 import { GENERAL_TIPS } from '../glossary.js';
 import { levelLabel } from '../format.js';
 import { dailyApi, openDailyModal, openRandomModal } from './daily.js';
+import { openModal } from '../components/modal.js';
+import { openLevelModal } from './campaign.js';
 
 /** Title / main menu over the live attract-mode backdrop. */
 export function titleScreen(ui) {
@@ -91,10 +93,13 @@ export function titleScreen(ui) {
     ),
     h('div.title-foot', null, tipEl, h('div.title-ver', null, 'v1.0 · Aether Bastion')),
   );
+  // first launch: a short welcome & how-to-play
+  const welcomeTimer = !anyProgress && !p.hasSeen('tips', 'welcome') ? setTimeout(() => ui.screen?.el === el && !ui.modals.length && showWelcome(ui, next), 1100) : null;
   return {
     el,
     destroy() {
       clearInterval(tipTimer);
+      clearTimeout(welcomeTimer);
     },
     onKey(e) {
       if (e.code === 'Enter') {
@@ -104,4 +109,36 @@ export function titleScreen(ui) {
       return false;
     },
   };
+}
+
+function showWelcome(ui, first) {
+  const p = ui.app.profile;
+  const step = (icon, title, text) => h('div.welcome-step', null, h('span.ws-icon', null, icon), h('div', null, h('div.ws-title', null, title), h('div.ws-text', null, text)));
+  openModal(ui, {
+    title: 'Welcome, Warden',
+    subtitle: 'The sky-islands need a defender',
+    icon: '💎',
+    cls: 'welcome',
+    body: h(
+      'div.welcome-body',
+      null,
+      h('p.modal-text', null, 'The Hollow swarm is marching on the last Aether Core. Raise towers along their road, upgrade them into mighty specialists, and lead a hero into battle. Every victory earns stars for permanent upgrades.'),
+      step('🏹', 'Build', 'Pick a tower from the bottom bar (or press 1–0), then click a grass tile. Glowing power nodes boost towers.'),
+      step('⬆️', 'Upgrade', 'Click a tower to upgrade it. At tier 3 choose one of two specializations.'),
+      step('⚔️', 'Defend', 'Press Start when ready. Call waves early with N for bonus gold. Spells (Z X C) and your hero (R) turn the tide.'),
+    ),
+    actions: [
+      { label: 'Explore first', cls: 'ghost' },
+      {
+        label: 'Begin the Campaign',
+        icon: '⚔️',
+        cls: 'primary big',
+        onClick: () => {
+          ui.go('campaign', first ? { world: first.world } : null);
+          if (first) setTimeout(() => openLevelModal(ui, first), 350);
+        },
+      },
+    ],
+    onClose: () => p.markSeen('tips', 'welcome'),
+  });
 }

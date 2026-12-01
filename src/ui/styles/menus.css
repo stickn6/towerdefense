@@ -237,6 +237,14 @@
 .heroic-desc { margin-top: 6px; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
 .heroic-reward, .heroic-done { margin-top: 6px; font-size: 11.5px; font-weight: 700; color: var(--heroic); }
 
+/* welcome */
+.modal.welcome { width: min(560px, 100%); }
+.welcome-body { display: flex; flex-direction: column; gap: 10px; }
+.welcome-step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); }
+.ws-icon { font-size: 24px; width: 32px; text-align: center; }
+.ws-title { font: 700 15px/1.2 var(--font-display); color: var(--gold-3); }
+.ws-text { font-size: 12.5px; color: var(--text-2); line-height: 1.45; margin-top: 2px; }
+
 /* loadout */
 .loadout { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .loadout-hero { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; cursor: pointer; color: var(--text); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line-2); transition: border-color 0.2s, background 0.2s; }

@@ -12,8 +12,13 @@ import { openModal, confirmModal } from '../components/modal.js';
 import { settingsPanel } from '../screens/settings.js';
 import { formatNumber, formatTime, levelLabel } from '../format.js';
 import { DIFFICULTY_INFO } from '../glossary.js';
+import { prewarm } from '../portraits.js';
+import { levelEnemies } from '../screens/levelInfo.js';
+import { TOWERS } from '../../data/towers.js';
 
 const SPEEDS = [1, 2, 3];
+/** physical key fallback for layouts where digits need Shift (AZERTY ...) */
+const CODE_KEYS = { Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5', Digit6: '6', Digit7: '7', Digit8: '8', Digit9: '9', Digit0: '0', Minus: '-', Equal: '=', KeyB: 'b' };
 const GOLD_POPUP_REASONS = new Set(['wave', 'early', 'income', 'interest', 'sell', 'mine', 'bonus', 'spell', 'event', 'refund']);
 
 /**
@@ -65,6 +70,7 @@ export class Hud {
     this._wire();
     this.setCore();
     if (this.app.settings.tutorial !== false) setTimeout(() => !this.destroyed && this.ann.showTips(game.level, this.app.profile), 600);
+    this._prewarmTimer = setTimeout(() => !this.destroyed && this.prewarmPortraits(), 900);
     // intro banner
     const label = game.level.endless ? 'Endless' : opts.mode === 'daily' ? 'Daily Challenge' : opts.mode === 'random' ? 'Random Map' : `Level ${levelLabel(game.level)}`;
     this.ann.announce('info', game.level.name, `${label} · Build your defenses, then press Start`, 3000);
@@ -161,6 +167,21 @@ export class Hud {
         this.result = showResult(this, r);
       }, r.result?.won ? 1300 : 1600);
     });
+  }
+
+  /** render HUD portraits (unseen enemies, hero, towers) while the player is still setting up */
+  prewarmPortraits() {
+    const g = this.game;
+    const p = this.app.profile;
+    const list = [];
+    for (const id of levelEnemies(g.level)) if (!p.hasSeen('enemies', id)) list.push({ kind: 'enemy', id });
+    if (g.hero) list.push({ kind: 'hero', id: g.hero.def.id });
+    for (const id of g.availableTowers) {
+      if (!TOWERS[id]) continue;
+      for (let tier = 1; tier <= 3; tier++) list.push({ kind: 'tower', id, tier });
+      list.push({ kind: 'tower', id, tier: 3, branch: 'a' }, { kind: 'tower', id, tier: 3, branch: 'b' });
+    }
+    prewarm(list);
   }
 
   setCore() {
@@ -400,6 +421,8 @@ export class Hud {
         break;
     }
     if (e.key && e.key.length === 1 && this.build.pickByKey(e.key)) return true;
+    const phys = CODE_KEYS[code];
+    if (phys && this.build.pickByKey(phys)) return true;
     return false;
   }
 
@@ -422,6 +445,7 @@ export class Hud {
   destroy() {
     this.destroyed = true;
     clearTimeout(this._resultTimer);
+    clearTimeout(this._prewarmTimer);
     for (const off of this.offs) off();
     this.offs = [];
     if (this.pauseMenu) this.closePauseMenu(false);
