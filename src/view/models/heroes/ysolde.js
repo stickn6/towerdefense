@@ -92,7 +92,7 @@ export function ysoldeModel(def) {
   const shardList = [];
   for (let i = 0; i < 3; i++) shardList.push(mesh(G.shard, iceMat, shards));
   const mantle = mesh(G.mantle, iceMat, r.torso);
-  const halo = mesh(G.halo, auraMat('ysolde:halo', c, 0.7), r.head, -0.01, 0.24, 0);
+  const halo = mesh(G.halo, auraMat('ysolde:halo', c, 0.45), r.head, -0.01, 0.24, 0);
   const parts = [
     { level: 5, obj: mantle },
     { level: 10, obj: halo },
