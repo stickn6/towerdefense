@@ -61,6 +61,8 @@ export class GameView {
     renderer.setScene(scene, camera);
     const dark = ['crystal', 'void'].includes(this.world.id);
     renderer.setBloom(dark ? 0.8 : 0.5, dark ? 0.7 : 0.85, 0.45);
+    // biome art direction: fog, light colours/direction, rim light, exposure, bloom (src/view/map/MapView.js)
+    this.map.applyEnvironment?.(this);
     this.time = 0;
   }
 
