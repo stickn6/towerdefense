@@ -64,7 +64,7 @@ export const WORLDS = [
         horizonY: -0.46,
         sunDir: [0.42, -0.3, -0.85],
         sunColor: '#fff1c2',
-        sunSize: 0.04,
+        sunSize: 0.032,
         sunGlow: 0.7,
         cloudSea: 0.85,
         cloudColor: '#ffffff',

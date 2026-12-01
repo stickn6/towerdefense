@@ -98,10 +98,10 @@ export function buildSky(theme) {
 
         // sun glow (+ disc)
         float sd = max(dot(d, uSunDir), 0.0);
-        col += uSunColor * (pow(sd, 6.0) * 0.14 + pow(sd, 40.0) * 0.4 + pow(sd, 400.0) * 0.8) * uSunGlow;
+        col += uSunColor * (pow(sd, 6.0) * 0.12 + pow(sd, 40.0) * 0.3 + pow(sd, 400.0) * 0.45) * uSunGlow;
         #ifdef USE_SUNDISC
           float disc = smoothstep(cos(uSunSize), cos(uSunSize * 0.8), sd);
-          col = mix(col, uSunColor * 2.2, disc);
+          col = mix(col, uSunColor * 1.35, disc);
         #endif
 
         #ifdef USE_MOON
