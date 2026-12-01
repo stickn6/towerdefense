@@ -693,10 +693,11 @@ export class Game {
     return this.spellbook.cast(slot, x, z);
   }
 
+  /** order the hero to walk to (x, z); the event carries the actual destination (snapped onto the island) */
   moveHero(x, z) {
     if (!this.hero) return;
     this.hero.moveTo(x, z);
-    this.emit('heroMove', { hero: this.hero, x, z });
+    this.emit('heroMove', { hero: this.hero, x: this.hero.moveX, z: this.hero.moveZ });
   }
 
   heroAbility(x, z) {
