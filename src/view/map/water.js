@@ -25,7 +25,7 @@ function waterMaterial(theme) {
       uShallow: { value: new THREE.Color(theme.water) },
       uDeep: { value: new THREE.Color(theme.waterDeep || theme.water) },
       uFoam: { value: new THREE.Color(theme.foam || '#ffffff') },
-      uGlow: { value: glowy ? 0.9 : 0.0 },
+      uGlow: { value: theme.waterGlow ?? (glowy ? 0.2 : 0.0) },
       uSun: { value: new THREE.Color(theme.sun || '#ffffff') },
       uSpeed: { value: theme.style === 'frost' ? 0.45 : 1 },
     },
@@ -73,15 +73,15 @@ function waterMaterial(theme) {
         col += uShallow * pow(ridge, 6.0) * 0.35;
         // glints
         float g = wNoise(p * 11.0 + vec2(t * 0.9, -t * 0.7));
-        col += uSun * smoothstep(0.86, 0.97, g) * 0.6 * (0.6 + 0.4 * sin(t * 3.0 + p.x * 4.0));
+        col += uSun * smoothstep(0.9, 0.98, g) * 0.45 * (0.6 + 0.4 * sin(t * 3.0 + p.x * 4.0));
         // shoreline foam: solid band + travelling ripple line
         float edge = 0.09 + 0.05 * wNoise(p * 6.0 + t * 0.6);
         float foam = 1.0 - smoothstep(edge * 0.55, edge, vShore);
         float ph = fract(t * 0.22);
         float ring = smoothstep(0.028, 0.0, abs(vShore - (0.08 + ph * 0.3))) * (1.0 - ph) * step(0.5, wNoise(p * 5.0 + 3.0));
-        col = mix(col, uFoam, clamp(max(foam * 0.9, ring * 0.7), 0.0, 1.0));
-        col += uShallow * uGlow * (0.55 + 0.45 * ridge);
-        float alpha = mix(0.86, 0.95, foam);
+        col = mix(col, uFoam, clamp(max(foam * 0.85, ring * 0.4), 0.0, 1.0));
+        col += uShallow * uGlow * (0.35 + 0.4 * ridge);
+        float alpha = mix(0.92, 0.97, foam);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -175,7 +175,7 @@ export function buildWater(info, theme, rng, Y) {
     for (let i = 0; i < n; i++) {
       const { c, dx, dz } = lip[i];
       const t = rng.range(-0.25, 0.25);
-      spouts.push({ x: c.x + 0.5 + dx * 0.5 + (dz ? t : 0), z: c.z + 0.5 + dz * 0.5 + (dx ? t : 0), dx, dz, width: rng.range(0.22, 0.4), y: -0.02, kind: fallStyle });
+      spouts.push({ x: c.x + 0.5 + dx * 0.5 + (dz ? t : 0), z: c.z + 0.5 + dz * 0.5 + (dx ? t : 0), dx, dz, width: rng.range(0.35, 0.6), y: -0.02, kind: fallStyle });
     }
   }
   let falls = null;

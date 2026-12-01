@@ -167,8 +167,12 @@ DecorBuilders.pine = (t, rng) => {
     [0.2, 0.36, 0.92],
   ];
   tiers.forEach(([r, hh, y], i) => {
-    parts.push([at(cone(r * s, hh * s, 7), 0, y * s, 0, 0, rng.next(), 0), jc(i === 2 ? t.foliage2 : t.foliage, rng)]);
-    if (snow) parts.push([at(cone(r * s * 0.78, hh * s * 0.42, 7), 0, (y + hh * 0.2) * s, 0, 0, rng.next(), 0), i === 2 ? '#ffffff' : '#eef4ff']);
+    const ry = rng.next();
+    parts.push([at(cone(r * s, hh * s, 7), 0, y * s, 0, 0, ry, 0), jc(i === 2 ? t.foliage2 : t.foliage, rng)]);
+    if (snow) {
+      const k = i === 2 ? 0.75 : 0.6;
+      parts.push([at(cone(r * s * k * 1.06, hh * s * k, 7), 0, (y + hh / 2 - (hh * k) / 2) * s + 0.012, 0, 0, ry, 0), i === 2 ? '#ffffff' : '#eef4ff']);
+    }
   });
   if (snow) parts.push([at(dome(0.22, 6, 2), 0, 0, 0, 0, 0, 0, [1.4, 0.35, 1.4]), '#f2f6ff']);
   const g = compose(parts);
@@ -292,8 +296,8 @@ DecorBuilders.mushroom = (t, rng) => {
     parts.push([at(cyl(0.022 + cr * 0.12, 0.035 + cr * 0.15, hh, 6), x, hh / 2, z), glowy ? '#d8c8ff' : '#f4ecd8']);
     if (glowy) {
       const cap = i % 2 ? t.foliage2 : t.foliage;
-      parts.push([at(dome(cr, 7, 2), x, hh - 0.01, z, 0, 0, 0, [1, 0.6, 1]), cap, 1.25]);
-      parts.push([at(cyl(cr * 0.95, cr * 0.4, 0.02, 7), x, hh - 0.015, z), lighten(cap, 0.15), 2.0]);
+      parts.push([at(dome(cr, 7, 2), x, hh - 0.01, z, 0, 0, 0, [1, 0.6, 1]), cap, 0.7]);
+      parts.push([at(cyl(cr * 0.95, cr * 0.4, 0.02, 7), x, hh - 0.015, z), lighten(cap, 0.1), 1.4]);
     } else {
       parts.push([at(dome(cr, 7, 2), x, hh - 0.01, z, 0, 0, 0, [1, 0.7, 1]), rng.chance(0.75) ? '#e2382f' : '#c98a3a']);
       for (let k = 0; k < 3; k++) {
@@ -658,8 +662,8 @@ DecorBuilders.glowshroom = (t, rng) => {
     stem.translate(0, hh / 2, 0);
     stem.rotateZ(rng.range(-0.15, 0.15));
     parts.push([stem.translate(x, 0, z), '#cdb8ff']);
-    parts.push([at(dome(cr, 8, 3), x, hh - 0.02, z, 0, 0, 0, [1, 0.55, 1]), jc(cap, rng, 0.08), 0.9]);
-    parts.push([at(cyl(cr * 0.97, cr * 0.3, 0.05, 8), x, hh - 0.04, z), lighten(cap, 0.2), 2.2]);
+    parts.push([at(dome(cr, 8, 3), x, hh - 0.02, z, 0, 0, 0, [1, 0.55, 1]), jc(cap, rng, 0.08), 0.55]);
+    parts.push([at(cyl(cr * 0.97, cr * 0.3, 0.05, 8), x, hh - 0.04, z), lighten(cap, 0.1), 1.4]);
     for (let k = 0; k < 4; k++) {
       const b = rng.next() * Math.PI * 2;
       parts.push([at(oct(cr * 0.1), x + Math.cos(b) * cr * 0.6, hh + cr * 0.32, z + Math.sin(b) * cr * 0.6), '#ffffff', 2.5]);
@@ -673,7 +677,7 @@ DecorBuilders.glowshroom = (t, rng) => {
 // ====================================================================== VOID
 DecorBuilders.voidShard = (t, rng) => {
   const parts = [[warp(at(dodec(0.24), 0, 0.06, 0, 0, 0, 0, [1.3, 0.5, 1.2]), 0.18, rng.next() * 9), '#1a1230']];
-  parts.push([at(new THREE.RingGeometry(0.22, 0.3, 12), 0, 0.012, 0, -Math.PI / 2, 0, 0), t.foliage, 1.6]);
+  parts.push([at(new THREE.RingGeometry(0.22, 0.3, 12), 0, 0.022, 0, -Math.PI / 2, 0, 0), t.foliage, 1.3]);
   const n = rng.int(2, 3);
   for (let i = 0; i < n; i++) {
     const hh = i === 0 ? rng.range(0.55, 0.8) : rng.range(0.2, 0.35);
@@ -689,7 +693,7 @@ DecorBuilders.voidShard = (t, rng) => {
 
 DecorBuilders.floatingRubble = (t, rng) => {
   const parts = [
-    [at(new THREE.RingGeometry(0.12, 0.34, 12), 0, 0.012, 0, -Math.PI / 2, 0, 0), t.foliage2, 1.1],
+    [at(new THREE.RingGeometry(0.16, 0.3, 12), 0, 0.022, 0, -Math.PI / 2, 0, 0), t.foliage2, 0.9],
     [warp(at(dodec(0.14), 0, 0.03, 0, 0, 0, 0, [1.4, 0.4, 1.4]), 0.2, rng.next() * 9), '#1a1230'],
   ];
   const n = rng.int(3, 5);
@@ -715,7 +719,7 @@ DecorBuilders.runeStone = (t, rng) => {
     [at(box(0.025, h * 0.5, 0.01), 0, h * 0.5, 0.075), rune, 2.4],
     [at(box(0.14, 0.022, 0.01), 0, h * 0.62, 0.075, 0, 0, 0.5), rune, 2.4],
     [at(box(0.1, 0.022, 0.01), 0, h * 0.38, 0.075, 0, 0, -0.6), rune, 2.4],
-    [at(new THREE.RingGeometry(0.2, 0.26, 10), 0, 0.012, 0, -Math.PI / 2, 0, 0), rune, 1.2],
+    [at(new THREE.RingGeometry(0.2, 0.26, 10), 0, 0.022, 0, -Math.PI / 2, 0, 0), rune, 1.2],
     [at(oct(0.05), 0, h + 0.18, 0), rune, { glow: 2.5, bob: 0.05 }],
   ];
   return compose(parts);

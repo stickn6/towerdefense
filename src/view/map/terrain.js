@@ -136,22 +136,21 @@ export function buildTiles(info, theme, rng, Y) {
   const ground = cells.filter((c) => c.type !== T.PATH);
   const tileMat = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, roughness: 0.95, metalness: 0 });
   materials.push(tileMat);
-  const tileGeo = makeTileGeo(0.045, theme.style === 'void' || theme.style === 'crystal' ? 0.55 : 0.6);
+  const chamfer = theme.style === 'frost' ? 0.014 : theme.style === 'dunes' ? 0.02 : 0.045;
+  const tileGeo = makeTileGeo(chamfer, theme.style === 'void' || theme.style === 'crystal' ? 0.55 : 0.6);
   const tiles = new THREE.InstancedMesh(tileGeo, tileMat, Math.max(1, ground.length));
   tiles.count = ground.length;
   tiles.receiveShadow = true;
   ground.forEach((c, i) => {
-    let y = (rng.next() - 0.5) * 0.024;
+    let y = c.type === T.NODE ? 0 : (rng.next() - 0.5) * 0.014;
     if (c.type === T.WATER) {
       y = Y.WATER - 0.1;
       col.set(theme.waterDeep || theme.cliffDark).multiplyScalar(0.6);
     } else {
       const n = patch(c.x, c.z) * 0.5 + 0.5;
-      const t = THREE.MathUtils.clamp(n + (rng.next() - 0.5) * 0.35, 0, 1);
+      const t = THREE.MathUtils.clamp(n + (rng.next() - 0.5) * 0.22, 0, 1);
       col.copy(grassA).lerp(grassB, t);
-      col.offsetHSL((rng.next() - 0.5) * 0.012, (rng.next() - 0.5) * 0.04, (rng.next() - 0.5) * 0.03);
-      if (theme.style === 'verdant' && rng.chance(0.06)) col.offsetHSL(0.015, 0.05, 0.04);
-      if (theme.style === 'frost' && rng.chance(0.08)) col.offsetHSL(0.02, 0.1, -0.03);
+      col.offsetHSL((rng.next() - 0.5) * 0.008, (rng.next() - 0.5) * 0.03, (rng.next() - 0.5) * 0.018);
     }
     m4.makeTranslation(c.x + 0.5, y, c.z + 0.5);
     tiles.setMatrixAt(i, m4);
@@ -286,7 +285,7 @@ export function buildEdgesAndUnderside(info, theme, rng, batch, bottoms) {
       const along = dz !== 0 ? [1, 0] : [0, 1];
       if (st === 'void') {
         // neon rim along the lip
-        batch.add(rim, trs(fx + dx * 0.005, -0.03, fz + dz * 0.005, 0, [along[0] ? 0.98 : 0.03, 0.025, along[1] ? 0.98 : 0.03]), { tint: tmpCol(theme.accent), glowMul: 2.2 });
+        batch.add(rim, trs(fx + dx * 0.005, -0.03, fz + dz * 0.005, 0, [along[0] ? 0.98 : 0.03, 0.025, along[1] ? 0.98 : 0.03]), { tint: tmpCol(theme.accent), glowMul: 1.1 });
         return;
       }
       const n = rng.int(2, 4);

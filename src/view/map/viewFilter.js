@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * Returns occludes(x, y, z, radius) -> true when an object would cover the playing board in the
- * DEFAULT camera view (mirrors CameraController's initial pose). Used to keep distant scenery and
+ * Returns occludes(x, y, z, radius) -> true when an object would cover the playing board (or be cut
+ * by the screen border) in the DEFAULT camera view (mirrors CameraController's initial pose). Used to keep distant scenery and
  * clouds framing the board instead of hiding it.
  */
 export function makeBoardOcclusionTest(w, h, aspect = 1.75) {
@@ -38,11 +38,22 @@ export function makeBoardOcclusionTest(w, h, aspect = 1.75) {
     maxY = Math.max(maxY, v.y);
   }
   const k = 1 / Math.tan((22.5 * Math.PI) / 180);
-  return (x, y, z, r = 1) => {
+  /**
+   * true when the object (sphere x,y,z,r) is badly framed in the default view: it overlaps the
+   * board, or it is cut by the screen border. Objects fully inside or fully outside the frame pass
+   * (with wantInside = true only objects fully inside the frame pass).
+   */
+  const test = (x, y, z, r = 1, wantInside = false) => {
     v.set(x, y, z).project(cam);
-    if (v.z > 1 || v.z < -1) return false;
+    if (v.z > 1 || v.z < -1) return wantInside;
     const d = Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z) || 1;
-    const rn = (r * k) / d;
-    return v.x + rn / aspect > minX && v.x - rn / aspect < maxX && v.y + rn > minY && v.y - rn < maxY;
+    const ry = (r * k) / d;
+    const rx = ry / aspect;
+    const board = v.x + rx > minX && v.x - rx < maxX && v.y + ry > minY && v.y - ry < maxY;
+    if (board) return true;
+    const inside = Math.abs(v.x) + rx < 0.97 && v.y + ry < 0.9 && v.y - ry > -0.95;
+    const outside = Math.abs(v.x) - rx > 1.02 || v.y - ry > 1.02 || v.y + ry < -1.02;
+    return wantInside ? !inside : !(inside || outside);
   };
+  return test;
 }

@@ -159,7 +159,7 @@ export function makeCore(theme) {
   const g = new THREE.Group();
   const owned = [];
   const own = (m) => (owned.push(m), m);
-  const marble = theme.style === 'void' || theme.style === 'crystal' ? '#5a5478' : theme.style === 'dunes' ? '#e8d2a6' : theme.style === 'frost' ? '#dfe8f6' : '#d9d3c4';
+  const marble = theme.style === 'void' || theme.style === 'crystal' ? '#5a5478' : theme.style === 'dunes' ? '#d9bf8f' : theme.style === 'frost' ? '#b9c6e0' : '#c9c2b0';
   const marble2 = new THREE.Color(marble).offsetHSL(0, 0, -0.12);
   const env = own(envMaterial({ roughness: 0.7 }));
   const runeHex = '#' + coreCol.getHexString();
@@ -169,12 +169,12 @@ export function makeCore(theme) {
     [at(new THREE.CylinderGeometry(0.62, 0.72, 0.16, 8), 0, 0.18, 0), marble],
     [at(new THREE.CylinderGeometry(0.38, 0.5, 0.22, 8), 0, 0.37, 0), marble2],
     [at(new THREE.CylinderGeometry(0.42, 0.38, 0.06, 8), 0, 0.51, 0), marble],
-    [at(new THREE.RingGeometry(0.5, 0.58, 32), 0, 0.262, 0, -Math.PI / 2), runeHex, 2.4],
-    [at(new THREE.RingGeometry(0.26, 0.32, 24), 0, 0.545, 0, -Math.PI / 2), runeHex, 2.6],
+    [at(new THREE.RingGeometry(0.5, 0.58, 32), 0, 0.262, 0, -Math.PI / 2), runeHex, 1.6],
+    [at(new THREE.RingGeometry(0.26, 0.32, 24), 0, 0.545, 0, -Math.PI / 2), runeHex, 1.8],
   ];
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    parts.push([at(new THREE.BoxGeometry(0.1, 0.05, 0.014), Math.cos(a) * 0.69, 0.18, Math.sin(a) * 0.69, 0, -a + Math.PI / 2, 0), runeHex, 2.2]);
+    parts.push([at(new THREE.BoxGeometry(0.1, 0.05, 0.014), Math.cos(a) * 0.69, 0.18, Math.sin(a) * 0.69, 0, -a + Math.PI / 2, 0), runeHex, 1.5]);
   }
   // four pylons with floating mini crystals
   for (let i = 0; i < 4; i++) {
@@ -183,7 +183,7 @@ export function makeCore(theme) {
     const z = Math.sin(a) * 0.78;
     parts.push([at(new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6), x, 0.3, z), marble]);
     parts.push([at(new THREE.CylinderGeometry(0.075, 0.06, 0.05, 6), x, 0.57, z), marble2]);
-    parts.push([at(new THREE.OctahedronGeometry(0.06, 0), x, 0.72, z, 0, 0, 0, [1, 1.6, 1]), runeHex, { glow: 2.4, bob: 0.04 }]);
+    parts.push([at(new THREE.OctahedronGeometry(0.06, 0), x, 0.72, z, 0, 0, 0, [1, 1.6, 1]), runeHex, { glow: 1.5, bob: 0.04 }]);
   }
   const ped = new THREE.Mesh(compose(parts), env);
   ped.castShadow = true;
@@ -191,7 +191,7 @@ export function makeCore(theme) {
   g.add(ped);
 
   // main crystal
-  const crystalMat = own(new THREE.MeshStandardMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 2.2, roughness: 0.25, metalness: 0.1, flatShading: true }));
+  const crystalMat = own(new THREE.MeshStandardMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 1.3, roughness: 0.25, metalness: 0.1, flatShading: true }));
   const crystal = new THREE.Group();
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), crystalMat);
   gem.scale.set(1, 1.7, 1);
@@ -240,7 +240,7 @@ export function makeCore(theme) {
   }
 
   // halo rings
-  const haloMat = own(new THREE.MeshStandardMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 2, roughness: 0.4, transparent: true, opacity: 0.9 }));
+  const haloMat = own(new THREE.MeshStandardMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 1.3, roughness: 0.4, transparent: true, opacity: 0.9 }));
   const halo1 = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.022, 6, 40), haloMat);
   const halo2 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.016, 6, 40), haloMat);
   g.add(halo1, halo2);
@@ -258,7 +258,7 @@ export function makeCore(theme) {
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 4.5, 16, 1, true), shaftMat);
   shaft.position.y = 0.55 + 2.25;
   g.add(shaft);
-  const light = new THREE.PointLight(coreCol, 4, 5.5, 1.6);
+  const light = new THREE.PointLight(coreCol, 2, 4.5, 1.8);
   light.position.y = 1.3;
   g.add(light);
   // shockwave ring for leaks
@@ -298,7 +298,7 @@ export function makeCore(theme) {
     tmp.copy(healthCol).lerp(red, pulse * 0.85);
     crystalMat.color.copy(tmp);
     crystalMat.emissive.copy(tmp);
-    crystalMat.emissiveIntensity = 2.2 * dim + pulse * 2.5;
+    crystalMat.emissiveIntensity = 1.25 * dim + pulse * 2.2;
     haloMat.color.copy(tmp);
     haloMat.emissive.copy(tmp);
     haloMat.opacity = 0.35 + 0.6 * hp;
@@ -306,7 +306,7 @@ export function makeCore(theme) {
     shaftMat.uniforms.uStrength.value = 0.07 + 0.16 * hp + pulse * 0.35;
     shaftMat.uniforms.uTime.value = t;
     light.color.copy(tmp);
-    light.intensity = (1.2 + 1.6 * hp) * flicker + pulse * 5;
+    light.intensity = (0.8 + 1.2 * hp) * flicker + pulse * 4;
     crackStages[0].visible = hp < 0.75;
     crackStages[1].visible = hp < 0.5;
     crackStages[2].visible = hp < 0.25;
@@ -361,23 +361,25 @@ export function makeNodes(nodes, theme, game) {
   const own = (m) => (owned.push(m), m);
   const env = own(envMaterial({ roughness: 0.6 }));
   const plateParts = [];
+  const slate = theme.style === 'frost' ? '#3a4470' : theme.style === 'dunes' ? '#6a3a24' : '#2a2238';
   for (const [x, z] of nodes) {
     const cx = x + 0.5;
     const cz = z + 0.5;
-    plateParts.push([at(new THREE.RingGeometry(0.38, 0.47, 8), cx, 0.012, cz, -Math.PI / 2, 0, Math.PI / 8), accent, 2.2]);
-    plateParts.push([at(new THREE.RingGeometry(0.2, 0.24, 8), cx, 0.014, cz, -Math.PI / 2, 0, 0), accent, 1.8]);
+    plateParts.push([at(new THREE.CylinderGeometry(0.47, 0.49, 0.03, 8), cx, 0.012, cz, 0, Math.PI / 8, 0), slate]);
+    plateParts.push([at(new THREE.RingGeometry(0.36, 0.44, 8), cx, 0.03, cz, -Math.PI / 2, 0, Math.PI / 8), accent, 1.5]);
+    plateParts.push([at(new THREE.RingGeometry(0.17, 0.21, 8), cx, 0.03, cz, -Math.PI / 2, 0, 0), accent, 1.3]);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      plateParts.push([at(new THREE.OctahedronGeometry(0.05, 0), cx + Math.cos(a) * 0.43, 0.02, cz + Math.sin(a) * 0.43, 0, 0, 0, [1, 0.4, 1]), accent, 2.4]);
-      plateParts.push([at(new THREE.BoxGeometry(0.12, 0.01, 0.025), cx + Math.cos(a) * 0.31, 0.014, cz + Math.sin(a) * 0.31, 0, -a, 0), accent, 1.8]);
+      plateParts.push([at(new THREE.OctahedronGeometry(0.055, 0), cx + Math.cos(a) * 0.4, 0.04, cz + Math.sin(a) * 0.4, 0, 0, 0, [1, 0.5, 1]), accent, 1.8]);
+      plateParts.push([at(new THREE.BoxGeometry(0.11, 0.01, 0.025), cx + Math.cos(a) * 0.28, 0.031, cz + Math.sin(a) * 0.28, 0, -a, 0), accent, 1.3]);
     }
   }
   const plates = new THREE.Mesh(compose(plateParts), env);
   plates.receiveShadow = true;
   g.add(plates);
 
-  const gemMat = own(new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 2.6, roughness: 0.3, flatShading: true }));
-  const gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.1, 0), gemMat, nodes.length);
+  const gemMat = own(new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.3, roughness: 0.3, flatShading: true }));
+  const gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.13, 0), gemMat, nodes.length);
   gems.frustumCulled = false;
   g.add(gems);
   const beamMat = own(shaftMaterial(accent, 0.22));
@@ -397,7 +399,7 @@ export function makeNodes(nodes, theme, game) {
   const s = new THREE.Vector3();
   g.userData.update = (dt, t) => {
     beamMat.uniforms.uTime.value = t;
-    gemMat.emissiveIntensity = 2.3 + Math.sin(t * 3) * 0.5;
+    gemMat.emissiveIntensity = 1.2 + Math.sin(t * 3) * 0.35;
     for (let i = 0; i < nodes.length; i++) {
       const [x, z] = nodes[i];
       const occupied = !!game.grid.getOccupant(x, z);
@@ -405,7 +407,7 @@ export function makeNodes(nodes, theme, game) {
       const k = vis[i];
       e.set(0, t * 1.5 + i, 0);
       q.setFromEuler(e);
-      p.set(x + 0.5, 0.5 + Math.sin(t * 2 + i * 1.7) * 0.07, z + 0.5);
+      p.set(x + 0.5, 0.62 + Math.sin(t * 2 + i * 1.7) * 0.07, z + 0.5);
       s.set(k, 1.7 * k, k);
       m4.compose(p, q, s);
       gems.setMatrixAt(i, m4);

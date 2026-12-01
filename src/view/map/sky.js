@@ -114,9 +114,9 @@ export function buildSky(theme) {
         #ifdef USE_AURORA
         {
           float az = atan(d.x, d.z);
-          float centre = uHorizonY + 0.2 + 0.07 * sin(az * 3.0 + uTime * 0.12) + 0.04 * sin(az * 7.0 - uTime * 0.09);
+          float centre = uHorizonY - 0.16 + 0.06 * sin(az * 3.0 + uTime * 0.12) + 0.035 * sin(az * 7.0 - uTime * 0.09);
           float dist = d.y - centre;
-          float curtain = smoothstep(-0.03, 0.0, dist) * exp(-max(dist, 0.0) * 7.0);
+          float curtain = smoothstep(-0.025, 0.0, dist) * exp(-max(dist, 0.0) * 5.0);
           float rays = 0.55 + 0.45 * sin(az * 38.0 + sin(az * 9.0 + uTime * 0.35) * 3.0);
           float sector = smoothstep(-0.2, 0.5, -d.z);
           float shimmer = 0.75 + 0.25 * sin(uTime * 0.6 + az * 2.0);

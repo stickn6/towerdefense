@@ -23,9 +23,12 @@ export function buildScenery(theme, rng, w, h) {
 
   const occludes = makeBoardOcclusionTest(w, h);
   /** pick a position around the map that does not cover the board in the default view */
-  const place = (rMin, rMax, yMin, yMax, size = 2) => {
+  let placed = 0;
+  const place = (rMin, rMax, yMin, yMax, size = 2, cyOff = -size * 0.5) => {
     let best = null;
-    for (let tries = 0; tries < 24; tries++) {
+    // the first few pieces must be visible from the default camera (framing the board)
+    const wantInside = placed++ < 5;
+    for (let tries = 0; tries < (wantInside ? 80 : 30); tries++) {
       const a = rng.next() * Math.PI * 2;
       const r = span * rng.range(rMin, rMax);
       const x = cx + Math.cos(a) * r;
@@ -33,9 +36,20 @@ export function buildScenery(theme, rng, w, h) {
       const south = Math.max(0, Math.sin(a));
       const y = rng.range(yMin, yMax) - south * span * 0.45 - (r / span) * 2;
       best = [x, y, z];
-      if (!occludes(x, y - size * 0.5, z, size)) return best;
+      if (!occludes(x, y + cyOff, z, size, wantInside && tries < 70)) return best;
     }
     return [best[0], best[1] - 30, best[2]];
+  };
+
+  /** place a big landmark: try candidate spots (relative to the map centre / span) until one frames well */
+  const landmark = (cands, radius) => {
+    for (const [ox, y, oz] of cands) {
+      const x = cx + ox * span;
+      const z = cz + oz * span;
+      if (!occludes(x, y, z, radius)) return [x, y, z];
+    }
+    const [ox, y, oz] = cands[cands.length - 1];
+    return [cx + ox * span, y - 20, cz + oz * span];
   };
 
   const decorVariants = (names) => names.map((n) => keep(DecorBuilders[n](theme, rng)));
@@ -112,7 +126,7 @@ export function buildScenery(theme, rng, w, h) {
           }
         });
       }
-      const [x, y, z] = place(0.95, 2.6, -6, 1.5, r * 1.8);
+      const [x, y, z] = place(1.15, 2.8, -6, 1.5, r * 1.8);
       addIslet(spec, x, y, z);
     }
     // landmark piece far away
@@ -124,7 +138,17 @@ export function buildScenery(theme, rng, w, h) {
       parts.push([at(new THREE.CylinderGeometry(base * 1.1, base * 0.8, 1.2, 8), 0, -0.6, 0), theme.grass, { bob: 0.2 }]);
       parts.push([at(new THREE.ConeGeometry(base * 0.8, base * 1.6, 8), 0, -1.2 - base * 0.8, 0, Math.PI), strata[1], { bob: 0.2 }]);
       const geo = keep(compose(parts));
-      batch.add(geo, trs(cx - span * 1.6, -10, cz - span * 2.4, 0.3, 1), { phase: 1 });
+      const [lx, ly, lz] = landmark(
+        [
+          [-1.1, -12, -2.6],
+          [-1.4, -16, -2.4],
+          [1.2, -14, -2.6],
+          [-1.6, -8, -1.8],
+          [0, -26, -3.2],
+        ],
+        9,
+      );
+      batch.add(geo, trs(lx, ly, lz, 0.3, 1), { phase: 1 });
     } else if (snow) {
       const parts = [];
       for (let k = 0; k < 4; k++) {
@@ -137,14 +161,24 @@ export function buildScenery(theme, rng, w, h) {
       parts.push([at(new THREE.CylinderGeometry(16, 10, 2, 9), 0, -1, 0), '#e6eef9', { bob: 0.15 }]);
       parts.push([at(new THREE.ConeGeometry(10, 16, 9), 0, -10, 0, Math.PI), '#5f8fcc', { glow: 0.12, bob: 0.15 }]);
       const geo = keep(compose(parts));
-      batch.add(geo, trs(cx + span * 1.2, -14, cz - span * 2.6, -0.4, 1), { phase: 2 });
+      const [lx, ly, lz] = landmark(
+        [
+          [1.0, -20, -3.0],
+          [1.3, -24, -2.8],
+          [-1.1, -20, -3.0],
+          [0.6, -30, -3.4],
+        ],
+        14,
+      );
+      batch.add(geo, trs(lx, ly, lz, -0.4, 0.7), { phase: 2 });
     }
   } else if (kind === 'spires') {
     // giant crystal spires rising from the abyss
     for (let i = 0; i < 14; i++) {
-      const [x, y, z] = place(1.0, 2.8, -14, -6, 3);
-      const hgt = rng.range(8, 22);
-      const r = rng.range(0.8, 2.2);
+      const hgt = rng.range(9, 24);
+      const r = rng.range(0.7, 1.8);
+      // the spire is lifted so that its tip pokes up to y; test the visible upper part only
+      const [x, y, z] = place(1.7, 3.6, -8, 0, hgt * 0.3, -hgt * 0.25);
       const col = rng.chance(0.55) ? theme.foliage : theme.foliage2;
       const parts = [];
       const main = new THREE.LatheGeometry(
@@ -160,9 +194,8 @@ export function buildScenery(theme, rng, w, h) {
         side.rotateY(a);
         parts.push([at(side, Math.cos(a) * r * 0.6, hgt * rng.range(0.05, 0.3), Math.sin(a) * r * 0.6), rng.chance(0.5) ? theme.foliage2 : theme.foliage, { glow: 0.9 }]);
       }
-      parts.push([warp(at(new THREE.DodecahedronGeometry(r * 1.8, 0), 0, 0, 0, 0, 0, 0, [1, 0.6, 1]), 0.15, i), theme.cliffDark]);
       const geo = keep(compose(parts));
-      batch.add(geo, trs(x, y - hgt * 0.35, z, rng.next() * 6, 1, rng.range(-0.12, 0.12), rng.range(-0.12, 0.12)), { phase: rng.next() * 6 });
+      batch.add(geo, trs(x, y - hgt, z, rng.next() * 6, 1, rng.range(-0.12, 0.12), rng.range(-0.12, 0.12)), { phase: rng.next() * 6 });
     }
     const decor = decorVariants(['crystalCluster', 'crystal', 'glowshroom', 'geode']);
     for (let i = 0; i < 8; i++) {
@@ -173,7 +206,7 @@ export function buildScenery(theme, rng, w, h) {
           parts.push([at(new THREE.ConeGeometry(rr * 0.12, rr * 0.9, 5), Math.cos(a) * rr * 0.7, -rr * 0.8, Math.sin(a) * rr * 0.7, Math.PI), rng.chance(0.5) ? theme.foliage : theme.foliage2, { glow: 1.3, bob: b }]);
         }
       });
-      const [x, y, z] = place(0.95, 2.4, -5, 1, r * 1.8);
+      const [x, y, z] = place(1.15, 2.6, -5, 1, r * 1.8);
       addIslet(spec, x, y, z);
     }
   } else if (kind === 'debris') {
@@ -208,18 +241,28 @@ export function buildScenery(theme, rng, w, h) {
       const spec = islet(theme.grass, [theme.cliff, strata[1] || theme.cliffDark, theme.cliffDark], r, 0.3, decor, (parts, rr, b) => {
         parts.push([at(new THREE.TorusGeometry(rr * 1.02, 0.03, 3, 16), 0, -0.02, 0, Math.PI / 2), theme.accent, { glow: 2, bob: b }]);
       });
-      const [x, y, z] = place(0.95, 2.3, -5, 1, r * 1.8);
+      const [x, y, z] = place(1.15, 2.6, -5, 1, r * 1.8);
       addIslet(spec, x, y, z);
     }
     // ringed planet in the backdrop
     const planet = keep(
       compose([
-        [new THREE.IcosahedronGeometry(14, 2), '#3a1f7a', { glow: 0.25 }],
+        [new THREE.IcosahedronGeometry(14, 2), '#4a2a9a', { glow: 0.45 }],
         [at(new THREE.TorusGeometry(24, 1.2, 2, 48), 0, 0, 0, Math.PI / 2 - 0.25, 0, 0.2, [1, 1, 0.15]), '#ff7ae0', { glow: 0.8 }],
         [at(new THREE.TorusGeometry(20, 0.6, 2, 48), 0, 0, 0, Math.PI / 2 - 0.25, 0, 0.2, [1, 1, 0.15]), '#7a8aff', { glow: 0.8 }],
       ]),
     );
-    batch.add(planet, trs(cx - span * 2.2, -38, cz - span * 3.4, 0.4, 1), { phase: 0 });
+    const [px, py, pz] = landmark(
+      [
+        [-1.2, -30, -3.3],
+        [-1.5, -36, -3.0],
+        [1.3, -32, -3.3],
+        [-0.9, -44, -3.6],
+        [0.2, -50, -3.8],
+      ],
+      22,
+    );
+    batch.add(planet, trs(px, py, pz, 0.4, 1), { phase: 0 });
   }
 
   const geo = batch.build();
