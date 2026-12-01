@@ -1,0 +1,317 @@
+/**
+ * TOWER ROSTER. See ARCHITECTURE.md "Tower definition".
+ * Level progression: tiers[0] (build) -> tiers[1] -> tiers[2] -> branches.a | branches.b
+ * Each tier's `stats` is a COMPLETE stat block for that tier; branch stats are merged over tier 3.
+ * `behavior` names a TowerBehaviors entry (src/content/towers/*). Unknown behaviours fall back to 'projectile'.
+ */
+export const TOWERS = {
+  ballista: {
+    id: 'ballista',
+    name: 'Ballista',
+    role: 'Fast single-target. Hits air.',
+    desc: 'A sturdy bolt-thrower. Reliable, cheap and able to shoot down flyers.',
+    icon: '🏹',
+    color: '#c8a165',
+    behavior: 'projectile',
+    damageType: 'physical',
+    targets: { ground: true, air: true },
+    muzzleHeight: 0.95,
+    hotkey: '1',
+    visual: { projectile: { model: 'arrow', color: '#f0e0b0', size: 1 } },
+    tiers: [
+      { cost: 70, name: 'Ballista', stats: { damage: 9, range: 3.2, rate: 1.4, projectileSpeed: 16 } },
+      { cost: 65, name: 'Heavy Ballista', stats: { damage: 15, range: 3.4, rate: 1.5, projectileSpeed: 17 } },
+      { cost: 110, name: 'Siege Ballista', stats: { damage: 24, range: 3.7, rate: 1.6, projectileSpeed: 18 } },
+    ],
+    branches: {
+      a: { name: 'Repeater', desc: 'Volleys bolts at three targets at once.', cost: 230, stats: { damage: 26, range: 3.8, rate: 2.0, multishot: 3, projectileSpeed: 20 } },
+      b: { name: 'Marksman', desc: 'Extreme range. 30% chance to crit for x3 and pierces armor.', cost: 250, stats: { damage: 58, range: 5.0, rate: 1.15, crit: 0.3, critMul: 3, armorPierce: 0.4, projectileSpeed: 26 } },
+    },
+  },
+
+  cannon: {
+    id: 'cannon',
+    name: 'Cannon',
+    role: 'Splash damage. Ground only.',
+    desc: 'Lobs explosive shells that damage everything in the blast.',
+    icon: '💣',
+    color: '#6b6f7a',
+    behavior: 'projectile',
+    damageType: 'physical',
+    targets: { ground: true, air: false },
+    muzzleHeight: 0.8,
+    hotkey: '2',
+    visual: { projectile: { model: 'shell', color: '#333333', size: 1 } },
+    tiers: [
+      { cost: 100, name: 'Cannon', stats: { damage: 20, range: 2.8, rate: 0.6, splash: 1.0, projectile: 'arc', projectileSpeed: 7 } },
+      { cost: 90, name: 'Heavy Cannon', stats: { damage: 34, range: 3.0, rate: 0.62, splash: 1.1, projectile: 'arc', projectileSpeed: 7 } },
+      { cost: 150, name: 'Bombard', stats: { damage: 55, range: 3.2, rate: 0.65, splash: 1.25, projectile: 'arc', projectileSpeed: 7.5 } },
+    ],
+    branches: {
+      a: { name: 'Cluster Bombard', desc: 'Shells burst into 5 bomblets that scatter around the impact.', cost: 280, stats: { damage: 70, range: 3.4, rate: 0.65, splash: 1.3, projectile: 'arc', projectileSpeed: 7.5, cluster: 5, clusterDamage: 22 } },
+      b: { name: 'Shrapnel Howitzer', desc: 'Shrapnel shreds armor (-30%) of everything hit.', cost: 260, stats: { damage: 80, range: 3.6, rate: 0.6, splash: 1.4, projectile: 'arc', projectileSpeed: 7.5, statuses: [{ id: 'shred', amount: 0.3, duration: 5 }] } },
+    },
+  },
+
+  frost: {
+    id: 'frost',
+    name: 'Frost Spire',
+    role: 'Slows enemies. Hits air.',
+    desc: 'Fires shards of rime that chill and slow everything they touch.',
+    icon: '❄️',
+    color: '#8fe3ff',
+    behavior: 'projectile',
+    damageType: 'ice',
+    targets: { ground: true, air: true },
+    muzzleHeight: 1.1,
+    hotkey: '3',
+    visual: { projectile: { model: 'shard', color: '#aef0ff', size: 1 } },
+    tiers: [
+      { cost: 90, name: 'Frost Spire', stats: { damage: 4, range: 2.8, rate: 1.0, splash: 0.6, statuses: [{ id: 'slow', power: 0.3, duration: 1.6 }] } },
+      { cost: 80, name: 'Rime Spire', stats: { damage: 7, range: 3.0, rate: 1.05, splash: 0.7, statuses: [{ id: 'slow', power: 0.38, duration: 1.8 }] } },
+      { cost: 120, name: 'Glacier Spire', stats: { damage: 11, range: 3.2, rate: 1.1, splash: 0.8, statuses: [{ id: 'slow', power: 0.45, duration: 2 }] } },
+    ],
+    branches: {
+      a: { name: 'Glacial Prison', desc: '15% chance to freeze enemies solid for 1.5s. Frozen enemies take +25% physical damage.', cost: 240, stats: { damage: 18, range: 3.4, rate: 1.1, splash: 0.9, statuses: [{ id: 'slow', power: 0.5, duration: 2 }, { id: 'freeze', duration: 1.5, chance: 0.15 }] } },
+      b: { name: 'Blizzard Obelisk', desc: 'A permanent blizzard slows and damages all enemies in range.', cost: 260, stats: { damage: 0, dps: 14, range: 2.8, rate: 2, aura: true, statuses: [{ id: 'slow', power: 0.55, duration: 0.6 }] } },
+    },
+  },
+
+  tesla: {
+    id: 'tesla',
+    name: 'Tesla Coil',
+    role: 'Chain lightning. Hits air.',
+    desc: 'Lightning arcs between up to 3 nearby enemies.',
+    icon: '⚡',
+    color: '#ffe95c',
+    behavior: 'chain',
+    damageType: 'lightning',
+    targets: { ground: true, air: true },
+    muzzleHeight: 1.35,
+    hotkey: '4',
+    tiers: [
+      { cost: 140, name: 'Tesla Coil', stats: { damage: 16, range: 2.6, rate: 0.9, chains: 3, chainRange: 1.6, chainFalloff: 0.8 } },
+      { cost: 120, name: 'Dynamo Coil', stats: { damage: 26, range: 2.8, rate: 0.95, chains: 4, chainRange: 1.7, chainFalloff: 0.8 } },
+      { cost: 180, name: 'Storm Coil', stats: { damage: 40, range: 3.0, rate: 1.0, chains: 5, chainRange: 1.8, chainFalloff: 0.82 } },
+    ],
+    branches: {
+      a: { name: 'Storm Conductor', desc: 'Arcs leap between up to 9 enemies with no damage falloff.', cost: 320, stats: { damage: 48, range: 3.2, rate: 1.05, chains: 9, chainRange: 2.0, chainFalloff: 1.0 } },
+      b: { name: 'Overcharger', desc: 'Massive bolts that stun the first target for 0.8s.', cost: 300, stats: { damage: 120, range: 3.2, rate: 0.7, chains: 4, chainRange: 1.8, chainFalloff: 0.7, statuses: [{ id: 'stun', duration: 0.8 }] } },
+    },
+  },
+
+  flame: {
+    id: 'flame',
+    name: 'Flame Brazier',
+    role: 'Short-range fire stream. Burns.',
+    desc: 'Sprays a cone of fire that sets enemies ablaze.',
+    icon: '🔥',
+    color: '#ff7a2e',
+    behavior: 'flame',
+    damageType: 'fire',
+    targets: { ground: true, air: false },
+    muzzleHeight: 0.8,
+    hotkey: '5',
+    tiers: [
+      { cost: 120, name: 'Flame Brazier', stats: { dps: 22, range: 2.1, cone: 0.7, rate: 1, statuses: [{ id: 'burn', dps: 6, duration: 2.5 }] } },
+      { cost: 110, name: 'Fire Pit', stats: { dps: 36, range: 2.2, cone: 0.75, rate: 1, statuses: [{ id: 'burn', dps: 10, duration: 2.5 }] } },
+      { cost: 160, name: 'Blaze Furnace', stats: { dps: 55, range: 2.4, cone: 0.8, rate: 1, statuses: [{ id: 'burn', dps: 16, duration: 3 }] } },
+    ],
+    branches: {
+      a: { name: 'Inferno Core', desc: 'Burning enemies that die explode, igniting others nearby.', cost: 290, stats: { dps: 80, range: 2.5, cone: 0.85, rate: 1, statuses: [{ id: 'burn', dps: 24, duration: 3.5 }], burnExplode: 40 } },
+      b: { name: "Dragon's Maw", desc: 'Long, wide fire breath that leaves burning ground.', cost: 300, stats: { dps: 70, range: 3.3, cone: 1.1, rate: 1, statuses: [{ id: 'burn', dps: 20, duration: 3 }], groundFire: 18 } },
+    },
+  },
+
+  mortar: {
+    id: 'mortar',
+    name: 'Mortar',
+    role: 'Huge range artillery. Big splash. Ground only.',
+    desc: 'Long-range siege mortar. Cannot hit enemies too close to it.',
+    icon: '🎯',
+    color: '#8d6e63',
+    behavior: 'projectile',
+    damageType: 'physical',
+    targets: { ground: true, air: false },
+    muzzleHeight: 0.7,
+    hotkey: '6',
+    visual: { projectile: { model: 'shell', color: '#4a3b30', size: 1.4 } },
+    tiers: [
+      { cost: 160, name: 'Mortar', stats: { damage: 45, range: 5.5, minRange: 1.5, rate: 0.35, splash: 1.5, projectile: 'arc', projectileSpeed: 5 } },
+      { cost: 140, name: 'Siege Mortar', stats: { damage: 75, range: 6.0, minRange: 1.5, rate: 0.36, splash: 1.6, projectile: 'arc', projectileSpeed: 5.2 } },
+      { cost: 210, name: 'Great Mortar', stats: { damage: 115, range: 6.5, minRange: 1.5, rate: 0.38, splash: 1.75, projectile: 'arc', projectileSpeed: 5.5 } },
+    ],
+    branches: {
+      a: { name: 'Napalm Mortar', desc: 'Shells leave a pool of burning napalm.', cost: 330, stats: { damage: 130, range: 6.8, minRange: 1.5, rate: 0.38, splash: 1.8, projectile: 'arc', projectileSpeed: 5.5, napalm: 30, napalmDuration: 4 } },
+      b: { name: 'Earthshaker', desc: 'Impacts stun everything caught in the blast.', cost: 340, stats: { damage: 160, range: 7.0, minRange: 1.5, rate: 0.36, splash: 1.9, projectile: 'arc', projectileSpeed: 5.5, statuses: [{ id: 'stun', duration: 1.0 }] } },
+    },
+  },
+
+  prism: {
+    id: 'prism',
+    name: 'Prism Lens',
+    role: 'Beam that ramps up on one target. Hits air.',
+    desc: 'Focuses sunlight into a beam whose damage grows the longer it stays on a target.',
+    icon: '🔆',
+    color: '#c77dff',
+    behavior: 'beam',
+    damageType: 'arcane',
+    targets: { ground: true, air: true },
+    muzzleHeight: 1.3,
+    hotkey: '7',
+    tiers: [
+      { cost: 180, name: 'Prism Lens', stats: { dps: 18, range: 2.8, rate: 1, rampMax: 3, rampTime: 3 } },
+      { cost: 150, name: 'Focused Prism', stats: { dps: 28, range: 3.0, rate: 1, rampMax: 3.5, rampTime: 3 } },
+      { cost: 220, name: 'Sunforge Prism', stats: { dps: 42, range: 3.2, rate: 1, rampMax: 4, rampTime: 3 } },
+    ],
+    branches: {
+      a: { name: 'Refractor', desc: 'Splits into three beams hitting different enemies.', cost: 340, stats: { dps: 48, range: 3.3, rate: 1, rampMax: 3, rampTime: 2.5, beams: 3 } },
+      b: { name: 'Solar Lance', desc: 'A single beam that ramps up to x8 damage.', cost: 360, stats: { dps: 60, range: 3.6, rate: 1, rampMax: 8, rampTime: 4 } },
+    },
+  },
+
+  venom: {
+    id: 'venom',
+    name: 'Venom Hive',
+    role: 'Stacking poison. Hits air.',
+    desc: 'Spits globs of venom. Poison stacks up to 5 times.',
+    icon: '🧪',
+    color: '#8cff5a',
+    behavior: 'projectile',
+    damageType: 'poison',
+    targets: { ground: true, air: true },
+    muzzleHeight: 0.9,
+    hotkey: '8',
+    visual: { projectile: { model: 'glob', color: '#8cff5a', size: 1 } },
+    tiers: [
+      { cost: 110, name: 'Venom Hive', stats: { damage: 3, range: 2.9, rate: 1.1, statuses: [{ id: 'poison', dps: 4, duration: 4, maxStacks: 5 }] } },
+      { cost: 100, name: 'Toxic Hive', stats: { damage: 5, range: 3.0, rate: 1.15, statuses: [{ id: 'poison', dps: 6.5, duration: 4, maxStacks: 5 }] } },
+      { cost: 140, name: 'Plague Hive', stats: { damage: 8, range: 3.2, rate: 1.2, statuses: [{ id: 'poison', dps: 10, duration: 4.5, maxStacks: 6 }] } },
+    ],
+    branches: {
+      a: { name: 'Plague Pit', desc: 'Poisoned enemies that die spread their poison to nearby enemies.', cost: 260, stats: { damage: 10, range: 3.3, rate: 1.25, statuses: [{ id: 'poison', dps: 14, duration: 5, maxStacks: 7 }], plagueSpread: 1.8 } },
+      b: { name: 'Acid Sprayer', desc: 'Acid melts armor (-35%) and makes enemies take +15% damage.', cost: 270, stats: { damage: 12, range: 3.3, rate: 1.3, splash: 0.7, statuses: [{ id: 'poison', dps: 11, duration: 4, maxStacks: 6 }, { id: 'shred', amount: 0.35, duration: 4 }, { id: 'vulnerable', amount: 0.15, duration: 4 }] } },
+    },
+  },
+
+  mine: {
+    id: 'mine',
+    name: 'Aether Mine',
+    role: 'Economy. Generates gold.',
+    desc: 'Extracts aether crystals: earns gold every wave. Does not attack.',
+    icon: '💰',
+    color: '#ffd54f',
+    behavior: 'economy',
+    damageType: 'physical',
+    targets: { ground: false, air: false },
+    muzzleHeight: 0.6,
+    hotkey: '9',
+    limit: 4,
+    tiers: [
+      { cost: 150, name: 'Aether Mine', stats: { income: 25, range: 0 } },
+      { cost: 150, name: 'Deep Mine', stats: { income: 45, range: 0 } },
+      { cost: 200, name: 'Crystal Quarry', stats: { income: 70, range: 0 } },
+    ],
+    branches: {
+      a: { name: 'Treasury', desc: 'Also pays 4% interest on banked gold each wave.', cost: 300, stats: { income: 80, interest: 0.04, range: 0 } },
+      b: { name: 'Prospector', desc: 'Enemies killed within range drop +3 gold.', cost: 280, stats: { income: 70, range: 3.0, killBonus: 3 } },
+    },
+  },
+
+  beacon: {
+    id: 'beacon',
+    name: 'Arcane Beacon',
+    role: 'Support. Buffs nearby towers, reveals stealth.',
+    desc: 'Empowers towers in range and reveals invisible enemies.',
+    icon: '🔮',
+    color: '#7c4dff',
+    behavior: 'support',
+    damageType: 'arcane',
+    targets: { ground: true, air: true },
+    muzzleHeight: 1.4,
+    hotkey: '0',
+    tiers: [
+      { cost: 130, name: 'Arcane Beacon', stats: { range: 2.2, buffDamage: 0.12, buffRate: 0.05, reveal: true } },
+      { cost: 120, name: 'Mystic Beacon', stats: { range: 2.4, buffDamage: 0.18, buffRate: 0.08, reveal: true } },
+      { cost: 170, name: 'Astral Beacon', stats: { range: 2.6, buffDamage: 0.25, buffRate: 0.1, reveal: true } },
+    ],
+    branches: {
+      a: { name: 'War Banner', desc: 'Towers in range deal +40% damage and fire 15% faster.', cost: 300, stats: { range: 2.8, buffDamage: 0.4, buffRate: 0.15, reveal: true } },
+      b: { name: "Seer's Eye", desc: '+20% range and +10% crit to towers; enemies in range take +15% damage.', cost: 300, stats: { range: 3.2, buffDamage: 0.2, buffRate: 0.08, buffRange: 0.2, buffCrit: 0.1, reveal: true, vulnerable: 0.15 } },
+    },
+  },
+
+  railgun: {
+    id: 'railgun',
+    name: 'Railgun',
+    role: 'Extreme range sniper. Pierces a line. Hits air.',
+    desc: 'Charges a magnetic slug that pierces everything in a line.',
+    icon: '🔫',
+    color: '#4dd0e1',
+    behavior: 'rail',
+    damageType: 'physical',
+    targets: { ground: true, air: true },
+    muzzleHeight: 1.0,
+    hotkey: '-',
+    defaultTargeting: 'strong',
+    tiers: [
+      { cost: 220, name: 'Railgun', stats: { damage: 120, range: 6.5, rate: 0.3, armorPierce: 0.5, pierceLine: true } },
+      { cost: 190, name: 'Coilgun', stats: { damage: 200, range: 7.0, rate: 0.32, armorPierce: 0.6, pierceLine: true } },
+      { cost: 260, name: 'Mass Driver', stats: { damage: 320, range: 7.5, rate: 0.34, armorPierce: 0.7, pierceLine: true } },
+    ],
+    branches: {
+      a: { name: 'Annihilator', desc: 'Instantly destroys non-boss enemies below 20% health.', cost: 400, stats: { damage: 520, range: 8.0, rate: 0.34, armorPierce: 0.8, pierceLine: true, execute: 0.2 } },
+      b: { name: 'Gauss Array', desc: 'Fires three times as fast with lighter slugs.', cost: 380, stats: { damage: 210, range: 7.5, rate: 1.0, armorPierce: 0.7, pierceLine: true } },
+    },
+  },
+
+  vortex: {
+    id: 'vortex',
+    name: 'Gravity Well',
+    role: 'Pulls enemies back & slows. Ground only.',
+    desc: 'Emits gravity pulses that drag enemies backwards along the path.',
+    icon: '🌀',
+    color: '#5c6bc0',
+    behavior: 'vortex',
+    damageType: 'arcane',
+    targets: { ground: true, air: false },
+    muzzleHeight: 1.0,
+    hotkey: '=',
+    tiers: [
+      { cost: 200, name: 'Gravity Well', stats: { damage: 10, range: 2.2, rate: 0.25, pull: 1.2, statuses: [{ id: 'slow', power: 0.3, duration: 1.5 }] } },
+      { cost: 170, name: 'Graviton Well', stats: { damage: 18, range: 2.4, rate: 0.27, pull: 1.6, statuses: [{ id: 'slow', power: 0.35, duration: 1.8 }] } },
+      { cost: 230, name: 'Event Horizon', stats: { damage: 30, range: 2.6, rate: 0.3, pull: 2.0, statuses: [{ id: 'slow', power: 0.4, duration: 2 }] } },
+    ],
+    branches: {
+      a: { name: 'Singularity', desc: 'Pulls enemies far back and crushes them for heavy damage.', cost: 360, stats: { damage: 70, range: 2.8, rate: 0.3, pull: 3.0, statuses: [{ id: 'slow', power: 0.4, duration: 2 }] } },
+      b: { name: 'Time Distorter', desc: 'Enemies in range are slowed by 60%; towers in range attack 20% faster.', cost: 340, stats: { damage: 25, range: 2.8, rate: 0.3, pull: 1.5, timeField: 0.6, buffRate: 0.2, statuses: [{ id: 'slow', power: 0.45, duration: 2 }] } },
+    },
+  },
+
+  missile: {
+    id: 'missile',
+    name: 'Skyhammer Battery',
+    role: 'Homing missiles. x2 damage vs air.',
+    desc: 'Launches homing rockets. Devastating against flyers.',
+    icon: '🚀',
+    color: '#ef5350',
+    behavior: 'projectile',
+    damageType: 'fire',
+    targets: { ground: true, air: true },
+    muzzleHeight: 0.9,
+    hotkey: 'b',
+    visual: { projectile: { model: 'missile', color: '#ff7043', size: 1, trail: true } },
+    tiers: [
+      { cost: 170, name: 'Rocket Battery', stats: { damage: 28, range: 3.6, rate: 0.55, projectile: 'missile', projectileSpeed: 9, splash: 0.6, multishot: 2, bonus: { flying: 2 } } },
+      { cost: 150, name: 'Missile Battery', stats: { damage: 42, range: 3.9, rate: 0.6, projectile: 'missile', projectileSpeed: 9.5, splash: 0.65, multishot: 2, bonus: { flying: 2 } } },
+      { cost: 220, name: 'Skyhammer Battery', stats: { damage: 62, range: 4.2, rate: 0.62, projectile: 'missile', projectileSpeed: 10, splash: 0.7, multishot: 3, bonus: { flying: 2 } } },
+    ],
+    branches: {
+      a: { name: 'Swarm Pod', desc: 'Unleashes 8 mini-missiles per salvo.', cost: 330, stats: { damage: 34, range: 4.4, rate: 0.6, projectile: 'missile', projectileSpeed: 11, splash: 0.5, multishot: 8, bonus: { flying: 2 } } },
+      b: { name: 'Doomsday Silo', desc: 'One enormous warhead with a huge blast radius.', cost: 360, stats: { damage: 380, range: 5.0, rate: 0.28, projectile: 'missile', projectileSpeed: 8, splash: 2.0, multishot: 1, bonus: { flying: 2 } } },
+    },
+  },
+};
+
+/** order shown in the build bar */
+export const TOWER_ORDER = ['ballista', 'cannon', 'frost', 'tesla', 'flame', 'mortar', 'prism', 'venom', 'mine', 'beacon', 'railgun', 'vortex', 'missile'];
