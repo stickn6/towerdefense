@@ -75,13 +75,13 @@ function waterMaterial(theme) {
         float g = wNoise(p * 11.0 + vec2(t * 0.9, -t * 0.7));
         col += uSun * smoothstep(0.9, 0.98, g) * 0.45 * (0.6 + 0.4 * sin(t * 3.0 + p.x * 4.0));
         // shoreline foam: solid band + travelling ripple line
-        float edge = 0.09 + 0.05 * wNoise(p * 6.0 + t * 0.6);
+        float edge = 0.06 + 0.035 * wNoise(p * 6.0 + t * 0.6);
         float foam = 1.0 - smoothstep(edge * 0.55, edge, vShore);
         float ph = fract(t * 0.22);
         float ring = smoothstep(0.028, 0.0, abs(vShore - (0.08 + ph * 0.3))) * (1.0 - ph) * step(0.5, wNoise(p * 5.0 + 3.0));
         col = mix(col, uFoam, clamp(max(foam * 0.85, ring * 0.4), 0.0, 1.0));
         col += uShallow * uGlow * (0.35 + 0.4 * ridge);
-        float alpha = mix(0.92, 0.97, foam);
+        float alpha = mix(0.95, 0.98, foam);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

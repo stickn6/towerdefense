@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mat } from '../materials.js';
 import { compose, at, warp } from './decor.js';
 import { envMaterial } from './envMaterial.js';
@@ -159,7 +160,7 @@ export function makeCore(theme) {
   const g = new THREE.Group();
   const owned = [];
   const own = (m) => (owned.push(m), m);
-  const marble = theme.style === 'void' || theme.style === 'crystal' ? '#5a5478' : theme.style === 'dunes' ? '#d9bf8f' : theme.style === 'frost' ? '#b9c6e0' : '#c9c2b0';
+  const marble = theme.style === 'void' || theme.style === 'crystal' ? '#5a5478' : theme.style === 'dunes' ? '#c9a676' : theme.style === 'frost' ? '#a8b6d6' : '#b3aa96';
   const marble2 = new THREE.Color(marble).offsetHSL(0, 0, -0.12);
   const env = own(envMaterial({ roughness: 0.7 }));
   const runeHex = '#' + coreCol.getHexString();
@@ -169,12 +170,12 @@ export function makeCore(theme) {
     [at(new THREE.CylinderGeometry(0.62, 0.72, 0.16, 8), 0, 0.18, 0), marble],
     [at(new THREE.CylinderGeometry(0.38, 0.5, 0.22, 8), 0, 0.37, 0), marble2],
     [at(new THREE.CylinderGeometry(0.42, 0.38, 0.06, 8), 0, 0.51, 0), marble],
-    [at(new THREE.RingGeometry(0.5, 0.58, 32), 0, 0.262, 0, -Math.PI / 2), runeHex, 1.6],
-    [at(new THREE.RingGeometry(0.26, 0.32, 24), 0, 0.545, 0, -Math.PI / 2), runeHex, 1.8],
+    [at(new THREE.RingGeometry(0.5, 0.58, 32), 0, 0.262, 0, -Math.PI / 2), runeHex, 0.9],
+    [at(new THREE.RingGeometry(0.26, 0.32, 24), 0, 0.545, 0, -Math.PI / 2), runeHex, 1.0],
   ];
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    parts.push([at(new THREE.BoxGeometry(0.1, 0.05, 0.014), Math.cos(a) * 0.69, 0.18, Math.sin(a) * 0.69, 0, -a + Math.PI / 2, 0), runeHex, 1.5]);
+    parts.push([at(new THREE.BoxGeometry(0.1, 0.05, 0.014), Math.cos(a) * 0.69, 0.18, Math.sin(a) * 0.69, 0, -a + Math.PI / 2, 0), runeHex, 0.9]);
   }
   // four pylons with floating mini crystals
   for (let i = 0; i < 4; i++) {
@@ -191,7 +192,7 @@ export function makeCore(theme) {
   g.add(ped);
 
   // main crystal
-  const crystalMat = own(new THREE.MeshStandardMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 1.3, roughness: 0.25, metalness: 0.1, flatShading: true }));
+  const crystalMat = own(new THREE.MeshStandardMaterial({ color: coreCol.clone().multiplyScalar(0.4), emissive: coreCol, emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.1, flatShading: true }));
   const crystal = new THREE.Group();
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), crystalMat);
   gem.scale.set(1, 1.7, 1);
@@ -200,47 +201,51 @@ export function makeCore(theme) {
   crystal.position.y = 1.3;
   g.add(crystal);
 
-  // cracks: thin dark plates on the octahedron faces, revealed in 3 stages
-  const crackMat = own(new THREE.MeshStandardMaterial({ color: '#160a14', emissive: '#ff3a2a', emissiveIntensity: 0, roughness: 0.6, flatShading: true }));
-  const crackStages = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
-  const crackGeo = new THREE.BoxGeometry(1, 0.012, 0.012);
+  // cracks: dark jagged lines on the octahedron faces, revealed in 3 stages (one merged mesh per stage)
+  const crackMat = own(new THREE.MeshStandardMaterial({ color: '#12060e', emissive: '#ff3a2a', emissiveIntensity: 0, roughness: 0.6, flatShading: true }));
+  const crackParts = [[], [], []];
   const faceNormals = [];
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) faceNormals.push(new THREE.Vector3(sx, sy, sz).normalize());
   const up = new THREE.Vector3(0, 1, 0);
-  let seed = 1;
+  let seed = 7;
   const rnd = () => {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
+  const basis = new THREE.Matrix4();
   faceNormals.forEach((n, fi) => {
-    const stage = crackStages[fi % 3];
-    const center = n.clone().multiplyScalar(0.36 / Math.sqrt(3) + 0.004);
+    const center = n.clone().multiplyScalar(0.36 / Math.sqrt(3) + 0.006);
     const t1 = new THREE.Vector3().crossVectors(n, Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : up).normalize();
     const t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
-    let p = center.clone().addScaledVector(t1, (rnd() - 0.5) * 0.06);
-    let ang = rnd() * Math.PI * 2;
-    for (let k = 0; k < 4; k++) {
-      ang += (rnd() - 0.5) * 1.6;
-      const len = 0.04 + rnd() * 0.04;
-      const dir = t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t2, Math.sin(ang));
-      const q = p.clone().addScaledVector(dir, len);
-      if (q.distanceTo(center) > 0.13) break;
-      const seg = new THREE.Mesh(crackGeo, crackMat);
-      seg.position.copy(p).add(q).multiplyScalar(0.5);
-      seg.scale.x = len;
-      const m = new THREE.Matrix4().makeBasis(dir, n.clone().cross(dir).normalize(), n);
-      seg.quaternion.setFromRotationMatrix(m);
-      stage.add(seg);
-      p = q;
+    // two branches from near the face centre
+    for (let b = 0; b < 2; b++) {
+      let p = center.clone().addScaledVector(t1, (rnd() - 0.5) * 0.04);
+      let ang = rnd() * Math.PI * 2 + b * Math.PI;
+      for (let k = 0; k < 4; k++) {
+        ang += (rnd() - 0.5) * 1.4;
+        const len = 0.045 + rnd() * 0.04;
+        const dir = t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t2, Math.sin(ang));
+        const q = p.clone().addScaledVector(dir, len);
+        if (q.distanceTo(center) > 0.14) break;
+        const seg = new THREE.BoxGeometry(len + 0.01, 0.026, 0.02 - k * 0.003);
+        basis.makeBasis(dir, n.clone().cross(dir).normalize(), n);
+        seg.applyMatrix4(basis);
+        seg.translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2);
+        crackParts[(fi + b) % 3].push(seg);
+        p = q;
+      }
     }
   });
-  for (const s of crackStages) {
-    s.visible = false;
-    gem.add(s);
-  }
+  const crackStages = crackParts.map((list) => {
+    const m = new THREE.Mesh(mergeGeometries(list, false), crackMat);
+    for (const gg of list) gg.dispose();
+    m.visible = false;
+    gem.add(m);
+    return m;
+  });
 
   // halo rings
-  const haloMat = own(new THREE.MeshStandardMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 1.3, roughness: 0.4, transparent: true, opacity: 0.9 }));
+  const haloMat = own(new THREE.MeshStandardMaterial({ color: coreCol, emissive: coreCol, emissiveIntensity: 1.0, roughness: 0.4, transparent: true, opacity: 0.9 }));
   const halo1 = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.022, 6, 40), haloMat);
   const halo2 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.016, 6, 40), haloMat);
   g.add(halo1, halo2);
@@ -296,10 +301,10 @@ export function makeCore(theme) {
     const dim = (0.55 + 0.45 * hp) * flicker;
     pulse = Math.max(0, pulse - dt * 1.6);
     tmp.copy(healthCol).lerp(red, pulse * 0.85);
-    crystalMat.color.copy(tmp);
+    crystalMat.color.copy(tmp).multiplyScalar(0.4);
     crystalMat.emissive.copy(tmp);
-    crystalMat.emissiveIntensity = 1.25 * dim + pulse * 2.2;
-    haloMat.color.copy(tmp);
+    crystalMat.emissiveIntensity = 0.85 * dim + pulse * 2;
+    haloMat.color.copy(tmp).multiplyScalar(0.4);
     haloMat.emissive.copy(tmp);
     haloMat.opacity = 0.35 + 0.6 * hp;
     shaftMat.uniforms.uColor.value.copy(tmp);
