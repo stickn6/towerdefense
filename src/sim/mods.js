@@ -13,6 +13,7 @@ export function defaultMods() {
     startGoldMul: 1,
     lives: 0, // flat bonus
     livesMul: 1,
+    livesCap: Infinity, // hard cap applied after every lives bonus (Heroic 'Iron Will' = 1 life, ...)
     bounty: 1, // kill gold multiplier
     interest: 0, // fraction of banked gold paid at each wave clear (0.02 = 2%)
     waveBonus: 1, // multiplier for wave-clear bonus gold
@@ -59,14 +60,17 @@ export function mulMap(map, key, v) {
 /**
  * Apply a plain-object modifier spec (used by level challenges, daily mutators, world events):
  *   { enemyHp: 1.2, towerDamage: { all: 0.9 }, bannedTowers: ['mine'], lives: -10, ... }
- * Numbers named in ADDITIVE are added; other numbers multiply; arrays concat; objects multiply per key.
+ * Numbers named in ADDITIVE are added, CAP keys keep the lowest value; other numbers multiply; arrays concat; objects multiply per key.
  */
 const ADDITIVE = new Set(['startGold', 'lives', 'interest', 'maxTowers', 'heroStartLevel']);
 const ASSIGN = new Set(['noSell', 'sellRatio', 'maxTowers']);
+/** caps combine by taking the lowest */
+const CAP = new Set(['livesCap']);
 export function applyModSpec(mods, spec) {
   if (!spec) return mods;
   for (const [k, v] of Object.entries(spec)) {
     if (ASSIGN.has(k)) mods[k] = v;
+    else if (CAP.has(k)) mods[k] = Math.min(mods[k] ?? Infinity, v);
     else if (Array.isArray(v)) mods[k] = [...(mods[k] || []), ...v];
     else if (typeof v === 'object' && v) {
       mods[k] = mods[k] || {};

@@ -379,7 +379,7 @@ export const WORLD3_LEVELS = campaign(2, [
     challenge: {
       name: 'Thin Ice',
       desc: 'Only 5 lives, and towers cannot be sold.',
-      modifiers: { livesMul: 0.25, noSell: true },
+      modifiers: { livesMul: 0.25, livesCap: 5, noSell: true },
     },
     tips: [
       'Sky Carriers drop Scuttlers whenever they lose a quarter of their health. Keep ground defenses under their flight path.',

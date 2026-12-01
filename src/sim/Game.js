@@ -48,7 +48,8 @@ export class Game {
     this.zones = [];
     this.hero = null;
 
-    this.maxLives = Math.max(1, Math.round((level.lives ?? 20) * this.mods.livesMul + this.mods.lives));
+    // livesCap (challenges such as 'Iron Will') applies after the flat star-upgrade bonus
+    this.maxLives = Math.max(1, Math.min(this.mods.livesCap ?? Infinity, Math.round((level.lives ?? 20) * this.mods.livesMul + this.mods.lives)));
     this.lives = this.maxLives;
     this.gold = Math.round((level.startGold ?? 250) * this.mods.startGoldMul + this.mods.startGold);
     /** world-effect multiplier applied to all tower & hero ranges (sandstorm, darkness ...) */

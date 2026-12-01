@@ -154,7 +154,7 @@ export const WORLD1_LEVELS = campaign(0, [
     challenge: {
       name: 'Glass Bastion',
       desc: 'Only 5 lives, and enemies have 35% more health. Every leak hurts.',
-      modifiers: { livesMul: 0.25, enemyHp: 1.35 },
+      modifiers: { livesMul: 0.25, livesCap: 5, enemyHp: 1.35 },
     },
     tips: [
       'Flyers ignore the road and head straight for the Core. Keep a few anti-air towers near their flight line.',
@@ -504,7 +504,7 @@ export const WORLD1_LEVELS = campaign(0, [
     challenge: {
       name: 'Iron Will',
       desc: 'A single life. Nothing gets through — not even a Scuttler.',
-      modifiers: { livesMul: 0.01 },
+      modifiers: { livesMul: 0.01, livesCap: 1 },
     },
     tips: [
       'Boss level! The Thornback Behemoth regenerates, summons Scuttlers and its roar hastens its allies.',
