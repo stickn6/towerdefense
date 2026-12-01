@@ -115,7 +115,7 @@ const WORLD_TITLES = [
   { name: 'Warden of the Vale', icon: '🌿' },
   { name: 'Lord of the Dunes', icon: '🏜️' },
   { name: 'Frostpeak Sovereign', icon: '🏔️' },
-  { name: 'Keeper of the Hollows', icon: '💎' },
+  { name: 'Keeper of the Hollows', icon: '🔷' },
   { name: 'Voidwalker', icon: '🌌' },
 ];
 WORLDS.forEach((w, i) => {
@@ -178,7 +178,7 @@ for (const e of Object.values(ENEMIES)) {
   COMBAT.push({
     id: 'slay_' + e.id,
     name: b.name,
-    desc: `${b.verb} ${e.name.startsWith('The ') ? e.name : 'the ' + e.name}.`,
+    desc: `${b.verb} ${e.name.startsWith('The ') ? 'the ' + e.name.slice(4) : 'the ' + e.name}.`,
     icon: b.icon,
     count: (t) => t.mapStat('killsByType', e.id),
     target: 1,
@@ -293,7 +293,7 @@ const HEROES = [
     count: (t) => Object.keys(HeroDefs).filter((id) => (t.profile.data.stats.heroes[id]?.wins || 0) > 0).length,
     target: () => Math.max(3, Object.keys(HeroDefs).length),
   },
-  { id: 'spells100', name: 'Archmage', desc: 'Cast 100 spells.', icon: '🔮', count: (t) => t.stat('spellsCast'), target: 100 },
+  { id: 'spells100', name: 'Archmage', desc: 'Cast 100 spells.', icon: '🧙', count: (t) => t.stat('spellsCast'), target: 100 },
   {
     id: 'spellstorm',
     name: 'Spellstorm',

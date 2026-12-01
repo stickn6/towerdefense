@@ -13,7 +13,7 @@ export { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, ACHIEVEMENT_CATEGORIES, achievementTa
  *
  * Public API:
  *   unlock(id) -> bool            isUnlocked(id) -> bool
- *   getProgress(id) -> { cur, max } | null        (counter achievements, includes the running battle)
+ *   getProgress(id) -> { cur, max } | null        (counters with target > 1, includes the running battle)
  *   progress(id) -> { value, target } | null      (same, in the shape the UI's achievements screen expects)
  *   list() -> [{ def, unlocked, at, progress }]   summary() -> { unlocked, total, rewardStars, earnedStars }
  *   unlockedThisRun -> [def]      achievements unlocked during the current / last battle
@@ -175,7 +175,7 @@ export class AchievementTracker {
     const def = ACHIEVEMENTS_BY_ID[id];
     if (!def || !def.count) return null;
     const max = achievementTarget(def);
-    if (!(max > 0)) return null;
+    if (!(max > 1)) return null; // one-shot goals (target 1) have no meaningful progress bar
     let cur = 0;
     try {
       cur = Number(def.count(this)) || 0;

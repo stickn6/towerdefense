@@ -87,7 +87,7 @@ export const UPGRADES = [
     id: 'startGold', // (kept from v1 saves)
     name: 'War Chest',
     desc: 'Begin every battle with +20 gold per rank.',
-    icon: '💰',
+    icon: '💼',
     category: 'economy',
     maxRank: 5,
     cost: [1, 1, 1, 2, 2],
@@ -251,7 +251,7 @@ export const UPGRADES = [
     id: 'hinderingGlyphs',
     name: 'Hindering Glyphs',
     desc: 'Runes carved into the roads slow every enemy by 2% per rank.',
-    icon: '🌀',
+    icon: '⛓️',
     category: 'defense',
     maxRank: 2,
     cost: [3, 4],

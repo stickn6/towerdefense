@@ -565,6 +565,7 @@ section('achievements: counters & profile-driven');
   const pr = app.achievements.getProgress('kills10k');
   ok(pr.cur === 1000 && pr.max === 10000, 'getProgress {cur,max}');
   ok(app.achievements.getProgress('firstWin') === null, 'non-counter has no progress');
+  ok(app.achievements.getProgress('bossFirst') === null, 'one-shot counter has no progress bar');
   ok(app.achievements.getProgress('nope') === null, 'unknown id progress null');
   // slay bosses via killsByType
   const bossIds = ACHIEVEMENTS.filter((a) => a.id.startsWith('slay_')).map((a) => a.id.slice(5));
