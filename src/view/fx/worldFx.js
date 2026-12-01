@@ -12,7 +12,7 @@
  *  - FxHandlers.portal {x, z, color, radius?, duration?, kind?}: a rift tearing open on the ground.
  */
 import * as THREE from 'three';
-import { FxHandlers, FxModules, ring, bolt } from './Fx.js';
+import { FxHandlers, FxModules, ring, bolt, beam } from './Fx.js';
 import { envUniforms } from '../map/envMaterial.js';
 import { T } from '../../sim/constants.js';
 
@@ -197,10 +197,10 @@ function eventPreset(type, theme, d) {
       };
     case 'aurora':
       return {
-        aurora: 1.8,
+        aurora: 0.6,
         glow: 1.25,
-        rim: 1.8,
-        sky: ['#7dffd2', 0.15],
+        rim: 1.6,
+        sky: ['#7dffd2', 0.06],
         fields: [{ count: 320, box: [30, 6, 24], y0: 0.2, vel: [0.05, 0.25, 0], swirl: 0.6, size: 0.07, colors: ['#7dffd2', '#b88cff'], additive: true, opacity: 0.9, twinkle: 0.8 }],
       };
     case 'darkness':
@@ -226,7 +226,7 @@ function eventPreset(type, theme, d) {
     case 'voidSurge':
       return {
         fog: ['#2a0a4a', 2.2],
-        sky: ['#c040ff', 0.35],
+        sky: ['#c040ff', 0.25],
         dim: 0.7,
         glow: type === 'voidSurge' ? 1.8 : 1.3,
         flashes: 'lightning',
@@ -442,7 +442,16 @@ class Weather {
         const col = Math.random() < 0.5 ? this.theme.foliage || '#ff3fd0' : this.theme.foliage2 || '#8f7aff';
         const top = { x: x + (Math.random() - 0.5) * 3, y: 9, z: z - 2 - Math.random() * 2 };
         const mid = { x: (top.x + x) / 2 + (Math.random() - 0.5), y: 4.5, z: (top.z + z) / 2 };
-        bolt(fx, [top, mid, { x, y: 0.05, z }], col, 0.28, 0.6);
+        // thick jagged core (beams) + thin crackle (lines)
+        let prev = top;
+        for (let s = 1; s <= 6; s++) {
+          const f = s / 6;
+          const j = s < 6 ? 0.45 : 0;
+          const p = { x: top.x + (x - top.x) * f + (Math.random() - 0.5) * j, y: top.y + (0.05 - top.y) * f, z: top.z + (z - top.z) * f + (Math.random() - 0.5) * j };
+          beam(fx, prev, p, s % 2 ? '#ffffff' : col, 0.045, 0.22);
+          prev = p;
+        }
+        bolt(fx, [top, mid, { x, y: 0.05, z }], col, 0.3, 0.7);
         bolt(fx, [mid, { x: x + (Math.random() - 0.5) * 2.5, y: 1.5, z: z + (Math.random() - 0.5) * 2.5 }], '#ffffff', 0.18, 0.4);
         ring(fx, x, z, 1.4, col, 0.45);
         fx.sparks.emit({ x, y: 0.15, z, count: 24, color: '#ffffff', color2: col, size: 0.16, life: 0.5, speed: 3.5, gravity: 3 });

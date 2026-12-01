@@ -20,7 +20,7 @@
  *   under       hanging island-underside style                  fall     edge-fall style ('water'|'sand'|'ice'|'light'|'void')
  *   strata      island rock layer colours (top -> bottom)       stone    path stone / curb colour
  *   grout       path joint colour (glows when pathGlow > 0)     pathGlow emissive strength of the joints
- *   fringe      colour of the overhang drips at the island lip  waterDeep / foam  water palette
+ *   fringe      colour of the overhang drips at the island lip  waterDeep / foam / waterGlow  water palette
  *   portal      spawn rift colour                               core     Aether Core colour
  *   motes       ambient particle colours [a, b]
  */
@@ -202,7 +202,7 @@ export const WORLDS = [
         sunGlow: 0.8,
         stars: 0.55,
         starColor: '#dfe8ff',
-        moon: { dir: [0.4, -0.5, -0.77], size: 0.034, color: '#f2eeff' },
+        moon: { dir: [0.4, -0.57, -0.72], size: 0.034, color: '#f2eeff' },
         aurora: 0.8,
         aurora1: '#3dffb0',
         aurora2: '#a05cff',
@@ -292,6 +292,7 @@ export const WORLDS = [
       pathGlow: 0.6,
       fringe: '#5a4a96',
       waterDeep: '#122a7a',
+      waterGlow: 0.06,
       foam: '#a8f6ff',
       portal: '#ff3fd0',
       core: '#5ef2ff',
@@ -316,8 +317,8 @@ export const WORLDS = [
       skyBottom: '#4a1170',
       fog: '#120626',
       fogDensity: 0.0105,
-      grass: '#3b3358',
-      grass2: '#302a4a',
+      grass: '#463c6a',
+      grass2: '#3a3259',
       path: '#2a2140',
       path2: '#231b38',
       cliff: '#2a2044',
@@ -330,8 +331,8 @@ export const WORLDS = [
       accent: '#ff5cf0',
       sun: '#dcc2ff',
       sunIntensity: 1.5,
-      ambient: '#6a48d8',
-      ambientIntensity: 0.85,
+      ambient: '#7454e0',
+      ambientIntensity: 1.0,
       exposure: 1.05,
       bloom: [0.72, 0.72, 0.55],
       light: { sunDir: [0.35, 1, 0.5], ground: '#12081f', rim: '#ff3fd0', rimIntensity: 1.0, rimDir: [-0.6, 0.4, -0.8] },
@@ -363,6 +364,7 @@ export const WORLDS = [
       pathGlow: 0.9,
       fringe: '#3b3358',
       waterDeep: '#3a0a7a',
+      waterGlow: 0.12,
       foam: '#ffd0ff',
       portal: '#ff3fd0',
       core: '#5ef2ff',
