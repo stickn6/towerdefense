@@ -5,7 +5,7 @@
 .hud { position: absolute; inset: 0; pointer-events: none; --dock-w: 190px; }
 .hud .interactive { pointer-events: auto; }
 .dmg-vignette { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 30, 50, 0.55) 100%); }
-.hud.ended .buildbar, .hud.ended .dock-left, .hud.ended .sel-panel, .hud.ended .announcer .mode-hint { opacity: 0; transform: translateY(16px); pointer-events: none !important; transition: opacity 0.4s, transform 0.4s; }
+.hud.ended .buildbar, .hud.ended .dock-left, .hud.ended .sel-panel, .hud.ended .announcer .mode-hint, .hud.ended .tip-slot, .hud.ended .intro-stack { opacity: 0; transform: translateY(16px); pointer-events: none !important; transition: opacity 0.4s, transform 0.4s; }
 .hud.ended .buildbar { transform: translate(-50%, 16px); }
 
 .hud-group {
