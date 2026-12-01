@@ -63,6 +63,7 @@ export class Fx {
     this._slow = { t: 0, dur: 0, scale: 1 };
     this.timeScale = 1;
     this._lastNow = typeof performance !== 'undefined' ? performance.now() : 0;
+    this.realDt = 0;
     this._budget = 0;
     this._offs = [];
     this._offs.push(game.on('fx', (d) => this.handle(d.kind, d)));
@@ -151,6 +152,7 @@ export class Fx {
     const now = typeof performance !== 'undefined' ? performance.now() : this._lastNow + dt * 1000;
     const realDt = Math.min(0.1, Math.max(0, (now - this._lastNow) / 1000));
     this._lastNow = now;
+    this.realDt = realDt; // wall-clock frame time, for fx that must not speed up with the game (banners)
     this._budget = 0;
 
     // quality → particle density (settings may change while playing)
