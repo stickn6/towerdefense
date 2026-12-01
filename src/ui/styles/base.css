@@ -269,6 +269,7 @@ kbd {
 }
 .toast.error { background: linear-gradient(180deg, rgba(120, 20, 36, 0.95), rgba(70, 10, 22, 0.95)); border-color: rgba(255, 120, 130, 0.5); }
 .toast.success { border-color: rgba(107, 255, 154, 0.5); }
+.toast.warn { background: linear-gradient(180deg, rgba(110, 70, 10, 0.95), rgba(60, 36, 6, 0.95)); border-color: rgba(255, 190, 80, 0.6); color: #ffe7b0; }
 .toast.gold { border-color: rgba(255, 207, 90, 0.6); color: var(--gold-3); }
 .toast.out { animation: toastOut 0.3s ease both; }
 .toast.bump { animation: bump 0.3s ease; }

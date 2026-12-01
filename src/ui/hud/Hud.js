@@ -1,5 +1,6 @@
 import { h } from '../dom.js';
 import { ENEMIES } from '../../data/enemies.js';
+import { summarizeWave } from '../../sim/waves.js';
 import { WORLDS } from '../../data/worlds.js';
 import { TopBar } from './TopBar.js';
 import { BuildBar } from './BuildBar.js';
@@ -38,6 +39,7 @@ export class Hud {
     this.leaks = { total: 0, flying: 0, stealth: 0, boss: 0, armored: 0, fast: 0 };
     this.prevEndlessBest = this.app.profile.data.endless?.[game.level.id] || 0;
     this._autoWave = -1;
+    this._warned = {};
 
     this.top = new TopBar(this);
     this.build = new BuildBar(this);
@@ -73,6 +75,7 @@ export class Hud {
     this._prewarmTimer = setTimeout(() => !this.destroyed && this.prewarmPortraits(), 900);
     // intro banner
     const label = game.level.endless ? 'Endless' : opts.mode === 'daily' ? 'Daily Challenge' : opts.mode === 'random' ? 'Random Map' : `Level ${levelLabel(game.level)}`;
+    setTimeout(() => !this.destroyed && this.adviseNextWave(), 4000);
     this.ann.announce('info', game.level.name, `${label} · Build your defenses, then press Start`, 3000);
   }
 
@@ -105,6 +108,7 @@ export class Hud {
       else this.ann.announce('wave', `Wave ${n}`, wave?.message || wave?.name || (w.endless ? 'The swarm grows stronger' : `${w.total - n} more to go`), 2200);
       if (early && bonus > 0) this.ui.toast(`Early call bonus +${bonus} gold`, 'gold', 1600);
       this.top.renderPreview();
+      this.adviseNextWave();
     });
     on(g, 'waveCleared', ({ index, bonus }) => {
       if (g.state !== 'playing') return;
@@ -112,6 +116,10 @@ export class Hud {
     });
     on(g, 'livesChanged', ({ delta }) => {
       this.setCore();
+      if (delta < 0 && g.lives > 0 && g.lives / g.maxLives <= 0.3 && !this._warned.low) {
+        this._warned.low = true;
+        this.ui.toast('The Core is failing — lives critical!', 'error', 2600);
+      }
       if (delta < 0) {
         this.top.flashLives();
         this.vignette.animate?.([{ opacity: 0 }, { opacity: Math.min(1, 0.45 + -delta * 0.08), offset: 0.15 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' });
@@ -167,6 +175,28 @@ export class Hud {
         this.result = showResult(this, r);
       }, r.result?.won ? 1300 : 1600);
     });
+  }
+
+  /** one-time warnings when the next wave needs a counter the player has not built */
+  adviseNextWave() {
+    const g = this.game;
+    const next = g.waves.next;
+    if (!next || g.state === 'won' || g.state === 'lost') return;
+    let ids;
+    try {
+      ids = summarizeWave(next).map((x) => x.enemy);
+    } catch {
+      return;
+    }
+    const W = this._warned;
+    if (!W.fly && ids.some((id) => ENEMIES[id]?.flying) && !g.towers.some((t) => t.def.targets?.air)) {
+      W.fly = true;
+      this.ui.toast('Flyers in the next wave — build anti-air towers!', 'warn', 3200);
+    }
+    if (!W.stealth && ids.some((id) => ENEMIES[id]?.stealth) && g.availableTowers.includes('beacon') && !g.towers.some((t) => t.def.behavior === 'support')) {
+      W.stealth = true;
+      this.ui.toast('Stealthed enemies approach — a Beacon reveals them!', 'warn', 3200);
+    }
   }
 
   /** render HUD portraits (unseen enemies, hero, towers) while the player is still setting up */

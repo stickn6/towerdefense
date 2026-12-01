@@ -75,6 +75,7 @@ export class UI {
 
   toast(text, kind = 'info', ms) {
     if (kind === 'error') this.sfx('error');
+    else if (kind === 'warn') this.sfx('warning');
     this.toasts.show(text, kind, ms);
   }
 

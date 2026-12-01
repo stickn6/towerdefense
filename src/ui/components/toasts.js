@@ -26,7 +26,7 @@ export class Toasts {
       return;
     }
     this.last = { text, t: now };
-    const icon = kind === 'error' ? '⛔' : kind === 'gold' ? '💰' : kind === 'success' ? '✅' : 'ℹ️';
+    const icon = kind === 'error' ? '⛔' : kind === 'warn' ? '⚠️' : kind === 'gold' ? '💰' : kind === 'success' ? '✅' : 'ℹ️';
     const el = h('div.toast.' + kind, null, h('span.toast-icon', null, icon), h('span', null, text));
     this.el.appendChild(el);
     while (this.el.children.length > 4) this.el.firstElementChild.remove();
