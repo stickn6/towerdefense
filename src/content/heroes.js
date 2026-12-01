@@ -7,7 +7,8 @@ import { chainHits, clampToMap, guardInit, guardUpdate, heroTowerAura, hitY, pic
  *   role            short playstyle tag ("Lightning mage · chain hits")
  *   lore            flavour paragraph
  *   perks           [{ level, desc }]  milestone bonuses unlocked while levelling inside a level
- *   describe(hero)  -> string[]        live stat lines for the hero panel (reads hero.level/stats/state)
+ *   describe(hero)  -> string[]        live stat lines for the hero panel; works with a running Hero or a
+ *                                      preview object { def, level } (menus)
  *   hovers          true for floating heroes (Seraphine): model floats, shots leave from higher up
  * Every hero attacks with def.attack(hero, target, game) (custom hit logic) and emits fx kinds
  * rendered by src/view/fx/heroFx.js (heroChain heroStrike tempest stormBolt earthshatter huntMark
@@ -17,7 +18,10 @@ import { chainHits, clampToMap, guardInit, guardUpdate, heroTowerAura, hitY, pic
  * dive (Seraphine), shots (Ysolde/Vex), auraBuff (Brann).
  */
 
-const lvl = (hero) => hero.level - 1;
+const lvl = (hero) => (hero.level ?? 1) - 1;
+/** ability power / splash that also work on a preview object ({ def, level }) without stats */
+const apOf = (hero) => hero.stats?.abilityPower ?? 1 + (hero.def?.growth?.ability ?? 0.1) * lvl(hero);
+const splashOf = (hero) => hero.stats?.splash ?? (hero.def?.splash || 0) * (1 + (hero.def?.growth?.splash ?? 0) * lvl(hero));
 const pctS = (v) => `${Math.round(v * 100)}%`;
 const r1 = (v) => (Math.round(v * 10) / 10).toString();
 
@@ -113,7 +117,7 @@ HeroDefs.kael = {
   ],
   describe(hero) {
     const j = kaelJumps(hero);
-    return [`Chain lightning: hits ${j + 1} enemies (-38% per jump)`, `Overload every 4th bolt: ${j + 4} enemies, stun 0.5s`, `Tempest: ${6 + Math.floor(hero.level / 3)} strikes of ${Math.round(50 * hero.stats.abilityPower)} dmg`];
+    return [`Chain lightning: hits ${j + 1} enemies (-38% per jump)`, `Overload every 4th bolt: ${j + 4} enemies, stun 0.5s`, `Tempest: ${6 + Math.floor(hero.level / 3)} strikes of ${Math.round(50 * apOf(hero))} dmg`];
   },
 };
 const OVERLOAD_STUN = [{ id: 'stun', duration: 0.5 }];
@@ -211,9 +215,9 @@ HeroDefs.brann = {
   ],
   describe(hero) {
     return [
-      `Cleave: ${r1(hero.stats.splash)} tile splash, slows ${pctS(0.3 + 0.01 * lvl(hero))}`,
+      `Cleave: ${r1(splashOf(hero))} tile splash, slows ${pctS(0.3 + 0.01 * lvl(hero))}`,
       `Aura: towers within ${r1(brannAuraR(hero))} tiles +${pctS(brannAura(hero))} damage`,
-      `Earthshatter: ${Math.round(60 * hero.stats.abilityPower)} dmg, stun 1.4s`,
+      `Earthshatter: ${Math.round(60 * apOf(hero))} dmg, stun 1.4s`,
     ];
   },
 };
@@ -343,7 +347,7 @@ HeroDefs.lyra = {
     return [
       `Crit ${pctS(lyraCrit(hero))} for x2.2 damage · +60% vs flyers`,
       `Mark: +${pctS(lyraMark(hero))} damage taken, +${lyraMarkGold(hero)} gold on kill`,
-      `Volley: ${14 + hero.level} arrows of ${Math.round(22 * hero.stats.abilityPower)} dmg`,
+      `Volley: ${14 + hero.level} arrows of ${Math.round(22 * apOf(hero))} dmg`,
     ];
   },
 };
@@ -464,11 +468,11 @@ HeroDefs.seraphine = {
     { level: 10, desc: 'Phoenix Dive deals double the base damage' },
   ],
   describe(hero) {
-    return [`Fireballs burst for ${r1(hero.stats.splash)} tiles, burn ${r1(seraBurn(hero))}/s`, `Ember Wake: ${r1(wakeBurn(hero))} burn/s`, `Phoenix Dive: ${Math.round(diveDamage(hero))} dmg + firestorm`];
+    return [`Fireballs burst for ${r1(splashOf(hero))} tiles, burn ${r1(seraBurn(hero))}/s`, `Ember Wake: ${r1(wakeBurn(hero))} burn/s`, `Phoenix Dive: ${Math.round(diveDamage(hero))} dmg + firestorm`];
   },
 };
 
-const diveDamage = (hero) => 90 * hero.stats.abilityPower * (hero.level >= 10 ? 1.5 : 1);
+const diveDamage = (hero) => 90 * apOf(hero) * (hero.level >= 10 ? 1.5 : 1);
 
 function diveUpdate(game, hero, dt) {
   const d = hero.state.dive;
@@ -606,7 +610,7 @@ HeroDefs.ysolde = {
     return [
       `Shards slow 35% · every 5th freezes ${r1(0.7 + 0.03 * lvl(hero))}s`,
       `Chill aura: ${pctS(chillPow(hero))} slow within ${r1(chillR(hero))} tiles`,
-      `Blizzard: ${r1(blizzardDur(hero))}s, ${Math.round(10 * hero.stats.abilityPower)} ice dmg/s`,
+      `Blizzard: ${r1(blizzardDur(hero))}s, ${Math.round(10 * apOf(hero))} ice dmg/s`,
     ];
   },
 };
@@ -722,7 +726,7 @@ HeroDefs.vex = {
     { level: 10, desc: '+1 void mine' },
   ],
   describe(hero) {
-    return [`Curse every 3rd bolt · implosion up to ${implodeCap(hero)} dmg`, `Void Mines: ${mineCount(hero)} mines of ${Math.round(75 * hero.stats.abilityPower)} dmg`];
+    return [`Curse every 3rd bolt · implosion up to ${implodeCap(hero)} dmg`, `Void Mines: ${mineCount(hero)} mines of ${Math.round(75 * apOf(hero))} dmg`];
   },
 };
 
