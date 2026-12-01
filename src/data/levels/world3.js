@@ -280,8 +280,8 @@ export const WORLD3_LEVELS = campaign(2, [
     ],
     challenge: {
       name: "Sniper's Creed",
-      desc: 'Only Ballistae, Railguns and Arcane Beacons may be built, and enemies have 25% more health.',
-      modifiers: { bannedTowers: ['cannon', 'frost', 'tesla', 'flame', 'venom', 'mortar', 'prism', 'missile', 'mine'], enemyHp: 1.25 },
+      desc: 'Only Ballistae, Railguns and Arcane Beacons may be built, and enemies have 45% more health.',
+      modifiers: { bannedTowers: ['cannon', 'frost', 'tesla', 'flame', 'venom', 'mortar', 'prism', 'missile', 'mine'], enemyHp: 1.45 },
     },
     tips: [
       'Railguns charge a magnetic slug that pierces every enemy in a line. Line them up with a long straight road.',

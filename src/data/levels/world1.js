@@ -406,8 +406,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Thick Hides',
-      desc: 'The Hollow drank from the falls: enemies have 60% more health.',
-      modifiers: { enemyHp: 1.6 },
+      desc: 'The Hollow drank from the falls: enemies have 40% more health.',
+      modifiers: { enemyHp: 1.4 },
     },
     tips: [
       'Two roads, one Core. The roads merge in the middle — towers there defend both.',
