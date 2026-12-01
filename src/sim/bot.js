@@ -84,6 +84,15 @@ export class AutoPlayer {
       if (target && target.count >= 3) g.heroAbility(target.x, target.z);
     }
 
+    // detection: invisible enemies on the field and no beacon yet -> build an Arcane Beacon first
+    if (this.wantsDetection()) {
+      const spot = this.bestSpot('beacon');
+      if (spot) {
+        if (g.gold >= g.towerCost('beacon')) g.build('beacon', spot[0], spot[1]);
+        return; // save up for it
+      }
+    }
+
     // build / upgrade
     const type = this.mix[this.mixIndex % this.mix.length];
     const cost = g.towerCost(type);
@@ -101,6 +110,17 @@ export class AutoPlayer {
       const threat = g.enemies.length;
       if (threat < 4 + g.towers.length * 0.5 && g.towers.length >= 3) g.callNextWave();
     }
+  }
+
+  /** stealthy enemies present, beacons available and fewer beacons than lanes (max 2)? */
+  wantsDetection() {
+    const g = this.game;
+    if (!g.availableTowers.includes('beacon')) return false;
+    let beacons = 0;
+    for (const t of g.towers) if (t.type === 'beacon') beacons++;
+    if (beacons >= Math.min(2, g.paths.length)) return false;
+    for (const e of g.enemies) if (e.alive && e.stealth) return true;
+    return false;
   }
 
   cheapestUpgrade() {
