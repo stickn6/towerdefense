@@ -21,8 +21,8 @@ import { fxGeo, rgb } from './fxkit.js';
 
 // ------------------------------------------------------------------ material variants
 const VARIANTS = {
-  flash: { emissive: '#ffffff', intensity: 1.15 },
-  flash2: { emissive: '#ffe9d6', intensity: 0.5 },
+  flash: { emissive: '#ffffff', intensity: 0.62 },
+  flash2: { emissive: '#ffeede', intensity: 0.28 },
   frozen: { emissive: '#3aa8ff', intensity: 0.5, tint: '#cfefff', mix: 0.55 },
   chill: { emissive: '#2f8fe0', intensity: 0.2, tint: '#d8eeff', mix: 0.2 },
   burn: { emissive: '#ff4d0f', intensity: 0.2 },
@@ -41,7 +41,7 @@ function variantOf(base, key) {
     v = base.clone();
     v.emissive.copy(rgb(V.emissive));
     const glowy = base.emissiveIntensity > 1 && (base.emissive.r + base.emissive.g + base.emissive.b) > 0.3;
-    v.emissiveIntensity = key.startsWith('flash') ? Math.max(V.intensity, glowy ? base.emissiveIntensity : 0) : glowy ? base.emissiveIntensity : V.intensity;
+    v.emissiveIntensity = key.startsWith('flash') ? Math.max(V.intensity, glowy ? base.emissiveIntensity * 0.8 : 0) : glowy ? base.emissiveIntensity : V.intensity;
     if (glowy && !key.startsWith('flash')) v.emissive.copy(base.emissive).lerp(rgb(V.emissive), 0.5);
     if (V.tint) v.color.lerp(rgb(V.tint), V.mix);
     v.userData = { shared: true };
@@ -66,10 +66,12 @@ function meshesOf(model) {
 }
 
 /** set the material variant (or null for the base look) on every mesh of an enemy model */
+let _heal = 0;
 export function applyVariant(model, key) {
   const list = meshesOf(model);
   if (!key && !model.userData._fxVar) {
-    // fast path: nothing applied — still heal stale variants restored by other code (cheap check)
+    // fast path: nothing applied. Every ~16th call also heal stale variants restored by other code.
+    if ((++_heal & 15) !== 0) return;
     for (let i = 0; i < list.length; i++) {
       const o = list[i];
       const b = variantBase.get(o.material);

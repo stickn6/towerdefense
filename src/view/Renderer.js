@@ -302,7 +302,7 @@ export class Renderer {
     if (this.composer) {
       const u = this.grade.uniforms;
       if (this._flash > 0) this._flash = Math.max(0, this._flash - dt * this._flashDecay * Math.max(0.35, this._flash));
-      if (this._pulse > 0) this._pulse = Math.max(0, this._pulse - dt * 1.6);
+      if (this._pulse > 0) this._pulse = Math.max(0, this._pulse - dt * 0.9);
       if (this._aberr > 0) this._aberr = Math.max(0, this._aberr - dt * 0.04);
       u.uFlash.value = this._flash;
       u.uPulse.value = this._pulse;

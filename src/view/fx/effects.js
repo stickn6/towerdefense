@@ -592,6 +592,73 @@ GameEventFx.towerFired = (fx, { tower: t }) => {
   muzzleFlash(fx, t.x + ca * 0.35, h, t.z + sa * 0.35, ca, sa, t.def.color || '#ffcc80', 1);
 };
 
+/** a wave begins: the spawn portals surge */
+GameEventFx.waveStart = (fx) => {
+  const portals = fx.map?.portals;
+  if (!portals) return;
+  for (const p of portals) {
+    const x = p.position.x;
+    const z = p.position.z;
+    shockwave(fx, x, z, 1.6, '#c58bff', 0.55);
+    groundGlow(fx, x, z, 1, '#7c4dff', 0.8, { opacity: 0.45 });
+    fx.sparks.emit({ x, y: 0.7, z, count: 26, color: '#ffffff', color2: '#b388ff', size: 0.12, life: 0.8, speed: 2.4, sphere: true, drag: 2.2, shape: 'star', bright: 1.5 });
+    fx.light(x, 0.9, z, '#b388ff', 2.5, 4, 0.5);
+  }
+};
+
+/** enemies emerging from a portal: a small dark puff (capped per frame) */
+GameEventFx.enemySpawn = (fx, { enemy: e }) => {
+  if (!e || e.dist > 0.6 || !fx.budget(0.05)) return;
+  fx.smoke.emit({ x: e.x, y: 0.35, z: e.z, count: 2, color: '#3a2352', color2: '#140a1f', size: 0.3, life: 0.6, speed: 0.5, drag: 2, grow: 1, shape: 'smoke' });
+  fx.sparks.emit({ x: e.x, y: 0.4, z: e.z, count: 3, color: '#e1bee7', color2: '#7c4dff', size: 0.09, life: 0.5, speed: 1.2, drag: 2.5, shape: 'star' });
+};
+
+const FIREWORK_COLORS = ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff', '#e040fb', '#ffab40', '#ffffff'];
+/** victory: fireworks over the battlefield (around the camera focus) */
+GameEventFx.victory = (fx) => {
+  if (fx.quiet) return;
+  const cx = fx.cam?.target?.x ?? fx.game.grid.w / 2;
+  const cz = fx.cam?.target?.z ?? fx.game.grid.h / 2;
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    fx.after(0.15 + i * 0.22 + Math.random() * 0.15, () => firework(fx, cx + rand(-5, 5), cz + rand(-3.5, 3.5), FIREWORK_COLORS[i % FIREWORK_COLORS.length]));
+  }
+};
+
+function firework(fx, x, z, color) {
+  const top = rand(3.2, 5);
+  const rise = 0.55;
+  let acc = 0;
+  fx.addTransient(new THREE_Object(), rise, (o, t, dt) => {
+    acc += dt;
+    if (acc > 0.02) {
+      acc = 0;
+      fx.sparks.emit({ x, y: 0.3 + (top - 0.3) * (1 - (1 - t) * (1 - t)), z, count: 2, color: '#fff3c4', color2: '#ff9100', size: 0.08, life: 0.4, speed: 0.3, gravity: 2, shape: 'ember', bright: 1.6 });
+    }
+  }, {
+    onEnd: () => {
+      fx.sparks.emit({ x, y: top, z, count: 60, color, color2: color, size: 0.13, life: 1.6, speed: 4.2, sphere: true, gravity: 1.6, drag: 1.6, shape: 'star', bright: 1.6 });
+      fx.sparks.emit({ x, y: top, z, count: 20, color: '#ffffff', color2: color, size: 0.18, life: 0.6, speed: 2.2, sphere: true, gravity: 0.8, drag: 2.5, bright: 1.2 });
+      flare(fx, x, top, z, 0.7, color, 0.3, true, 1.4);
+      fx.light(x, top, z, color, 3, 7, 0.6);
+    },
+  });
+}
+
+/** defeat: the Aether Core shatters */
+GameEventFx.defeat = (fx) => {
+  const core = fx.map?.core;
+  if (!core) return;
+  const x = core.position.x;
+  const z = core.position.z;
+  explosion(fx, x, 0.6, z, 2.4, '#5ef2ff');
+  fx.after(0.25, () => explosion(fx, x, 0.4, z, 1.6, '#b388ff', { noDecal: true }));
+  shockwave(fx, x, z, 5, '#5ef2ff', 1);
+  fx.sparks.emit({ x, y: 1, z, count: 90, color: '#ffffff', color2: '#5ef2ff', size: 0.14, life: 1.8, speed: 5, sphere: true, gravity: 2, drag: 1.2, shape: 'star', bright: 1.6 });
+  fx.flashScreen('#e0fbff', 0.3);
+  fx.shake(0.9);
+};
+
 // ====================================================================== small utilities
 function ScreenPulse(fx, amount, color = '#b00d0d') {
   if (fx.settings.screenFlash === false) return;

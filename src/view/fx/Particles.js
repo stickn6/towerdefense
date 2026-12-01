@@ -11,6 +11,7 @@ import { rgb } from './fxkit.js';
  * shape: 'soft' (default) | 'star' (4-point sparkle) | 'ring' (bubble) | 'chunk' (faceted debris)
  *        | 'plus' (heal) | 'smoke' (lumpy puff) | 'ember' (hot dot)
  * spin:  angular velocity (rad/s, randomised sign) for rotated shapes
+ * sphere: true = velocities over the full sphere (default: upper hemisphere shaped by up/upBias)
  * bright: HDR multiplier on the colour (> 1 makes additive particles bloom)
  *
  * Two systems exist in Fx: additive (glows: sparks, fire, magic) and normal (smoke, debris, dust).
@@ -160,6 +161,7 @@ export class Particles {
     const up = o.up ?? 0.6;
     const upBias = o.upBias ?? 0.2;
     const dir = o.dir;
+    const sphere = !!o.sphere;
     const jitter = o.cone ?? 0.3;
     const fadeIn = o.fadeIn ?? 0.1;
     for (let k = 0; k < count; k++) {
@@ -187,7 +189,7 @@ export class Particles {
         const th = Math.random() * Math.PI * 2;
         const r = Math.sqrt(1 - uu * uu);
         vx = r * Math.cos(th);
-        vy = Math.abs(uu) * up + upBias;
+        vy = sphere ? uu : Math.abs(uu) * up + upBias;
         vz = r * Math.sin(th);
       }
       this.vel[i3] = vx * speed;
