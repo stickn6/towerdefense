@@ -47,6 +47,7 @@ function freshStats() {
     abandoned: 0,
     games: 0,
     playTime: 0, // seconds of game time (all modes, incl. abandoned battles)
+    realPlayTime: 0, // wall-clock seconds spent in battles (unpaused)
     spellsCast: 0,
     heroAbilities: 0,
     leaked: 0,
@@ -807,7 +808,7 @@ export class Profile {
   /**
    * Extra per-run details collected by the AchievementTracker:
    * { builtByType: {towerId: n}, branches: {'tower:a': n}, spells: {spellId: n}, heroAbilities, mineGold,
-   *   heroId, heroLevel, heroKills, won, finished }
+   *   heroId, heroLevel, heroKills, won, realTime (wall-clock seconds) }
    */
   recordRunDetails(d, { save = true } = {}) {
     if (!isObj(d)) return;
@@ -821,6 +822,7 @@ export class Profile {
     addMap(s.spellsById, d.spells);
     s.heroAbilities += nonNeg(d.heroAbilities);
     s.mineGold += nonNeg(d.mineGold);
+    s.realPlayTime += Math.min(nonNeg(d.realTime), 6 * 3600);
     if (typeof d.heroId === 'string' && SAFE_KEY.test(d.heroId)) {
       const h = s.heroes[d.heroId] || (s.heroes[d.heroId] = { plays: 0, wins: 0, kills: 0, bestLevel: 0 });
       h.plays++;

@@ -34,6 +34,8 @@ const COUNTER_INTERVAL = 1; // seconds of game time between live counter checks
 const RUN_STAT_KEYS = { mineGold: 'mineGold', heroAbilities: 'heroAbilities' };
 const RUN_MAP_KEYS = { towersBuiltByType: 'builtByType', branches: 'branches', spellsById: 'spells' };
 
+const nowSec = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()) / 1000;
+
 const warned = new Set();
 function safe(fn, def, ...args) {
   try {
@@ -65,6 +67,7 @@ export class AchievementTracker {
       this._offs.push(bus.on('levelStarted', (p) => this._onLevelStarted(p?.game, p?.opts)));
       this._offs.push(bus.on('gameResult', (p) => this._onGameResult(p || {})));
       this._offs.push(bus.on('levelExited', (p) => this._onLevelExited(p?.game)));
+      this._offs.push(bus.on('pauseChanged', (p) => this._onPause(!!p?.paused)));
     }
     this._offProfile = this.profile?.onChange?.(() => this._scheduleCheck()) || null;
     // catch up with progress made before this tracker existed (old saves, new achievements)
@@ -279,6 +282,9 @@ export class AchievementTracker {
       killN: 0,
       multiKill: 0,
       lastCounterCheck: 0,
+      clock: nowSec(),
+      realTime: 0,
+      paused: !!this.app.paused,
       recorded: false,
       offs: [],
     };
@@ -300,9 +306,24 @@ export class AchievementTracker {
     r.offs.length = 0;
   }
 
+  _onPause(paused) {
+    const r = this.run;
+    if (!r || r.recorded || r.paused === paused) return;
+    const now = nowSec();
+    if (paused) r.realTime += now - r.clock;
+    r.clock = now;
+    r.paused = paused;
+  }
+
   _details(run, won) {
     const hero = run.game.hero;
+    if (!run.paused) {
+      const now = nowSec();
+      run.realTime += now - run.clock;
+      run.clock = now;
+    }
     return {
+      realTime: run.realTime,
       builtByType: run.builtByType,
       branches: run.branches,
       spells: run.spells,

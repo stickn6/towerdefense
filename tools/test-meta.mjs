@@ -401,6 +401,8 @@ section('achievements: real games (AutoPlayer)');
   const st = p.data.stats;
   ok(st.kills === game.stats.kills && st.kills > 0, `kills recorded once (${st.kills})`);
   ok(st.games === 1 && st.wins + st.losses === 1, 'one game recorded');
+  ok(st.realPlayTime > 0 && st.realPlayTime < 600, `wall-clock play time recorded (${st.realPlayTime.toFixed(3)}s)`);
+  ok(Math.abs(st.playTime - game.time) < 1e-6, 'game time recorded');
   const built = Object.values(st.towersBuiltByType).reduce((a, b) => a + b, 0);
   ok(built === game.stats.towersBuilt && built > 0, `towers built by type recorded (${built})`);
   if (game.hero) ok(st.heroes[game.hero.type]?.plays === 1 && st.heroes[game.hero.type].bestLevel === game.hero.level, 'hero usage recorded');
@@ -418,9 +420,15 @@ section('achievements: real games (AutoPlayer)');
 
   // a second game abandoned midway (quit): lifetime kills still count, no win/loss
   const killsBefore = st.kills;
+  const realBefore = st.realPlayTime;
   const g2 = app.startLevel(firstLevel, { difficulty: 'casual', seed: 99 });
+  app.bus.emit('pauseChanged', { paused: true });
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30); // 30ms "paused" must not count
+  app.bus.emit('pauseChanged', { paused: false });
   play(g2, { until: (g) => g.stats.kills >= 12 });
   app.exitLevel();
+  ok(st.realPlayTime - realBefore < 0.5, 'paused time not counted as play time');
   ok(st.abandoned === 1 && st.kills === killsBefore + g2.stats.kills && st.games === 2 && st.wins + st.losses === 1, 'abandoned battle keeps kills, no win/loss');
 
   // restart without exit: the previous battle is flushed as abandoned
