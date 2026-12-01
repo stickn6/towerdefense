@@ -108,7 +108,9 @@ export class App {
 
   _onGameOver(result) {
     const ctx = { heroic: this.levelOpts?.heroic, difficulty: this.levelOpts?.difficulty, mode: this.levelOpts?.mode, dailyKey: this.levelOpts?.dailyKey };
-    const progress = this.profile.recordResult(result, ctx);
+    // procedurally generated one-off maps must not create campaign star records
+    const progress =
+      ctx.mode === 'random' ? { newStars: 0, firstClear: false, heroicCleared: false, prevStars: 0, random: true } : this.profile.recordResult(result, ctx);
     this.lastResult = { result, progress, ctx };
     this.bus.emit('gameResult', { result, progress, ctx, game: this.game });
   }
