@@ -100,16 +100,14 @@ export function campaignScreen(ui, params) {
     const th = w.theme;
     const nodesWrap = h('div.map-nodes');
     const pathSvg = svg('svg', { class: 'map-path', viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
-    const slots = Math.max(list.length, 1);
-    const pts = NODE_POS.slice(0, Math.min(LEVELS_PER_WORLD, Math.max(slots, list.length)));
     // full road (faint) through every slot, solid up to the last unlocked node
     let lastOpen = -1;
     list.forEach((l, i) => {
       if (p.isLevelUnlocked(l.id)) lastOpen = i;
     });
-    const road = pts.length > 1 ? curve(NODE_POS.slice(0, LEVELS_PER_WORLD)) : null;
-    if (road) pathSvg.append(svg('path', { d: road, class: 'road-bg' }), svg('path', { d: road, class: 'road-dash' }));
-    if (lastOpen > 0) pathSvg.append(svg('path', { d: curve(pts.slice(0, lastOpen + 1)), class: 'road-done' }));
+    const road = curve(NODE_POS.slice(0, LEVELS_PER_WORLD));
+    pathSvg.append(svg('path', { d: road, class: 'road-bg' }), svg('path', { d: road, class: 'road-dash' }));
+    if (lastOpen > 0) pathSvg.append(svg('path', { d: curve(NODE_POS.slice(0, lastOpen + 1)), class: 'road-done' }));
 
     NODE_POS.slice(0, LEVELS_PER_WORLD).forEach(([x, y], i) => {
       const l = list[i];

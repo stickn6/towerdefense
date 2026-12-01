@@ -21,7 +21,7 @@
   padding: calc(28px + var(--safe-t)) 28px calc(70px + var(--safe-b)) calc(48px + var(--safe-l));
 }
 .logo { position: relative; animation: slideUp 0.6s ease both; }
-.logo-gem { position: relative; width: 58px; height: 58px; margin-bottom: 14px; animation: floatY 4s ease-in-out infinite; }
+.logo-gem { position: relative; width: 52px; height: 52px; margin: 6px 0 26px 14px; animation: floatY 4s ease-in-out infinite; }
 .logo-gem span { position: absolute; inset: 0; border-radius: 10px; transform: rotate(45deg); }
 .logo-gem span:nth-child(1) { background: linear-gradient(135deg, #e8fdff, #5ef2ff 40%, #2a7dff 70%, #6a3cff); box-shadow: 0 0 34px rgba(94, 242, 255, 0.7), 0 0 80px rgba(106, 60, 255, 0.45); }
 .logo-gem span:nth-child(2) { inset: 13px; background: linear-gradient(135deg, #ffffff, #b9fbff); opacity: 0.75; border-radius: 5px; }
@@ -312,7 +312,7 @@
   .title-vignette { background: linear-gradient(180deg, rgba(5, 8, 20, 0.55), rgba(5, 8, 20, 0.88) 45%, rgba(5, 8, 20, 0.95)); }
   .title-col { width: 100%; padding: calc(64px + var(--safe-t)) 18px calc(80px + var(--safe-b)); justify-content: flex-start; gap: 18px; }
   .logo { text-align: center; }
-  .logo-gem { margin: 0 auto 12px; }
+  .logo-gem { margin: 6px auto 24px; }
   .logo-top { font-size: 17px; }
   .menu-tiles { grid-template-columns: repeat(4, 1fr); }
   .title-foot { padding: 10px 16px calc(10px + var(--safe-b)); }

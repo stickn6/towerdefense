@@ -187,8 +187,8 @@ function drawMiniMap(level, world) {
     const cz = pad + n[1] * cell + cell / 2;
     const grd = g.createRadialGradient(cx, cz, 0, cx, cz, cell * 0.7);
     grd.addColorStop(0, '#ffffff');
-    grd.addColorStop(0.4, '#5ef2ff');
-    grd.addColorStop(1, 'rgba(94,242,255,0)');
+    grd.addColorStop(0.35, '#c9a0ff');
+    grd.addColorStop(1, 'rgba(167,123,255,0)');
     g.fillStyle = grd;
     g.fillRect(cx - cell, cz - cell, cell * 2, cell * 2);
   }
@@ -196,8 +196,8 @@ function drawMiniMap(level, world) {
   for (const path of level.paths || []) {
     const [sx, sz] = path[0];
     const [ex, ez] = path[path.length - 1];
-    dot(g, pad + clampTo(sx, W) * cell + cell / 2, pad + clampTo(sz, H) * cell + cell / 2, cell * 0.42, '#ff4d8d');
-    dot(g, pad + clampTo(ex, W) * cell + cell / 2, pad + clampTo(ez, H) * cell + cell / 2, cell * 0.5, '#5ef2ff');
+    dot(g, pad + clampTo(sx, W) * cell + cell / 2, pad + clampTo(sz, H) * cell + cell / 2, cell * 0.42, '#ff4d6a');
+    gem(g, pad + clampTo(ex, W) * cell + cell / 2, pad + clampTo(ez, H) * cell + cell / 2, cell * 0.62);
   }
   return c.toDataURL();
 }
@@ -228,6 +228,30 @@ function dot(g, x, y, r, color) {
   g.strokeStyle = '#ffffff';
   g.lineWidth = Math.max(1, r * 0.3);
   g.stroke();
+}
+
+function gem(g, x, y, r) {
+  g.save();
+  g.translate(x, y);
+  g.shadowColor = '#5ef2ff';
+  g.shadowBlur = r * 2.2;
+  g.beginPath();
+  g.moveTo(0, -r);
+  g.lineTo(r * 0.75, 0);
+  g.lineTo(0, r);
+  g.lineTo(-r * 0.75, 0);
+  g.closePath();
+  const grd = g.createLinearGradient(-r, -r, r, r);
+  grd.addColorStop(0, '#e8fdff');
+  grd.addColorStop(0.5, '#5ef2ff');
+  grd.addColorStop(1, '#2a7dff');
+  g.fillStyle = grd;
+  g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = Math.max(1, r * 0.18);
+  g.stroke();
+  g.restore();
 }
 
 function roundRect(g, x, y, w, hh, r) {
