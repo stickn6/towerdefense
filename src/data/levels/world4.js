@@ -4,6 +4,14 @@
  * towers built on them. Introduces Shardlings, Wraiths, Prism Golems, Sparkjacks, Mirror Knights,
  * Wyverns, Clockwork Golems and the Juggernaut — and ends with the Prismatic Titan.
  *
+ * Towers        : all 13 from the start (unlocked during world 3).
+ * World events  : darkness + Aether Surge (4-1..4-3, 4-5, 4-6), crystalBloom (4-3, 4-5, 4-6), shardGale (4-4)
+ *                 — see src/content/worldEvents/crystal.js
+ * Enemy intros  : 4-1 shardling, wraith, juggernaut · 4-2 saboteur, golem · 4-3 mirrorknight
+ *                 4-4 wyvern, boss_stormwing (mini-boss finale) · 4-5 clockwork · 4-6 boss_prism
+ * Balance       : bot (skill 0.8, tools/simulate.mjs) wins every level losing ~3-8 lives (2-2.5 stars);
+ *                 4-6 is the world finale (the Titan leaks in ~1 run of 8). Heroic: winnable but harsh.
+ *
  * Maps are drawn with lane letters (see mapTools.js). Wave DSL: "<count> <enemy> [/interval] [+delay] [@lane|@*] [*hpMul]".
  */
 import { mapLevel, ramp } from './mapTools.js';
@@ -273,7 +281,7 @@ export const WORLD4_LEVELS = [
         modifiers: { bannedTowers: ['missile', 'ballista'] },
       },
       tips: [
-        'No darkness here: the chasm is open to the sky.',
+        'No darkness here: the chasm is open to the sky — but Shard Gales howl through it, hurling flyers forward while stripping their armor. Have anti-air ready.',
         'Flyers follow a long route around the roost. Towers near the island edge can hit them twice.',
         'The Stormwing Roc shrugs off lightning and calls down storms on your towers. Spread out your anti-air.',
       ],

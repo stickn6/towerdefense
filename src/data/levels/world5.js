@@ -4,6 +4,15 @@
  * stars fall on the swarm, the Void breathes. Introduces Voidlings, Siphoners, Void Moths and Gob
  * Bombardiers; every earlier boss returns as a corrupted elite, and the campaign ends against the Void Herald.
  *
+ * Towers        : all 13.
+ * World events  : riftStorm (5-1, 5-3, 5-5, 5-6), starfall (5-2, 5-5, 5-6), voidSurge (5-4, 5-6)
+ *                 — see src/content/worldEvents/void.js
+ * Enemy intros  : 5-1 voidling, siphoner · 5-2 voidmoth, bombardier · 5-4 hydra heads, boss_hydra
+ *                 returning bosses: thornback (5-1, 5-6), sandwyrm (5-2, 5-6), rime (5-3, 5-6), prism (5-4..5-6),
+ *                 stormwing (5-2, 5-5, 5-6), herald (5-5 as a shadow, 5-6)
+ * Balance       : bot (skill 0.8) loses lives on every level (1.2-2.2 stars) and some runs of 5-3..5-6;
+ *                 5-6 is the grand finale: skill 0.8 wins ~5/8, skill 1.0 wins all runs.
+ *
  * Maps are drawn with lane letters (see mapTools.js). Wave DSL: "<count> <enemy> [/interval] [+delay] [@lane|@*] [*hpMul]".
  */
 import { mapLevel, ramp, scaleWaves } from './mapTools.js';
