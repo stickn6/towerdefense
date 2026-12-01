@@ -53,6 +53,8 @@ export class Game {
     this.gold = Math.round((level.startGold ?? 250) * this.mods.startGoldMul + this.mods.startGold);
     /** world-effect multiplier applied to all tower & hero ranges (sandstorm, darkness ...) */
     this.rangeMul = 1;
+    /** timed global tower buffs: [{ damage, range, rate, crit, until, filter?(tower) }] (see addGlobalBuff) */
+    this.globalBuffs = [];
     this.state = 'ready'; // ready -> playing -> won | lost
     this.result = null;
 
@@ -182,6 +184,17 @@ export class Game {
   _updateTowers(dt) {
     const towers = this.towers;
     for (const t of towers) t.buffs = freshBuffs();
+    if (this.globalBuffs.length) {
+      this.globalBuffs = this.globalBuffs.filter((b) => b.until > this.time);
+      for (const b of this.globalBuffs)
+        for (const t of towers) {
+          if (b.filter && !b.filter(t)) continue;
+          if (b.damage) t.buffs.damage *= b.damage;
+          if (b.range) t.buffs.range *= b.range;
+          if (b.rate) t.buffs.rate *= b.rate;
+          if (b.crit) t.buffs.crit += b.crit;
+        }
+    }
     for (const t of towers) {
       const B = getBehavior(t.def.behavior);
       if (B.support && B.applyBuffs && !t.disabled) B.applyBuffs(t, this);
@@ -598,6 +611,18 @@ export class Game {
     tower.targeting = mode;
     tower.target = null;
     this.emit('towerTargeting', { tower, mode });
+  }
+
+  /**
+   * Timed buff for all towers (spells, world events). spec: { damage?, range?, rate? (multipliers), crit? (additive),
+   * filter?(tower), id? } — a buff with the same id replaces the previous one. Returns the buff object.
+   */
+  addGlobalBuff(spec, duration) {
+    if (spec.id) this.globalBuffs = this.globalBuffs.filter((b) => b.id !== spec.id);
+    const b = { ...spec, until: this.time + duration };
+    this.globalBuffs.push(b);
+    this.emit('globalBuff', { buff: b, duration });
+    return b;
   }
 
   /** disable a tower for `seconds` (boss abilities, EMP...) */

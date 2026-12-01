@@ -20,6 +20,12 @@ import { DAMAGE_TYPE_INFO, FLY_HEIGHT } from '../../sim/constants.js';
  */
 export const FxHandlers = Object.create(null);
 export const GameEventFx = Object.create(null);
+/**
+ * Per-frame FX modules (weather, status visuals, ambient effects ...). Push objects:
+ *   { name, init?(fx), update?(fx, dt), dispose?(fx) }
+ * init runs when a level's Fx is created; store per-level state on fx.state[name].
+ */
+export const FxModules = [];
 
 export class Fx {
   constructor({ game, scene, camera, views, map, cameraController, layer, settings }) {
@@ -35,9 +41,11 @@ export class Fx {
     this.text = new FloatingText(layer, camera);
     this.transients = [];
     this.time = 0;
+    this.state = {};
     this._offs = [];
     this._offs.push(game.on('fx', (d) => this.handle(d.kind, d)));
     for (const type of Object.keys(GameEventFx)) this._offs.push(game.on(type, (p) => this._safe(GameEventFx[type], p)));
+    for (const m of FxModules) if (m.init) this._safe(() => m.init(this));
   }
 
   _safe(fn, p) {
@@ -71,6 +79,14 @@ export class Fx {
     this.sparks.update(dt);
     this.smoke.update(dt);
     this.text.update(dt, width, height);
+    for (const m of FxModules) {
+      if (!m.update) continue;
+      try {
+        m.update(this, dt);
+      } catch (err) {
+        console.error(`[Fx] module ${m.name} update error`, err);
+      }
+    }
     for (let i = 0; i < this.transients.length; i++) {
       const tr = this.transients[i];
       tr.age += dt;
@@ -86,6 +102,7 @@ export class Fx {
   }
 
   dispose() {
+    for (const m of FxModules) if (m.dispose) this._safe(() => m.dispose(this));
     for (const off of this._offs) off();
     for (const tr of this.transients) {
       this.scene.remove(tr.obj);

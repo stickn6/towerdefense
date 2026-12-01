@@ -59,6 +59,7 @@ game.enemiesInRadius(x, z, r, {air, ground, includeHidden, minRange, exclude})
 game.findTarget(x, z, range, {air, ground, mode, minRange})  game.findTargets(..., {count, exclude})
 game.predictEnemyPos(e, seconds)  game.randomEnemy(filter)
 game.spawnProjectile(spec)  game.addZone(spec)  game.disableTower(tower, seconds)
+game.addGlobalBuff({damage, range, rate, crit, filter?, id?}, seconds)   // timed buff on all towers (spells/events)
 game.addGold(n, reason, from)  game.addLives(n)
 game.emit(type, payload)  game.on(type, fn) -> off      game.fx(kind, data)  // visual-only event
 ```
@@ -71,7 +72,7 @@ Enemy per-tick modifiers reset every tick: `speedMul dmgTakenMul armorMod stunne
 
 **Zones**: `game.addZone({x, z, radius, duration, interval, air, ground, source, visual:{kind, color}, onTick(zone, inside, game), onEnemy(e, zone, game), update(zone, dt, game), onEnd})` — napalm, frost fields, spell areas. Rendered generically (disc + ring in visual.color).
 
-**Events** (`game.on`): `gameStart waveStart{index,wave,early,bonus} waveCleared{index,bonus} enemySpawn{enemy} enemyKilled{enemy,source,gold} enemyLeaked{enemy} enemyDamaged{enemy,amount,type,crit} (crit/showNumber only) bossSpawn{enemy} statusApplied{enemy,id} shieldBroken{enemy} towerBuilt{tower,cost} towerUpgraded{tower} towerSold{tower,refund} towerFired{tower,target} towerTargeting towerDisabled{tower,seconds} projectileHit{projectile,x,y,z,target} zoneSpawn{zone} goldChanged{gold,delta,reason,from} livesChanged{lives,delta} spellCast{id,def,x,z} heroAttack heroAbility{hero,x,z} heroLevelUp{hero,level} heroMove actionFailed{action,reason} victory/defeat/gameOver{result} fx{kind,...}`.
+**Events** (`game.on`): `gameStart waveStart{index,wave,early,bonus} waveCleared{index,bonus} enemySpawn{enemy} enemyKilled{enemy,source,gold} enemyLeaked{enemy} enemyDamaged{enemy,amount,type,crit} (crit/showNumber only) bossSpawn{enemy} statusApplied{enemy,id} shieldBroken{enemy} towerBuilt{tower,cost} towerUpgraded{tower} towerSold{tower,refund} towerFired{tower,target} towerTargeting towerDisabled{tower,seconds} globalBuff{buff,duration} projectileHit{projectile,x,y,z,target} zoneSpawn{zone} goldChanged{gold,delta,reason,from} livesChanged{lives,delta} spellCast{id,def,x,z} heroAttack heroAbility{hero,x,z} heroLevelUp{hero,level} heroMove actionFailed{action,reason} victory/defeat/gameOver{result} fx{kind,...}`.
 
 ## 4. Registries (src/sim/registry.js)
 
@@ -140,6 +141,8 @@ See doc comments in src/sim/Hero.js and src/sim/SpellBook.js. `unlock?: {level}|
 - **EntityViews** syncs entities by id each frame; calls `model.userData.update(dt, entity, time)`; turrets via
   `userData.turret` (rotation.y = -aim), recoil via `userData.barrel`, `userData.onFire(tower)`.
 - **FX**: `game.fx(kind, data)` → `FxHandlers[kind](fx, data)`; plain game events → `GameEventFx[type](fx, payload)`.
+  Per-frame effects (weather, status visuals): push `{name, init(fx), update(fx, dt), dispose(fx)}` into `FxModules`
+  (keep per-level state on `fx.state[name]`).
   Register in your owned module under src/view/fx/ (imported by src/view/fx/index.js). Helpers: `fx.sparks.emit()`,
   `fx.smoke.emit()`, `fx.text.spawn()`, `fx.addTransient(obj, life, update)`, `fx.shake()`, exports `ring beam bolt yOf additiveMat`.
   **FX kinds in use** (handlers should exist for each): `explosion{x,y,z,radius,color}` `nova{x,z,radius,color}`
