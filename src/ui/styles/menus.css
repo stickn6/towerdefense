@@ -289,6 +289,8 @@
 .text-input { min-height: 34px; padding: 6px 10px; border-radius: 9px; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--line-2); color: var(--text); font: 600 13px/1 var(--font-ui); outline: none; width: 150px; user-select: text; }
 .text-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(94, 242, 255, 0.2); }
 .random-preview { margin-top: 12px; }
+.preview-map { display: flex; justify-content: center; margin-top: 10px; }
+.preview-map .minimap img { max-height: 150px; }
 .seg.worlds { flex-wrap: wrap; }
 
 /* endless screen */

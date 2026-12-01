@@ -4,7 +4,7 @@ import { WORLDS } from '../../data/worlds.js';
 import { openModal } from '../components/modal.js';
 import { pill, segmented } from '../components/widgets.js';
 import { loadoutRow, difficultyPicker } from './loadout.js';
-import { enemyStrip, levelFacts } from './levelInfo.js';
+import { enemyStrip, levelFacts, miniMap } from './levelInfo.js';
 
 /** feature detection: the levels pass writes the procedural generator in parallel */
 const DAILY = Object.assign({}, daily); // plain object: optional exports are looked up at runtime
@@ -43,6 +43,7 @@ export function openDailyModal(ui) {
       h('div.daily-name', null, level.name),
       h('div.daily-world', null, `${world.icon} ${world.name}`),
     ),
+    h('div.preview-map', null, miniMap(level, world)),
     level.desc ? h('p.level-desc', null, level.desc) : null,
     h('div.sect-label', null, 'Mutators'),
     h(
@@ -132,6 +133,7 @@ export function openRandomModal(ui) {
       mount(
         preview,
         h('div.daily-hero', { style: { '--sky1': w.theme.skyTop, '--sky2': w.theme.skyBottom, '--acc': w.theme.accent } }, h('div.daily-date', null, `Seed ${seed}`), h('div.daily-name', null, level.name || 'Uncharted Isle'), h('div.daily-world', null, `${w.icon} ${w.name}`)),
+        h('div.preview-map', null, miniMap(level, w)),
         levelFacts(level, p.buildMods(level, { difficulty })),
         enemyStrip(ui, level),
       );
@@ -142,7 +144,7 @@ export function openRandomModal(ui) {
     }
   };
   const worldSeg = segmented(
-    WORLDS.map((w, i) => ({ value: i, label: w.name.split(' ')[0], icon: w.icon, tip: w.name })),
+    WORLDS.map((w, i) => ({ value: i, label: w.name.replace(/^The\s+/, '').split(' ')[0], icon: w.icon, tip: w.name })),
     world,
     (v) => {
       world = v;
