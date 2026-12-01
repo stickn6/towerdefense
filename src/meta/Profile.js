@@ -436,7 +436,7 @@ export class Profile {
   /** bonus stars from heroic clears (1 per level) */
   heroicStars() {
     let n = 0;
-    for (const l of LEVELS) if (isCampaignLevel(l) && this.data.levels[l.id]?.heroic) n++;
+    for (const l of LEVELS) if (isCampaignLevel(l) && l.challenge && this.data.levels[l.id]?.heroic) n++;
     return n;
   }
 
@@ -507,8 +507,10 @@ export class Profile {
       out.stars += s;
       if (s > 0) out.completed++;
       if (s >= 3) out.perfect++;
-      if (l.challenge) out.heroicMax++;
-      if (this.data.levels[l.id]?.heroic) out.heroic++;
+      if (l.challenge) {
+        out.heroicMax++;
+        if (this.data.levels[l.id]?.heroic) out.heroic++;
+      }
     }
     return out;
   }
@@ -752,13 +754,14 @@ export class Profile {
       s.randomPlays++;
       if (won) s.randomWins++;
     } else if (isCampaignLevel(getLevel(id))) {
+      const level = getLevel(id);
       const rec = this.data.levels[id] || { stars: 0, heroic: false, plays: 0, wins: 0, best: null };
       rec.plays++;
       if (won) {
         rec.wins++;
         out.firstClear = rec.stars === 0;
         if (out.firstClear) rec.firstWin = Date.now();
-        if (ctx.heroic) {
+        if (ctx.heroic && level.challenge) {
           out.heroicCleared = !rec.heroic;
           rec.heroic = true;
           if (out.heroicCleared) out.newStars += 1;
