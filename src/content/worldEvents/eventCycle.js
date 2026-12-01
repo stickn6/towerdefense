@@ -10,6 +10,25 @@
  */
 
 /**
+ * Build a WorldEvents entry for a periodic event. `config(ev)` returns the cycle timing and
+ * `hooks(game, ev)` the phase callbacks; both are created once per game (cached on the event
+ * instance), so ticking an event allocates nothing.
+ *   WorldEvents.foo = cycleEvent((ev) => ({ interval: num(ev, 'interval', 30), duration: 5 }), (game, ev) => ({ start() {...} }));
+ */
+export function cycleEvent(config, hooks, extra = {}) {
+  return {
+    ...extra,
+    update(game, dt, ev) {
+      if (!ev._cfg) {
+        ev._cfg = config(ev);
+        ev._hooks = hooks(game, ev);
+      }
+      runCycle(game, ev, dt, ev._cfg, ev._hooks);
+    },
+  };
+}
+
+/**
  * @param {object} game
  * @param {object} ev      per-game event instance (state is stored on ev._cycle)
  * @param {number} dt
