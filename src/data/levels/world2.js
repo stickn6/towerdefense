@@ -49,7 +49,7 @@ export const WORLD2_LEVELS = campaign(1, [
     lives: 20,
     waveDelay: 14,
     towers: T6,
-    hpRamp: [0.85, 1.9, 1.5],
+    hpRamp: [1, 2.6, 1.5],
     waves: [
       ['16 scuttler /0.6', '8 runner /0.5 +8'],
       { g: ['4 brute /2.5', '14 scuttler /0.6 +4'], message: 'Flame Braziers roast whole packs at close range — try one at a bend.' },
@@ -124,7 +124,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T7,
     events: ['sandstorm'],
-    hpRamp: [0.85, 2, 1.5],
+    hpRamp: [1, 2.6, 1.5],
     waves: [
       ['14 scuttler /0.6', '6 splitter /1.5 +6'],
       {
@@ -132,7 +132,7 @@ export const WORLD2_LEVELS = campaign(1, [
         name: 'Ironhides',
         message: 'Ironhides are clad in thick plates. Lightning and poison ignore their armor!',
       },
-      ['10 harpy /0.55', '20 swarmling /0.2 +5'],
+      ['6 harpy /0.9', '20 swarmling /0.2 +5'],
       ['5 ironclad /2.4', '4 shaman /2.5 +3'],
       ['12 splitter /1.1', '10 ghoul /1 +6'],
       { g: ['30 runner /0.25', '6 brute /2 +5'], name: 'Mirage Runners' },
@@ -212,7 +212,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T7,
     events: [{ id: 'sandstorm', interval: 42 }],
-    hpRamp: [0.8, 2, 1.5],
+    hpRamp: [0.9, 2.4, 1.5],
     waves: [
       { g: ['20 scuttler /0.5 @*', '8 harpy /0.8 +6'], name: 'The Fork', message: 'The road forks around the oasis — the swarm splits between both sides.' },
       ['6 ironclad /2 @*', '12 runner /0.5 @* +4'],
@@ -297,21 +297,21 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: ['dustdevil'],
-    hpRamp: [0.85, 2.2, 1.5],
+    hpRamp: [0.95, 2.6, 1.5],
     waves: [
-      ['20 scuttler /0.5', '6 harpy /0.9 +8'],
+      ['20 scuttler /0.5', '8 runner /0.5 +8'],
       {
         g: ['6 burrower /1.6', '10 runner /0.5 +6'],
         name: 'Tunnelers',
         message: 'Tunnelers burrow where nothing can hit them, then resurface further along. Slow them while they are above ground!',
       },
-      ['8 ironclad /1.6', '6 shaman /2 +4'],
+      ['8 ironclad /1.6', '6 shaman /2 +4', '5 harpy /0.8 +8'],
       {
         g: ['8 spellward /1.6', '12 scuttler /0.7 +4'],
         name: 'Runewards',
         message: 'Runewards resist fire, ice, lightning and magic. Plain physical damage — Ballistae, Cannons, Mortars — cuts right through.',
       },
-      ['16 splitter /0.9', '10 harpy /0.55 +6'],
+      ['16 splitter /0.9', '8 harpy /0.6 +6'],
       ['12 phantom /0.7', '10 burrower /1.2 +6'],
       ['12 spellward /1.2', '10 ironclad /1.4 +6'],
       ['70 swarmling /0.1', '12 ghoul /0.8 +5'],
@@ -403,7 +403,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: [{ id: 'sandstorm', interval: 44 }, { id: 'dustdevil', interval: 38 }],
-    hpRamp: [0.85, 2.4, 1.5],
+    hpRamp: [1.1, 3.1, 1.5],
     waves: [
       ['14 scuttler /0.6 @0', '14 scuttler /0.6 @1 +3'],
       { g: ['8 harpy /0.6 @0', '8 harpy /0.6 @1 +4', '6 ironclad /2 @* +2'], name: 'Two Gates', message: 'The west gate and the north gate both open!' },
@@ -518,15 +518,15 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: [{ id: 'sandstorm', interval: 45 }, { id: 'dustdevil', interval: 40 }],
-    hpRamp: [0.85, 2.4, 1.5],
+    hpRamp: [0.9, 2.65, 1.5],
     waves: [
-      ['20 scuttler /0.5 @*', '10 harpy /0.6 @* +6'],
+      ['20 scuttler /0.5 @*', '6 harpy /0.8 @* +6'],
       ['8 ironclad /1.6 @*', '10 spellward /1.4 @* +4'],
       ['12 burrower /1 @*', '16 harpy /0.45 @* +5'],
       ['6 lantern /2 @*', '20 runner /0.3 @* +1', '12 phantom /0.7 @* +6'],
       ['10 shellback /1.4 @*', '30 splitter /0.5 @* +6'],
       {
-        g: ['2 burrower *8 /6 @*', '20 runner /0.3 @* +2'],
+        g: ['2 burrower *6 /6 @*', '20 runner /0.3 @* +2'],
         name: 'Wyrmlings',
         message: 'Young wyrmlings tunnel ahead of their mother!',
         bonus: 50,
@@ -548,7 +548,7 @@ export const WORLD2_LEVELS = campaign(1, [
       ['20 spellward /0.7 @*', '20 shellback /0.8 @* +4', '14 shaman /1 @* +10'],
       ['14 lantern /1 @*', '30 ghoul /0.4 @* +2', '30 harpy /0.3 @* +12'],
       {
-        g: ['1 boss_sandwyrm @0 +2 *0.5', '16 ironclad /1.4 @1 +4', '20 burrower /1 @* +12', '24 harpy /0.6 @* +20', '10 lantern /2 @* +28', '20 phantom /0.8 @* +32'],
+        g: ['1 boss_sandwyrm @0 +2 *0.45', '16 ironclad /1.4 @1 +4', '20 burrower /1 @* +12', '24 harpy /0.6 @* +20', '10 lantern /2 @* +28', '20 phantom /0.8 @* +32'],
         name: 'The Dune Wyrm',
         message: 'The sands tremble... the Dune Wyrm erupts from the Maw!',
         bonus: 150,

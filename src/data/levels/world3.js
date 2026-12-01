@@ -56,7 +56,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T9,
     events: ['blizzard'],
-    hpRamp: [0.9, 2.9, 1.2],
+    hpRamp: [1.05, 4, 1.2],
     waves: [
       ['20 scuttler /0.5', '6 brute /1.8 +6'],
       {
@@ -154,7 +154,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T10,
     events: [{ id: 'blizzard', interval: 44 }],
-    hpRamp: [0.85, 3, 1.2],
+    hpRamp: [0.95, 3.3, 1.2],
     waves: [
       ['24 scuttler /0.45', '8 troll /1.6 +6'],
       {
@@ -179,11 +179,11 @@ export const WORLD3_LEVELS = campaign(2, [
         bonus: 60,
       },
       ['16 frostborn /0.8', '12 spellward /1 +5'],
-      ['18 gargoyle /0.8', '24 harpy /0.35 +6'],
+      ['14 gargoyle /0.9', '20 harpy /0.4 +6'],
       ['16 troll /0.9', '16 charger /0.7 +5'],
       ['20 ironclad /0.8', '12 gargoyle /1 +6', '10 shaman /1.2 +10'],
       ['20 charger /0.6', '20 frostborn /0.6 +8'],
-      ['22 gargoyle /0.7', '30 harpy /0.3 +6', '14 troll /1 +10'],
+      ['18 gargoyle /0.8', '24 harpy /0.35 +6', '14 troll /1 +10'],
       {
         g: ['22 gargoyle /0.7', '16 troll /0.9 +4', '20 charger /0.6 +10', '16 frostborn /0.8 +16'],
         name: 'Wings of Stone',
@@ -245,10 +245,10 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T11,
     events: ['blizzard'],
-    hpRamp: [0.8, 3, 1.2],
+    hpRamp: [0.95, 3.6, 1.2],
     waves: [
       ['20 scuttler /0.5 @0', '6 troll /1.8 @1 +3'],
-      ['10 charger /1 @*', '8 gargoyle /1.4 @* +4'],
+      ['10 charger /1 @*', '4 gargoyle /1.8 @* +5'],
       {
         g: ['2 broodmother /5 @0', '12 scuttler /0.6 @1 +2'],
         name: 'Broodmothers',
@@ -337,7 +337,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T11,
     events: [{ id: 'blizzard', interval: 46 }, 'avalanche'],
-    hpRamp: [0.85, 3.2, 1.2],
+    hpRamp: [1, 4.3, 1.2],
     waves: [
       ['16 charger /0.7', '10 harpy /0.5 +4'],
       ['10 troll /1.2', '10 frostborn /1.1 +4'],
@@ -449,16 +449,16 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 15,
     towers: T12,
     events: [{ id: 'aurora' }, { id: 'blizzard', interval: 50, first: 45 }],
-    hpRamp: [0.65, 2.4, 1.5],
+    hpRamp: [0.7, 3.2, 1.6],
     waves: [
       { g: ['16 scuttler /0.5 @0', '16 scuttler /0.5 @1 +2'], name: 'Two Fronts', message: 'They come from the east AND the west!' },
       ['8 troll /1.2 @0', '10 charger /0.9 @1 +2'],
-      ['5 gargoyle /1.6 @*', '8 harpy /0.7 @* +4'],
+      ['3 gargoyle /2 @*', '8 harpy /0.8 @* +4'],
       ['10 frostborn /1 @1', '10 ironclad /1 @0 +2'],
       ['3 broodmother /3 @*', '6 purifier /1.6 @* +4'],
       ['5 carrier /2 @*', '20 charger /0.5 @* +4'],
       ['16 troll /0.8 @0', '16 spellward /0.8 @1 +2', '12 shaman /1.1 @* +6'],
-      { g: ['100 swarmling /0.07 @*', '12 harpy /0.5 @* +6'], name: 'Whiteout Swarm' },
+      { g: ['80 swarmling /0.08 @*', '8 harpy /0.6 @* +6'], name: 'Whiteout Swarm' },
       ['10 gargoyle /0.9 @*', '6 carrier /1.6 @* +6'],
       {
         g: ['4 troll *3 /3 @*', '4 frostborn *3 /3 @* +1', '12 purifier /1 @* +4'],
@@ -556,13 +556,13 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 15,
     towers: T12,
     events: [{ id: 'blizzard', interval: 48 }, { id: 'avalanche', interval: 40 }, { id: 'aurora', interval: 52 }],
-    hpRamp: [0.8, 3.3, 1.3],
+    hpRamp: [0.95, 4.5, 1.3],
     waves: [
       ['24 scuttler /0.4 @*', '10 troll /1 @* +5'],
-      ['14 charger /0.7 @*', '8 gargoyle /1.1 @* +4'],
+      ['14 charger /0.7 @*', '4 gargoyle /1.6 @* +5'],
       ['16 frostborn /0.7 @*', '10 purifier /1.1 @* +4'],
       ['4 broodmother /2.2 @*', '20 harpy /0.35 @* +5'],
-      ['4 carrier /2 @*', '20 ironclad /0.6 @* +4'],
+      ['3 carrier /2.4 @*', '20 ironclad /0.6 @* +4'],
       {
         g: ['2 frostborn *8 /5 @*', '20 frostborn /0.6 @* +3'],
         name: 'Heralds of Rime',
@@ -572,7 +572,7 @@ export const WORLD3_LEVELS = campaign(2, [
       ['20 troll /0.6 @*', '16 spellward /0.7 @* +5'],
       ['24 charger /0.45 @*', '16 gargoyle /0.7 @* +6'],
       ['8 broodmother /1.4 @*', '14 purifier /0.8 @* +4'],
-      ['10 carrier /1.2 @*', '30 harpy /0.3 @* +5'],
+      ['8 carrier /1.4 @*', '24 harpy /0.35 @* +5'],
       ['24 frostborn /0.5 @*', '24 ironclad /0.5 @* +6'],
       {
         g: ['4 troll *3 /2.5 @*', '4 broodmother *2 /3 @* +2', '16 shaman /0.8 @* +4'],
@@ -580,7 +580,7 @@ export const WORLD3_LEVELS = campaign(2, [
         message: 'The court of the Colossus arrives to prepare the throne!',
         bonus: 80,
       },
-      ['20 gargoyle /0.55 @*', '12 carrier /1 @* +6'],
+      ['16 gargoyle /0.7 @*', '8 carrier /1.3 @* +6'],
       ['30 charger /0.4 @*', '20 troll /0.6 @* +6'],
       ['12 broodmother /1.1 @*', '20 purifier /0.7 @* +6'],
       ['30 frostborn /0.4 @*', '30 gargoyle /0.45 @* +8'],
