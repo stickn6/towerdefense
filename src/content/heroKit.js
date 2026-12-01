@@ -17,6 +17,25 @@ import { gravityPull } from './towers/vortex.js';
 
 export const TAU = Math.PI * 2;
 
+/**
+ * Zone visual spec: the generic zone renderer (disc + glowing rim) gets a DIMMED colour so big
+ * hero/spell areas read as a subtle outline, while heroFx draws the real effect in `fx` (bright).
+ */
+export function zv(kind, color, extra = null) {
+  const v = { kind, color: dimHex(color, 0.42), fx: color };
+  return extra ? Object.assign(v, extra) : v;
+}
+
+/** scale a '#rrggbb' colour's brightness by k (0..1) */
+export function dimHex(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v) =>
+    Math.round(Math.max(0, Math.min(255, v * k)))
+      .toString(16)
+      .padStart(2, '0');
+  return '#' + c(Math.floor(n / 65536) % 256) + c(Math.floor(n / 256) % 256) + c(n % 256);
+}
+
 /** height a projectile / bolt should aim at for this enemy */
 export function hitY(e) {
   return e.flying ? FLY_HEIGHT : GROUND_HIT_HEIGHT * Math.max(0.7, e.size || 1);

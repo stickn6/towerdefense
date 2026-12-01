@@ -1,5 +1,5 @@
 import { HeroDefs } from '../sim/registry.js';
-import { chainHits, clampToMap, guardInit, guardUpdate, heroTowerAura, hitY, pick, randomInDisc, roadPoints } from './heroKit.js';
+import { chainHits, clampToMap, guardInit, guardUpdate, heroTowerAura, hitY, pick, randomInDisc, roadPoints, zv } from './heroKit.js';
 
 /**
  * HEROES. See src/sim/Hero.js for the base definition format. Extra fields used here (all optional,
@@ -88,7 +88,7 @@ HeroDefs.kael = {
         air: true,
         ground: true,
         source: hero,
-        visual: { kind: 'tempest', color: KAEL_COLOR },
+        visual: zv('tempest', KAEL_COLOR),
         onTick(zone, inside, g) {
           const e = pick(g, inside);
           let px, pz;
@@ -197,7 +197,7 @@ HeroDefs.brann = {
         duration: 5,
         interval: 0.25,
         source: hero,
-        visual: { kind: 'rubble', color: '#bcaaa4' },
+        visual: zv('rubble', '#bcaaa4'),
         onEnemy(e, zone, g) {
           g.applyStatus(e, 'slow', slow, hero);
         },
@@ -311,7 +311,7 @@ HeroDefs.lyra = {
         air: true,
         ground: true,
         source: hero,
-        visual: { kind: 'volley', color: LYRA_COLOR },
+        visual: zv('volley', LYRA_COLOR),
         onTick(zone, inside, g) {
           if (zone.age < 0.15) return;
           const e = pick(g, inside);
@@ -426,7 +426,7 @@ HeroDefs.seraphine = {
             duration: 2.6,
             interval: 0.4,
             source: hero,
-            visual: { kind: 'emberWake', color: SERA_COLOR },
+            visual: zv('emberWake', SERA_COLOR),
             onEnemy(e, zone, g) {
               g.applyStatus(e, 'burn', burn, hero);
             },
@@ -499,7 +499,7 @@ function diveUpdate(game, hero, dt) {
     interval: 0.5,
     air: true,
     source: hero,
-    visual: { kind: 'firestorm', color: SERA_COLOR },
+    visual: zv('firestorm', SERA_COLOR),
     onEnemy(en, zone, g) {
       g.applyStatus(en, 'burn', burn, hero);
     },
@@ -588,7 +588,7 @@ HeroDefs.ysolde = {
         interval: 0.5,
         air: true,
         source: hero,
-        visual: { kind: 'blizzard', color: YSOLDE_COLOR },
+        visual: zv('blizzard', YSOLDE_COLOR),
         onEnemy(e, zone, g) {
           g.hitEnemy(e, tick);
         },
@@ -702,7 +702,7 @@ HeroDefs.vex = {
           interval: 0.1,
           source: hero,
           armAt: delay + 0.35,
-          visual: { kind: 'voidMine', color: VEX_COLOR, delay },
+          visual: zv('voidMine', VEX_COLOR, { delay }),
           onTick(zone, inside, g) {
             if (zone.age < zone.armAt || !inside.length) return;
             zone.alive = false;

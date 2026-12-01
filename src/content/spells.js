@@ -1,5 +1,5 @@
 import { SpellDefs } from '../sim/registry.js';
-import { chainHits, corePos, dragBack, spellSource, timedEffect } from './heroKit.js';
+import { chainHits, corePos, dragBack, spellSource, timedEffect, zv } from './heroKit.js';
 
 /**
  * PLAYER SPELLS. See src/sim/SpellBook.js for the base definition format. Extra (optional) fields:
@@ -40,7 +40,7 @@ SpellDefs.meteor = {
       interval: 99,
       air: true,
       source: src,
-      visual: { kind: 'meteorTarget', color: '#ff7a2e' },
+      visual: zv('meteorTarget', '#ff7a2e'),
       onEnd(zone, g) {
         for (const e of g.enemiesInRadius(x, z, 1.6, { includeHidden: true, air: true })) g.hitEnemy(e, hit);
         g.fx('meteorImpact', { x, z, radius: 1.6, color: '#ff7a2e' });
@@ -52,7 +52,7 @@ SpellDefs.meteor = {
           duration: 3.5,
           interval: 0.5,
           source: src,
-          visual: { kind: 'crater', color: '#ff5722' },
+          visual: zv('crater', '#ff5722'),
           onEnemy(e, zn, gg) {
             gg.applyStatus(e, 'burn', burn, src);
           },
@@ -269,7 +269,7 @@ SpellDefs.barricade = {
       interval: 0.25,
       immediate: true,
       source: src,
-      visual: { kind: 'barricade', color: '#4dd0e1' },
+      visual: zv('barricade', '#4dd0e1'),
       onEnemy(e, zone, g) {
         g.applyStatus(e, 'slow', root, src);
         g.hitEnemy(e, tick);
@@ -304,7 +304,7 @@ SpellDefs.poisonCloud = {
       immediate: true,
       air: true,
       source: src,
-      visual: { kind: 'miasma', color: '#8cff5a' },
+      visual: zv('miasma', '#8cff5a'),
       onEnemy(e, zone, g) {
         g.hitEnemy(e, tick);
       },
@@ -400,7 +400,7 @@ SpellDefs.sentinel = {
       landed: false,
       cd: 0.2,
       firedAt: -1,
-      visual: { kind: 'sentinel', color: '#80d8ff', drop: 0.6 },
+      visual: zv('sentinel', '#80d8ff', { drop: 0.6 }),
       update(zone, dt, g) {
         if (zone.age < 0.6) return;
         if (!zone.landed) {
@@ -468,7 +468,7 @@ SpellDefs.blackHole = {
       interval: 0.2,
       air: true,
       source: src,
-      visual: { kind: 'blackHole', color: '#b388ff' },
+      visual: zv('blackHole', '#b388ff'),
       update(zone, dt, g) {
         // drag ground enemies that slipped past the centre back into it (shares the gravity budget)
         for (const e of g.enemies) {
