@@ -1,12 +1,32 @@
 import * as THREE from 'three';
 import { glow, mat } from '../materials.js';
+import { kaelModel } from './heroes/kael.js';
+import { brannModel } from './heroes/brann.js';
+import { lyraModel } from './heroes/lyra.js';
+import { seraphineModel } from './heroes/seraphine.js';
+import { ysoldeModel } from './heroes/ysolde.js';
+import { vexModel } from './heroes/vex.js';
+import './heroes/projectiles.js';
 
 /**
  * HERO MODELS. HeroModels[def.model] = (def) => THREE.Object3D
  * Faces local +X, feet at y = 0, ~0.9 tiles tall.
- * userData.update(dt, hero, time) optional; userData.onAttack(hero) optional.
+ * userData.update(dt, hero, time) animates idle bob / walk cycle (hero.moving) / attack swing /
+ * ability cast (detected from hero.abilityCooldown jumping up) / level-up glow (hero.level rising);
+ * userData.onAttack(hero) is called by EntityViews on 'heroAttack'. Level parts (pauldrons, halos,
+ * companions) appear at levels 5 and 10. update() tolerates a partial hero object (menus can pass
+ * { level, moving: false }) for previews.
+ * Builders live in ./heroes/*.js (kit.js + humanoid.js); hero projectile models in ./heroes/projectiles.js.
  */
 export const HeroModels = Object.create(null);
+Object.assign(HeroModels, {
+  kael: kaelModel,
+  brann: brannModel,
+  lyra: lyraModel,
+  seraphine: seraphineModel,
+  ysolde: ysoldeModel,
+  vex: vexModel,
+});
 
 export function genericHero(def) {
   const g = new THREE.Group();
@@ -28,7 +48,7 @@ export function genericHero(def) {
   g.add(orb);
   g.userData.update = (dt, hero, t) => {
     orb.position.y = 0.88 + Math.sin(t * 4) * 0.03;
-    g.position.y = hero.moving ? Math.abs(Math.sin(t * 12)) * 0.05 : 0;
+    g.position.y = hero?.moving ? Math.abs(Math.sin(t * 12)) * 0.05 : 0;
   };
   return g;
 }
