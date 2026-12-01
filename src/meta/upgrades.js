@@ -306,9 +306,9 @@ export const UPGRADES = [
   spec('railgun', 'Magnetic Rails', '🔫', { dmg: 0.04, rate: 0.03 }, 'Superconducting rails for your Railguns.'),
   spec('vortex', 'Event Horizon', '🌀', { range: 0.04, rate: 0.03, cost: 0.03 }, 'Gravity Wells pull from further away, more often.'),
   spec('missile', 'Guidance Systems', '🚀', { dmg: 0.04, range: 0.03 }, 'Skyhammer missiles lock on from further out.'),
-  doctrine('siegeDoctrine', 'Siege Doctrine', '🏯', ['ballista', 'cannon', 'mortar', 'missile'], { dmg: 0.03, range: 0.02 }, 'Ballistae, Cannons, Mortars and Skyhammers.'),
-  doctrine('elementalDoctrine', 'Elemental Doctrine', '🌋', ['frost', 'flame', 'tesla', 'venom'], { dmg: 0.03, range: 0.02 }, 'Frost Spires, Flame Braziers, Tesla Coils and Venom Hives.'),
-  doctrine('aetherDoctrine', 'Aether Doctrine', '🔭', ['prism', 'railgun', 'vortex', 'beacon'], { dmg: 0.03, range: 0.02 }, 'Prism Lenses, Railguns, Gravity Wells and Beacons.'),
+  doctrine('siegeDoctrine', 'Siege Doctrine', '🏯', ['ballista', 'cannon', 'mortar', 'missile'], { dmg: 0.03, range: 0.02 }, 'Drill Ballistae, Cannons, Mortars and Skyhammers as one great battery.'),
+  doctrine('elementalDoctrine', 'Elemental Doctrine', '🌋', ['frost', 'flame', 'tesla', 'venom'], { dmg: 0.03, range: 0.02 }, 'Attune Frost Spires, Flame Braziers, Tesla Coils and Venom Hives to the elements.'),
+  doctrine('aetherDoctrine', 'Aether Doctrine', '🔭', ['prism', 'railgun', 'vortex', 'beacon'], { dmg: 0.03, range: 0.02 }, 'Refine the aether cores of Prism Lenses, Railguns, Gravity Wells and Beacons.'),
 
   // ================================================================== SPELLS
   {
