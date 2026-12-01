@@ -407,7 +407,7 @@ export const TOWERS = {
       { cost: 220, name: 'Skyhammer Battery', stats: { muzzleHeight: 0.73, muzzleForward: 0.32, damage: 25, range: 4.2, rate: 0.62, projectile: 'missile', projectileSpeed: 10, splash: 0.7, multishot: 3, salvo: true, barrels: 3, barrelSpread: 0.2, bonus: { flying: 2 }, visual: V('missile', '#ff5722', 1.15, { fxTrail: 'smoke' }) } },
     ],
     branches: {
-      a: { name: 'Swarm Pod', desc: 'Unleashes a swarm of 8 mini-missiles per salvo.', cost: 330, stats: { muzzleHeight: 0.76, muzzleForward: 0.28, damage: 22, range: 4.4, rate: 0.58, projectile: 'missile', projectileSpeed: 11, splash: 0.6, multishot: 8, salvo: true, salvoDelay: 0.05, barrels: 4, barrelSpread: 0.13, missileTurn: 8, bonus: { flying: 2 }, visual: V('minimissile', '#ff8a65', 1, { fxTrail: 'smoke' }) } },
+      a: { name: 'Swarm Pod', desc: 'Unleashes a swarm of 8 mini-missiles per salvo.', cost: 330, stats: { muzzleHeight: 0.74, muzzleForward: 0.23, damage: 22, range: 4.4, rate: 0.58, projectile: 'missile', projectileSpeed: 11, splash: 0.6, multishot: 8, salvo: true, salvoDelay: 0.05, barrels: 4, barrelSpread: 0.13, missileTurn: 8, bonus: { flying: 2 }, visual: V('minimissile', '#ff8a65', 1, { fxTrail: 'smoke' }) } },
       b: { name: 'Doomsday Silo', desc: 'One enormous warhead with a huge blast radius.', cost: 360, stats: { muzzleHeight: 0.91, muzzleForward: 0.41, damage: 340, range: 5.0, rate: 0.28, projectile: 'missile', projectileSpeed: 8, splash: 2.0, multishot: 1, missileTurn: 4, bonus: { flying: 2 }, visual: V('warhead', '#ff3d00', 1, { fxTrail: 'fire' }) } },
     },
   },

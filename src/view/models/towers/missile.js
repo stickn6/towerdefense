@@ -51,14 +51,15 @@ export function missileModel(tier, branch) {
     for (const s of [1, -1]) A(k.root, G.box(0.3, 0.032, 0.03), mat('#212121'), [0, top + 0.012, s * 0.27]);
   } else if (branch === 'a') {
     // honeycomb pod 2 x 4 mini tubes
-    A(tilt, G.box(0.42, 0.24, 0.42), olive, [0.06, 0.02, 0]);
-    A(tilt, G.box(0.44, 0.04, 0.44), oliveD, [0.06, 0.15, 0]);
+    A(tilt, G.box(0.34, 0.24, 0.42), olive, [0.04, 0.02, 0]);
+    A(tilt, G.box(0.36, 0.04, 0.44), oliveD, [0.04, 0.15, 0]);
+    for (const s of [1, -1]) A(tilt, G.box(0.3, 0.03, 0.03), mat('#fdd835'), [0.04, 0.06, s * 0.215]);
     for (let r = 0; r < 2; r++)
       for (let c = 0; c < 4; c++) {
         const y = -0.04 + r * 0.11;
         const z = -0.15 + c * 0.1;
-        A(tilt, G.tube(0.04, 0.04, 0.03, 6), mat('#151515'), [0.275, y, z]);
-        addRocket(barrel, 0.2, y, z, 0.12, 0.022, M.emit('#ff5722', 0.4));
+        A(tilt, G.tube(0.04, 0.04, 0.03, 6), mat('#151515'), [0.215, y, z]);
+        addRocket(barrel, 0.15, y, z, 0.12, 0.022, M.emit('#ff5722', 0.4));
       }
   } else {
     // individual launch tubes on a cradle: 2 (L1), 2 big (L2), 2x3 pack (L3)
@@ -87,7 +88,7 @@ export function missileModel(tier, branch) {
     A(radar, G.cyl(0.008, 0.008, 0.08, 4), M.ironDark(), [0.04, 0, 0], [0, 0, Math.PI / 2]);
     k.mesh(radar, G.oct(0.018), M.glow('#ff1744', 2.5), [0.08, 0, 0]);
   }
-  const muzzle = k.marker(tilt, branch === 'b' ? 0.45 : branch === 'a' ? 0.28 : 0.24 + lvl * 0.03, branch === 'b' ? 0.05 : lvl >= 3 ? 0.06 : 0.0, 0);
+  const muzzle = k.marker(tilt, branch === 'b' ? 0.45 : branch === 'a' ? 0.23 : 0.24 + lvl * 0.03, branch === 'b' ? 0.05 : lvl >= 3 ? 0.06 : 0.0, 0);
   const root = k.finish();
   root.userData.muzzle = muzzle;
   const reload = new Float32Array(rockets.length);
