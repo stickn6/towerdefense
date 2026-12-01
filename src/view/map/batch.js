@@ -24,7 +24,14 @@ export class GeoBatch {
    */
   add(geo, matrix, o = {}) {
     if (!geo) return;
-    const g = geo.index ? (geo.userData._nonIndexed ??= geo.toNonIndexed()) : geo;
+    let g = geo;
+    if (geo.index) {
+      g = geo.userData._nonIndexed;
+      if (!g) {
+        g = geo.userData._nonIndexed = geo.toNonIndexed();
+        (this._tmp ||= []).push(geo);
+      }
+    }
     this.items.push({ geo: g, m: matrix.clone(), phase: o.phase ?? 0, sway: o.sway ?? geo.userData.sway ?? 0, tint: o.tint || null, glowMul: o.glowMul ?? 1 });
     this.count += g.attributes.position.count;
   }
@@ -97,6 +104,11 @@ export class GeoBatch {
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
+    for (const src of this._tmp || []) {
+      src.userData._nonIndexed?.dispose();
+      delete src.userData._nonIndexed;
+    }
+    this._tmp = null;
     return geo;
   }
 }

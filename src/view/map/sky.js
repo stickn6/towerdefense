@@ -21,6 +21,7 @@ export function buildSky(theme) {
   if (s.nebula) defines.USE_NEBULA = '';
   if (s.cloudSea) defines.USE_CLOUDSEA = '';
   if (s.sunSize > 0) defines.USE_SUNDISC = '';
+  if (s.moon) defines.USE_MOON = '';
   const uniforms = {
     uZenith: { value: col(s.zenith, theme.skyTop) },
     uHorizon: { value: col(s.horizon, theme.skyBottom) },
@@ -40,6 +41,9 @@ export function buildSky(theme) {
     uNeb2: { value: col(s.nebula2, '#e0208f') },
     uCloudSea: { value: s.cloudSea ?? 0 },
     uCloudColor: { value: col(s.cloudColor, '#ffffff') },
+    uMoonDir: { value: new THREE.Vector3(...(s.moon?.dir || [0, 1, 0])).normalize() },
+    uMoonSize: { value: s.moon?.size ?? 0.03 },
+    uMoonColor: { value: col(s.moon?.color, '#f4f0ff') },
     uTime: { value: 0 },
     uFlash: { value: new THREE.Color(0, 0, 0) }, // additive flash (lightning, surges)
     uTint: { value: new THREE.Color(1, 1, 1) }, // multiplicative tint (storms, darkness)
@@ -61,7 +65,8 @@ export function buildSky(theme) {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uZenith, uHorizon, uAbyss, uSunColor, uStarColor, uAur1, uAur2, uNeb1, uNeb2, uCloudColor, uFlash, uTint;
-      uniform vec3 uSunDir;
+      uniform vec3 uSunDir, uMoonDir, uMoonColor;
+      uniform float uMoonSize;
       uniform float uHorizonY, uSunSize, uSunGlow, uStars, uAurora, uNebula, uCloudSea, uTime, uTintAmt;
       varying vec3 vDir;
 
@@ -97,6 +102,18 @@ export function buildSky(theme) {
         #ifdef USE_SUNDISC
           float disc = smoothstep(cos(uSunSize), cos(uSunSize * 0.8), sd);
           col = mix(col, uSunColor * 2.2, disc);
+        #endif
+
+        #ifdef USE_MOON
+        {
+          float md = dot(d, uMoonDir);
+          float disc = smoothstep(cos(uMoonSize), cos(uMoonSize * 0.92), md);
+          // crescent: subtract a disc offset away from the sun side
+          vec3 off = normalize(uMoonDir + normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0))) * uMoonSize * 0.9);
+          float shadow = smoothstep(cos(uMoonSize * 0.95), cos(uMoonSize * 0.85), dot(d, off));
+          col += uMoonColor * pow(max(md, 0.0), 900.0) * 0.35;
+          col = mix(col, uMoonColor * 1.3, disc * (1.0 - shadow * 0.85));
+        }
         #endif
 
         #ifdef USE_NEBULA

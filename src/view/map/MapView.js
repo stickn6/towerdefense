@@ -316,6 +316,7 @@ export class MapView {
     if (renderer) {
       if (renderer.renderer) renderer.renderer.toneMappingExposure = th.exposure ?? 1;
       if (th.bloom) renderer.setBloom?.(...th.bloom);
+      this._bloomPass = renderer.bloom;
     }
     this.env = {
       scene,
@@ -355,6 +356,12 @@ export class MapView {
     waterUniforms.uTime.value = t;
     if (this.skyUniforms) this.skyUniforms.uTime.value = t;
     if (this.camera) this.sky.position.copy(this.camera.position);
+    // the renderer rebuilds its bloom pass on quality changes: re-apply the biome bloom
+    const r = this.env?.renderer;
+    if (r && r.bloom && r.bloom !== this._bloomPass && this.theme.bloom) {
+      r.setBloom(...this.theme.bloom);
+      this._bloomPass = r.bloom;
+    }
     for (const a of this.animated) a.update(dt, t);
     for (const l of this.glowLights) l.intensity = l.userData.base * (0.8 + 0.2 * Math.sin(t * 1.3 + l.userData.phase)) * envUniforms.uGlowBoost.value;
   }

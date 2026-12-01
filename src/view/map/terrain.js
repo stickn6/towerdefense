@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { T } from '../../sim/constants.js';
-import { GeoBatch, trs } from './batch.js';
-import { paint, compose, at, warp, jitterColor } from './decor.js';
+import { trs } from './batch.js';
+import { paint, compose, at, warp } from './decor.js';
 
 /**
  * Island terrain: chamfered ground tiles, sunken road with per-biome surfaces and curbs, layered rock
@@ -542,8 +542,6 @@ export function buildGroundDetail(info, theme, rng, batch) {
   const tint = new THREE.Color();
   const tc = (hex, l = 0, amt = 0.06) => tint.set(hex).offsetHSL((rng.next() - 0.5) * 0.015, 0, l + (rng.next() - 0.5) * amt).clone();
 
-  const blade = paint(new THREE.ConeGeometry(0.02, 1, 3), '#ffffff');
-  blade.translate(0, 0.5, 0);
   const tuft = compose([
     [at(new THREE.ConeGeometry(0.018, 0.1, 3), 0, 0.05, 0, 0, 0, 0.25), '#ffffff'],
     [at(new THREE.ConeGeometry(0.018, 0.13, 3), 0.02, 0.065, 0.01, 0.1, 1, -0.15), '#ffffff'],
@@ -596,7 +594,6 @@ export function buildGroundDetail(info, theme, rng, batch) {
       }
     }
   }
-  for (const gg of [blade, tuft, pebble, lump, shard, flat, flower]) gg.dispose();
+  for (const gg of [tuft, pebble, lump, shard, flat, flower]) gg.dispose();
 }
 
-export { jitterColor };

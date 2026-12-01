@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mat } from '../materials.js';
 import { compose, at, warp } from './decor.js';
 import { envMaterial } from './envMaterial.js';
 
@@ -427,4 +426,3 @@ export function makeNodes(nodes, theme, game) {
   return g;
 }
 
-export { mat };

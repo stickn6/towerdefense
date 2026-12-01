@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBatch, trs } from './batch.js';
-import { DecorBuilders, paint, compose, at, warp } from './decor.js';
+import { DecorBuilders, compose, at, warp } from './decor.js';
 import { makeBoardOcclusionTest } from './viewFilter.js';
 
 /**
@@ -278,4 +278,3 @@ function bobify(geo, amt) {
   b.userData = { bobbed: amt };
 }
 
-export { paint };
