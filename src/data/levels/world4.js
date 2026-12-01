@@ -6,7 +6,7 @@
  *
  * Maps are drawn with lane letters (see mapTools.js). Wave DSL: "<count> <enemy> [/interval] [+delay] [@lane|@*] [*hpMul]".
  */
-import { mapLevel } from './mapTools.js';
+import { mapLevel, ramp } from './mapTools.js';
 
 const ALL_TOWERS = ['ballista', 'cannon', 'frost', 'tesla', 'flame', 'mortar', 'prism', 'venom', 'mine', 'beacon', 'railgun', 'vortex', 'missile'];
 const DARK = { id: 'darkness', rangeMul: 0.85, first: 30, every: 45, duration: 12 };
@@ -221,7 +221,7 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l4',
-      hpScale: 1.4,
+      hpScale: 1.65,
       world: 3,
       index: 3,
       name: 'Wyvern Roost',
@@ -230,6 +230,7 @@ export const WORLD4_LEVELS = [
       startGold: 800,
       lives: 20,
       towers: ALL_TOWERS,
+      events: [{ id: 'shardGale', first: 40, every: 38 }],
       flyPaths: [
         [
           [-2, 1],
@@ -299,7 +300,7 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l5',
-      hpScale: 1.15,
+      hpScale: 1.35,
       world: 3,
       index: 4,
       name: 'The Deep Forge',
@@ -373,7 +374,7 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l6',
-      hpScale: 1.25,
+      hpScale: ramp(1.2, 2.5),
       world: 3,
       index: 5,
       name: 'Heart of the Prism',
@@ -411,7 +412,7 @@ export const WORLD4_LEVELS = [
         { g: ['16 golem /0.8 @*', '10 saboteur /0.6 +8 @*'], bonus: 66 },
         { g: ['40 shardling /0.15 @*', '12 wyvern /0.7 +6 @*', '10 clockwork /1 +12 @*'], bonus: 70, name: 'The Light Breaks', message: 'The crystals dim. Something vast is stirring below...' },
         {
-          g: ['1 boss_prism +3 @1 *0.95', '20 shardling /0.3 +8 @*', '6 golem /2 +14 @*', '4 juggernaut /4 +20 @*', '10 mirrorknight /1 +26 @*'],
+          g: ['1 boss_prism +3 @1 *1.1', '20 shardling /0.3 +8 @*', '6 golem /2 +14 @*', '4 juggernaut /4 +20 @*', '10 mirrorknight /1 +26 @*'],
           name: 'The Prismatic Titan',
           message: 'The Heart of the Prism awakens. The Prismatic Titan refracts into being!',
         },

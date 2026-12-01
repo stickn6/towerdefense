@@ -170,7 +170,8 @@ function compress(tiles) {
 /**
  * Convenience: build a level def from a map + the rest of the level fields.
  *   mapLevel(MAP_ROWS, { id, world, index, name, ..., hpScale? })
- * `hpScale` (balance knob) multiplies the health of every wave and is not kept on the level.
+ * `hpScale` (balance knob: a number or ramp(from, to)) multiplies the health of every non-boss group and is
+ * not kept on the level.
  */
 export function mapLevel(rows, def) {
   const m = parseMap(rows, { name: def.id });
@@ -195,16 +196,22 @@ export function cutCorners(wp) {
 
 /**
  * Multiply the health of every non-boss group of every wave (string-array or object form) — the
- * level-wide balance knob. Boss groups keep their explicit `*hpMul` so bosses are tuned on their own.
+ * level-wide balance knob. `k` is a number or a function (waveIndex, waveCount) -> number (see ramp()). Boss groups keep their explicit `*hpMul` so bosses are tuned on their own.
  */
 export function scaleWaves(k, waves) {
-  return waves.map((w) => {
+  return waves.map((w, i) => {
     const obj = Array.isArray(w) ? { g: w } : { ...w };
     const groups = obj.g || obj.groups || [];
     delete obj.groups;
-    obj.g = groups.map((g) => scaleGroup(g, k));
+    const ki = typeof k === 'function' ? k(i, waves.length) : k;
+    obj.g = groups.map((g) => scaleGroup(g, +ki.toFixed(3)));
     return obj;
   });
+}
+
+/** a health ramp for scaleWaves: `from` on the first wave to `to` on the last (linear) */
+export function ramp(from, to) {
+  return (i, n) => from + ((to - from) * i) / Math.max(1, n - 1);
 }
 
 function scaleGroup(g, k) {
