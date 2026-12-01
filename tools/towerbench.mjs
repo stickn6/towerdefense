@@ -51,7 +51,8 @@ let failures = 0;
 
 // ------------------------------------------------------------------ smoke test
 if (doSmoke) {
-  const level = getLevel('w1l1');
+  // w1l1's map and waves, with every tower available (the campaign level itself only unlocks the first few)
+  const level = { ...getLevel('w1l1'), towers: TOWER_ORDER };
   for (const id of TOWER_ORDER) {
     if (only && only !== id) continue;
     for (const [tier, br] of CONFIGS) {
