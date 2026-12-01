@@ -540,7 +540,7 @@ GameEventFx.towerBuilt = (fx, { tower: t }) => {
 GameEventFx.towerUpgraded = (fx, { tower: t }) => {
   const c = t.def.color || '#ffd54f';
   const branch = !!t.branch;
-  groundGlow(fx, t.x, t.z, 0.85, '#fff59d', 0.8, { mode: 2, opacity: 0.6, spin: 3, bright: 1.2 });
+  groundGlow(fx, t.x, t.z, 0.8, '#fff59d', 0.75, { mode: 2, opacity: 0.42, spin: 3, bright: 1 });
   ring(fx, t.x, t.z, 1.1, '#fff59d', 0.5);
   if (fx.budget(0.5)) flare(fx, t.x, 0.9, t.z, branch ? 0.7 : 0.45, '#ffe082', 0.3, branch);
   // spiral of golden sparkles rising around the tower

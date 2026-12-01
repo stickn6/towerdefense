@@ -17,6 +17,7 @@ import { fxGeo, rgb } from './fxkit.js';
  *   stun       orbiting stars (instanced)               shred   metal sparks + falling armour flakes
  *   vulnerable red marker above the head (instanced)    reveal  (stealth revealed) cyan shimmer ring + glints
  *   haste      speed streaks behind the enemy           regen   rising green plus signs
+ *   low hp     smoking wounds + embers (bosses more)
  */
 
 // ------------------------------------------------------------------ material variants
@@ -175,6 +176,8 @@ const shredFlake = O({ x: 0, y: 0, z: 0, count: 1, color: '#9ea7ad', color2: '#5
 const revealOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#62f6ff', size: 0.12, life: 0.6, speed: 0.35, spread: 0.25, up: 0.3, upBias: 0.8, gravity: -0.5, shape: 'star', bright: 1.6 });
 const hasteOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#ffffff', color2: '#ffe0b2', size: 0.07, life: 0.22, speed: 2.6, dir: { x: 1, y: 0, z: 0 }, cone: 0.05, drag: 3, bright: 1.1 });
 const dustOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#d7c7b0', color2: '#a89880', size: 0.16, life: 0.5, speed: 0.5, up: 0.3, upBias: 0.3, drag: 3, grow: 1, shape: 'smoke' });
+const hurtSmoke = O({ x: 0, y: 0, z: 0, count: 1, color: '#5b524c', color2: '#26221f', size: 0.18, life: 0.9, speed: 0.45, spread: 0.05, up: 0.2, upBias: 1, gravity: -0.7, drag: 1.4, grow: 1.4, shape: 'smoke', fadeIn: 0.2 });
+const hurtSpark = O({ x: 0, y: 0, z: 0, count: 2, color: '#fff3c4', color2: '#ff6d00', size: 0.06, life: 0.35, speed: 1.6, up: 1, upBias: 0.5, gravity: 5, drag: 1.2, shape: 'ember', bright: 1.6 });
 const regenOpt = O({ x: 0, y: 0, z: 0, count: 1, color: '#e8ffe0', color2: '#2ee66b', size: 0.13, life: 0.9, speed: 0.4, spread: 0.25, up: 0.1, upBias: 1, gravity: -0.6, drag: 1.2, shape: 'plus', bright: 1.4 });
 
 /**
@@ -425,6 +428,24 @@ FxModules.push({
           dustOpt.y = 0.05;
           dustOpt.z = z - sa * 0.15 * size;
           fx.smoke.emit(dustOpt);
+        }
+      }
+      // ---- badly hurt: smoking wounds (more as hp drops)
+      if (emit && e.hp < e.maxHp * 0.35) {
+        const k = (0.35 - e.hp / e.maxHp) / 0.35;
+        if (Math.random() < (0.8 + k * 3) * crowd * dt * (e.boss ? 3 : 1)) {
+          shell(x, z, bodyR * 0.7);
+          hurtSmoke.x = _sx;
+          hurtSmoke.y = topY - h * 0.15 + _sy;
+          hurtSmoke.z = _sz;
+          hurtSmoke.size = 0.12 + 0.1 * size;
+          fx.smoke.emit(hurtSmoke);
+          if (Math.random() < 0.35) {
+            hurtSpark.x = _sx;
+            hurtSpark.y = midY + _sy;
+            hurtSpark.z = _sz;
+            fx.sparks.emit(hurtSpark);
+          }
         }
       }
       // ---- regenerating (status)
