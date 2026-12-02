@@ -339,6 +339,9 @@ FxHandlers.bossMessage = (fx, d) => {
     wave(fx, d.x, d.z, 2.5, d.color || '#ffd54f', 0.8, { thin: true });
     fx.shake(d.phase ? 0.45 : 0.3);
   }
+  // a boss's arrival line is announced by the HUD (boss wave banner, or a banner for a boss arriving later in the
+  // wave); phase, enrage and world-event lines keep this banner
+  if (d.intro) return;
   if (quiet(fx) || typeof document === 'undefined' || !fx.text.layer) return;
   // messages arriving together (enrage + phase in one blow) are queued, each shown at least 1.6s
   if (st.banner && st.bannerShown < 1.6) {

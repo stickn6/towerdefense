@@ -161,6 +161,14 @@ export class Announcer {
     render();
   }
 
+  /** put the tip card away (without marking it seen) */
+  hideTips() {
+    const card = this.tips.firstElementChild;
+    if (!card || card.classList.contains('out')) return;
+    card.classList.add('out');
+    setTimeout(() => card.isConnected && card.remove(), 350);
+  }
+
   // ---------------------------------------------------------------- mode hint
   setMode(mode, arg, game) {
     if (mode === 'build' && arg) {
