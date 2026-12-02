@@ -26,8 +26,9 @@ export const DEFAULT_SETTINGS = {
   damageNumbers: true,
   floatingGold: true,
   screenShake: true,
+  screenFlash: true, // full-screen flashes, damage pulses, sky lightning, chromatic kicks
+  fxLights: true, // dynamic point lights from explosions (high quality)
   autoStartWaves: false,
-  showGrid: true,
   difficulty: 'normal',
   tutorial: true,
 };

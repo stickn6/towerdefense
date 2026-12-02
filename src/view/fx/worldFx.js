@@ -262,12 +262,15 @@ function eventPreset(type, theme, d) {
 const _c = new THREE.Color();
 const _c2 = new THREE.Color();
 
+const qualityFactor = (q) => (q === 'low' ? 0.4 : q === 'medium' ? 0.7 : 1);
+
 class Weather {
   constructor(fx) {
     this.fx = fx;
     this.map = fx.map;
     this.theme = fx.map?.theme || {};
-    this.quality = fx.settings?.quality === 'low' ? 0.4 : fx.settings?.quality === 'medium' ? 0.7 : 1;
+    this.qualityName = fx.settings?.quality;
+    this.quality = qualityFactor(this.qualityName);
     this.time = 0;
     this.ambient = ambientSpec(this.theme).map((s) => makeField(fx.scene, s, this.quality));
     this.events = new Map(); // type -> { preset, fields, cur, target, timer, data }
@@ -329,8 +332,21 @@ class Weather {
     if (d.z !== undefined) dv.z = d.z;
   }
 
+  /** the quality setting changed mid-level: rebuild the particle fields at the new density */
+  _setQuality(name) {
+    this.qualityName = name;
+    this.quality = qualityFactor(name);
+    for (const f of this.ambient) f.dispose();
+    this.ambient = ambientSpec(this.theme).map((s) => makeField(this.fx.scene, s, this.quality));
+    for (const ev of this.events.values()) {
+      for (const f of ev.fields) f.dispose();
+      ev.fields = (ev.preset.fields || []).map((s) => makeField(this.fx.scene, s, this.quality));
+    }
+  }
+
   update(dt) {
     const fx = this.fx;
+    if (fx.settings?.quality !== this.qualityName) this._setQuality(fx.settings?.quality);
     this.time += dt;
     const t = this.time;
     const scale = fx.sparks?.material?.uniforms?.scale?.value ?? 800;
@@ -421,7 +437,8 @@ class Weather {
       sky.uTintAmt.value = skyAmt;
       if (sky.uAurora) sky.uAurora.value = this.skyAurora0 + aurora;
       this.flash = Math.max(0, this.flash - dt * 3);
-      sky.uFlash.value.copy(this.flashColor).multiplyScalar(this.flash * 0.6);
+      // sky lightning / pulses are screen flashes too (Settings: Screen flashes)
+      sky.uFlash.value.copy(this.flashColor).multiplyScalar(fx.settings?.screenFlash === false ? 0 : this.flash * 0.6);
     }
     this._devils(dt, t);
     this._ambientTouches(dt, t);

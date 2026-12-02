@@ -12,6 +12,10 @@ import { AudioEngine } from './audio/AudioEngine.js';
 import { AchievementTracker } from './meta/achievements.js';
 import { UI } from './ui/UI.js';
 
+/** the menu backdrop follows the player's settings, minus in-battle feedback */
+const BACKDROP_FX = { damageNumbers: false, floatingGold: false, screenShake: false };
+const backdropSettings = (settings) => ({ ...settings, ...BACKDROP_FX });
+
 /**
  * Application shell: owns the renderer, the profile, audio, UI and the current level.
  *
@@ -58,6 +62,7 @@ export class App {
     this.profile.setSetting(key, value);
     if (key === 'quality') this.renderer.setQuality(value);
     if (this.view?.fx) this.view.fx.settings = this.settings;
+    if (this.backdrop?.view?.fx) this.backdrop.view.fx.settings = backdropSettings(this.settings);
     this.bus.emit('settingsChanged', { key, value });
   }
 
@@ -144,7 +149,7 @@ export class App {
     mods.startGold += 600;
     mods.lives += 1000;
     const game = new Game({ level, mods, heroId: null, spells: [], mode: 'campaign', seed: 7 });
-    const view = new GameView({ game, renderer: this.renderer, appBus: new EventBus(), fxLayer: this.fxLayer, settings: { ...this.settings, damageNumbers: false, floatingGold: false, screenShake: false } });
+    const view = new GameView({ game, renderer: this.renderer, appBus: new EventBus(), fxLayer: this.fxLayer, settings: backdropSettings(this.settings) });
     view.interaction.enabled = false;
     view.cameraController.enabled = false;
     view.cameraController.goalDistance *= 0.8;

@@ -141,7 +141,10 @@ export class Hud {
       }
       if (delta < 0) {
         this.top.flashLives();
-        this.vignette.animate?.([{ opacity: 0 }, { opacity: Math.min(1, 0.45 + -delta * 0.08), offset: 0.15 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' });
+        // red edge flash: the post-process grade pulses on leaks (medium/high); 'low' has no post chain
+        const st = this.app.settings;
+        if (st.quality === 'low' && st.screenFlash !== false)
+          this.vignette.animate?.([{ opacity: 0 }, { opacity: Math.min(1, 0.45 + -delta * 0.08), offset: 0.15 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' });
       }
     });
     on(g, 'enemyLeaked', ({ enemy }) => {

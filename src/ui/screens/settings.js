@@ -48,6 +48,8 @@ export function settingsPanel(ui, opts = {}) {
       'Shadows, bloom glow and resolution',
     ),
     row('Screen shake', toggle(s.screenShake !== false, (v) => set('screenShake', v))),
+    row('Screen flashes', toggle(s.screenFlash !== false, (v) => set('screenFlash', v)), 'Lightning, boss deaths and damage pulses — turn off if flashing light bothers you'),
+    row('Light flashes', toggle(s.fxLights !== false, (v) => set('fxLights', v)), 'Dynamic lights from explosions (High quality)'),
     row('Damage numbers', toggle(s.damageNumbers !== false, (v) => set('damageNumbers', v)), 'Critical hits and big blows'),
     row('Floating gold', toggle(s.floatingGold !== false, (v) => set('floatingGold', v)), 'Bounty popups on kills'),
   );

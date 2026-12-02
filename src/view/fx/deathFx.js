@@ -127,7 +127,7 @@ export function bossDeath(fx, e) {
   // instant beat: flash + shake + chromatic kick
   fx.shake(0.75);
   fx.flashScreen('#ffffff', 0.18);
-  if (!fx.quiet) ScreenFx.aberrate(0.012);
+  if (!fx.quiet && fx.settings.screenFlash !== false) ScreenFx.aberrate(0.012);
   fx.light(x, y + 1, z, '#ffffff', 3, 6, 0.6);
   flare(fx, x, y + 0.6, z, 0.6 + size * 0.2, color, 0.35, true, 1.3);
   shockwave(fx, x, z, size * 1.6, '#ffffff', 0.5);
@@ -209,7 +209,7 @@ export function bossDeath(fx, e) {
   fx.after(charge, () => {
     fx.slowMo(1.5, 0.3);
     fx.flashScreen('#fff8e8', 0.3);
-    if (!fx.quiet) ScreenFx.aberrate(0.016);
+    if (!fx.quiet && fx.settings.screenFlash !== false) ScreenFx.aberrate(0.016);
     fx.shake(1);
     fx.light(x, y + 1.5, z, '#fff3e0', 5, 8, 1.2);
     explosion(fx, x, y + 0.2, z, 2.2, color, { noShake: true, smoke: 1.5 });
