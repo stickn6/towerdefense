@@ -6,6 +6,8 @@ import { buildProjectileModel } from './models/projectileModels.js';
 import { buildHeroModel } from './models/heroModels.js';
 import { basic, disposeObject, glow, shared } from './materials.js';
 import { PATH_Y } from './map/MapView.js';
+import { EnemyInstancer } from './EnemyInstancer.js';
+import { variantKey } from './fx/statusFx.js';
 
 /**
  * Keeps three.js objects in sync with sim entities by diffing ids each frame.
@@ -29,6 +31,7 @@ export class EntityViews {
     this.zoneMatPool = new Map(); // color -> [disc material]
     this.heroView = null;
     this.bars = new HealthBars(this.root);
+    this.instancer = new EnemyInstancer(this.root);
     this._seen = new Set();
 
     this._offFire = game.on('towerFired', ({ tower }) => {
@@ -69,7 +72,9 @@ export class EntityViews {
       seen.add(e.id);
       let v = this.enemyViews.get(e.id);
       if (!v) {
-        v = { model: this._takeEnemyModel(e), type: e.type, hidden: null, spawn: 0 };
+        // inst: drawn through the EnemyInstancer; the model is then a detached, never-drawn proxy
+        const inst = this.instancer.accepts(e.def);
+        v = { model: this._takeEnemyModel(e, !inst), type: e.type, hidden: null, spawn: 0, inst };
         this.enemyViews.set(e.id, v);
       }
       const m = v.model;
@@ -95,12 +100,32 @@ export class EntityViews {
       }
       m.visible = !(e.untargetable && !e.flying && (e.state.burrowDepth ?? 1) >= 1 && burrowY < -0.45);
       m.userData.update?.(dt, e, time);
+      if (v.inst) this._instance(v, e);
     }
+    this.instancer.end();
     for (const [id, v] of this.enemyViews) {
       if (!seen.has(id)) {
         this._releaseEnemyModel(v);
         this.enemyViews.delete(id);
       }
+    }
+  }
+
+  /** instanced enemy: pose its proxy into the instancer, or draw the proxy itself while ghosted */
+  _instance(v, e) {
+    const m = v.model;
+    // a stealth-hidden enemy needs its own translucent ghost materials: draw the proxy meanwhile
+    const asMesh = !!v.hidden;
+    if (asMesh !== (m.parent === this.root)) {
+      if (asMesh) this.root.add(m);
+      else this.root.remove(m);
+    }
+    if (asMesh || !m.visible) return;
+    m.updateMatrixWorld(true);
+    if (!this.instancer.add(v.type, m, variantKey(e))) {
+      // model does not fit its type's instancing slots: draw it as a plain mesh from now on
+      v.inst = false;
+      this.root.add(m);
     }
   }
 
@@ -125,18 +150,20 @@ export class EntityViews {
       if (!pool) this.enemyPool.set(def.id, (pool = []));
       pool.push(m);
       out.push(m);
+      // instanced types: create their (empty) instanced meshes now so the warm-up compiles them too
+      if (this.instancer.accepts(def)) this.instancer.prepare(def.id, m);
     }
     return out;
   }
 
-  _takeEnemyModel(e) {
+  _takeEnemyModel(e, attach = true) {
     const pool = this.enemyPool.get(e.type);
     let m = pool && pool.pop();
     if (!m) m = this._newEnemyModel(e.def);
     m.visible = true;
     m.rotation.set(0, -e.angle, 0);
     m.userData.reset?.(e);
-    this.root.add(m);
+    if (attach) this.root.add(m);
     return m;
   }
 
@@ -324,6 +351,8 @@ export class EntityViews {
     this.scene.remove(this.root);
     disposeObject(this.root);
     for (const pool of this.enemyPool.values()) for (const m of pool) disposeObject(m);
+    for (const v of this.enemyViews.values()) if (!v.model.parent) disposeObject(v.model);
+    this.instancer.dispose();
     for (const v of this.zoneViews.values()) v.disc.material.dispose();
     for (const pool of this.zoneMatPool.values()) for (const m of pool) m.dispose();
     this.bars.dispose();
