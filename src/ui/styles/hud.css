@@ -176,8 +176,11 @@
 .tch-t { font-size: 13.5px; line-height: 1.4; margin-top: 4px; }
 .tch-btns { display: flex; flex-direction: column; gap: 6px; }
 
-.mode-hint { position: absolute; left: 50%; bottom: calc(102px + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 999px; white-space: nowrap;
-  background: rgba(8, 12, 26, 0.86); border: 1px solid rgba(94, 242, 255, 0.4); font: 700 13px/1 var(--font-ui); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); animation: toastIn 0.25s ease both; }
+/* centred with auto margins, not a translate: the entry animation owns `transform` (and fills only backwards,
+   so `.hud.ended` can still fade it); max-width keeps the pill inside its left/right insets */
+.mode-hint { position: absolute; left: 12px; right: 12px; margin: 0 auto; width: max-content; max-width: calc(100% - 24px); bottom: calc(102px + var(--safe-b)); display: flex; align-items: center; justify-content: center; gap: 10px; padding: 7px 14px; border-radius: 999px; white-space: nowrap; box-sizing: border-box;
+  background: rgba(8, 12, 26, 0.86); border: 1px solid rgba(94, 242, 255, 0.4); font: 700 13px/1 var(--font-ui); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); animation: toastIn 0.25s ease backwards; }
+.mode-hint > span { min-width: 0; }
 .mode-hint.hidden { display: none; }
 .mh-icon { font-size: 18px; }
 .mh-keys { font-weight: 600; font-size: 11.5px; color: var(--muted); }
@@ -454,7 +457,9 @@
   .ic-counter { display: none; }
   .tip-slot { top: calc(112px + var(--safe-t)); bottom: auto; left: 8px; right: 8px; width: auto; transform: none; }
   .tch-btns { flex-direction: column; }
-  .mode-hint { bottom: calc(88px + var(--safe-b)); font-size: 12px; }
+  /* centred in the room left of the right-hand dock (hero + spells), wrapping long tower / spell names */
+  .mode-hint { left: calc(8px + var(--safe-l)); right: calc(78px + var(--safe-r)); max-width: calc(100% - 86px - var(--safe-l) - var(--safe-r)); bottom: calc(88px + var(--safe-b)); gap: 4px 8px; padding: 7px 12px; border-radius: 16px; font-size: 12px; line-height: 1.25; white-space: normal; text-align: center; flex-wrap: wrap; }
+  .hud:not(.layer):not(.has-hero):not(.has-spells) .mode-hint { right: calc(8px + var(--safe-r)); max-width: calc(100% - 16px - var(--safe-l) - var(--safe-r)); }
   .mh-keys { display: none; }
   .wave-banner { top: 26%; width: 100%; }
   .wb-title { font-size: 38px; }
