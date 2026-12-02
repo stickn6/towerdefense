@@ -18,6 +18,8 @@ import { levelEnemies } from '../screens/levelInfo.js';
 import { TOWERS } from '../../data/towers.js';
 
 const SPEEDS = [1, 2, 3];
+/** early calls are refused while this many waves are still spawning (stops wave stacking by tap / key spam) */
+const MAX_SPAWNING_WAVES = 2;
 /** physical key fallback for layouts where digits need Shift (AZERTY ...) */
 const CODE_KEYS = { Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5', Digit6: '6', Digit7: '7', Digit8: '8', Digit9: '9', Digit0: '0', Minus: '-', Equal: '=', KeyB: 'b' };
 const GOLD_POPUP_REASONS = new Set(['wave', 'early', 'income', 'interest', 'sell', 'mine', 'bonus', 'spell', 'event', 'refund']);
@@ -224,9 +226,28 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- actions
+  /** number of distinct waves whose enemies are still spawning */
+  wavesSpawning() {
+    const sp = this.game.waves.spawners;
+    if (sp.length <= 1) return sp.length;
+    const seen = new Set();
+    for (const s of sp) seen.add(s.wave);
+    return seen.size;
+  }
+
+  /** true while early calls are on hold because too many waves are still arriving */
+  callBlocked() {
+    const g = this.game;
+    return g.state === 'playing' && g.waves.hasNext && g.waves.countdown == null && this.wavesSpawning() >= MAX_SPAWNING_WAVES;
+  }
+
   callWave() {
     const g = this.game;
     if (g.state === 'ready' || (g.state === 'playing' && g.waves.hasNext)) {
+      if (this.callBlocked()) {
+        this.ui.toast('Two waves are already marching in — wait for them to arrive', 'error', 1400);
+        return;
+      }
       this.ui.sfx('click');
       g.callNextWave();
       if (this.app.paused && !this.pauseMenu) this.app.setPaused(false);
@@ -395,6 +416,8 @@ export class Hud {
     const v = this.view;
     if (!v) return false;
     const code = e.code;
+    // held keys auto-repeat: every HUD action is one press = one action (no wave / upgrade / spell spam)
+    if (e.repeat) return false;
     if (this.result) {
       if (code === 'Enter' || code === 'NumpadEnter') {
         this.result.primary();
