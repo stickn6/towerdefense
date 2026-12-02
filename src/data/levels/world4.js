@@ -388,7 +388,7 @@ export const WORLD4_LEVELS = [
     {
       id: 'w4l6',
       hpScale: ramp(1.701, 3.544),
-      bossScale: 1.13,
+      bossScale: 1.073,
       world: 3,
       index: 5,
       name: 'Heart of the Prism',
