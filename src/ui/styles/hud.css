@@ -290,6 +290,9 @@
 .spell-icon { position: relative; z-index: 1; font-size: 25px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
 .spell-btn .radial, .ability-btn .radial { z-index: 2; }
 .sp-cd { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; font: 900 17px/1 var(--font-ui); color: #fff; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+/* before the first wave spell cooldowns are paused: a pause mark instead of a frozen countdown */
+.spell-btn.waiting { filter: saturate(0.45) brightness(0.75); }
+.spell-btn.waiting .sp-cd::after { content: ''; width: 12px; height: 15px; box-sizing: border-box; border-left: 4px solid #fff; border-right: 4px solid #fff; filter: drop-shadow(0 1px 2px #000); opacity: 0.9; }
 .spell-key { position: absolute; z-index: 4; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 6px; font: 800 10px/16px var(--font-ui); text-align: center; color: var(--text); background: #0b1020; border: 1px solid var(--line-2); }
 .hero-block { display: flex; align-items: flex-end; gap: 8px; }
 .hero-portrait { --c: #5ef2ff; position: relative; width: 78px; height: 78px; border-radius: 50%; padding: 0; cursor: pointer; border: 0; background: transparent; }

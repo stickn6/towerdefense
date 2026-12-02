@@ -41,7 +41,7 @@ export class SpellBook {
     if (!s || g.state === 'won' || g.state === 'lost') return false;
     if (g.state === 'ready') {
       // cooldowns only run once the battle has started (Game.update), so nothing is castable before it
-      g.emit('actionFailed', { action: 'spell', reason: 'Start the battle first' });
+      g.emit('actionFailed', { action: 'spell', reason: 'Spells charge once the battle starts' });
       return false;
     }
     if (s.cooldown > 0) return false;

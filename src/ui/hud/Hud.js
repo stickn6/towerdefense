@@ -278,6 +278,11 @@ export class Hud {
     const slot = g.spellbook.slots[i];
     const ia = this.view?.interaction;
     if (!slot || !ia || g.state === 'won' || g.state === 'lost') return;
+    if (g.state === 'ready') {
+      // cooldowns wait for the battle: let the sim refuse it (actionFailed -> toast + error sound)
+      g.castSpell(i, 0, 0);
+      return;
+    }
     if (slot.cooldown > 0) {
       this.ui.toast(`${slot.def.name} recharging — ${Math.ceil(slot.cooldown)}s`, 'error', 1200);
       return;

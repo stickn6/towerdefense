@@ -6,6 +6,9 @@ import { heroLines, spellLines } from '../format.js';
 
 const SPELL_KEYS = ['Z', 'X', 'C'];
 
+/** radial sweep fraction for a running cooldown, rounded to 1/200 (never 0 while it still runs) */
+const sweep = (cd, max) => Math.max(0.005, Math.round((cd / (max || 1)) * 200) / 200);
+
 /**
  * Bottom-left dock: hero portrait (level, xp ring, select) + hero ability, and spell buttons
  * with radial cooldown sweeps and hotkeys.
@@ -32,7 +35,14 @@ export class HeroSpells {
               color: d.color,
               sub: `Cooldown ${Math.round(g.spellbook.maxCooldown(slot))}s${d.radius ? ` · Radius ${d.radius}` : ''}`,
               lines: [d.desc, ...spellLines(d, g.mods.spellPower ?? 1).map((l) => h('div.tip-dim', null, '• ' + l))],
-              foot: slot.cooldown > 0 ? `Ready in ${Math.ceil(slot.cooldown)}s` : d.targeting === 'none' ? `${isTouch() ? 'Tap' : 'Click'} to cast` : `${isTouch() ? 'Tap' : 'Click'}, then pick a spot on the map`,
+              foot:
+                g.state === 'ready'
+                  ? `Charges once the battle starts${slot.cooldown > 0 ? ` · then ready in ${Math.ceil(slot.cooldown)}s` : ''}`
+                  : slot.cooldown > 0
+                    ? `Ready in ${Math.ceil(slot.cooldown)}s`
+                    : d.targeting === 'none'
+                      ? `${isTouch() ? 'Tap' : 'Click'} to cast`
+                      : `${isTouch() ? 'Tap' : 'Click'}, then pick a spot on the map`,
             }),
           'data-tip-side': 'right',
           onclick: () => hud.castSpell(i),
@@ -42,7 +52,7 @@ export class HeroSpells {
         cdText,
         h('span.spell-key', null, SPELL_KEYS[i]),
       );
-      return { slot, btn, rad, cdText, last: -1, ready: null };
+      return { slot, btn, rad, cdText, q: -1, text: null, ready: null, waiting: null };
     });
 
     this.heroEl = null;
@@ -91,7 +101,7 @@ export class HeroSpells {
         h('span.spell-key', null, 'H'),
       );
       this.heroEl = h('div.hero-block', null, this.portrait, this.abBtn);
-      this._hero = { lvl: -1, xp: -1, cd: -1, stun: null };
+      this._hero = { lvl: -1, xp: -1, q: -1, text: null, ready: null, stun: null };
     }
     this.el = h('div.dock-left.interactive', null, this.spells.length ? h('div.spell-col', null, this.spells.map((s) => s.btn)) : null, this.heroEl);
   }
@@ -108,20 +118,30 @@ export class HeroSpells {
   update() {
     const g = this.game;
     const book = g.spellbook;
+    // spell cooldowns only run once the battle starts (Game.update): until then the buttons wait
+    const waiting = g.state === 'ready';
     for (const s of this.spells) {
       const cd = s.slot.cooldown;
-      const max = book.maxCooldown(s.slot) || 1;
       const ready = cd <= 0;
       if (ready !== s.ready) {
-        s.ready = ready;
         toggleClass(s.btn, 'ready', ready);
-        if (ready && s.last >= 0) s.btn.animate?.([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
+        if (ready && s.ready === false) s.btn.animate?.([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
+        s.ready = ready;
       }
-      const q = ready ? 0 : Math.round((cd / max) * 200) / 200;
-      if (q !== s.last) {
-        s.last = q;
+      if (waiting !== s.waiting) {
+        s.waiting = waiting;
+        toggleClass(s.btn, 'waiting', waiting);
+      }
+      // sweep and label are cached separately, so 'almost ready' (sweep ~0, label "1") never sticks once ready
+      const q = ready ? 0 : sweep(cd, book.maxCooldown(s.slot));
+      if (q !== s.q) {
+        s.q = q;
         s.rad.set(q);
-        setText(s.cdText, ready ? '' : String(Math.ceil(cd)));
+      }
+      const text = ready || waiting ? '' : String(Math.ceil(cd));
+      if (text !== s.text) {
+        s.text = text;
+        setText(s.cdText, text);
       }
     }
     const hero = g.hero;
@@ -137,15 +157,22 @@ export class HeroSpells {
         H.xp = xp;
         setVar(this.xpRing, '--p', xp.toFixed(2));
       }
-      const max = (hero.def.ability?.cooldown ?? 20) * (g.mods.spellCooldown ?? 1);
       const cd = hero.abilityCooldown;
-      const q = cd <= 0 ? 0 : Math.round((cd / max) * 200) / 200;
-      if (q !== H.cd) {
-        if (q === 0 && H.cd > 0) this.abBtn.animate?.([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320 });
-        H.cd = q;
+      const ready = cd <= 0;
+      if (ready !== H.ready) {
+        toggleClass(this.abBtn, 'ready', ready);
+        if (ready && H.ready === false) this.abBtn.animate?.([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320 });
+        H.ready = ready;
+      }
+      const q = ready ? 0 : sweep(cd, (hero.def.ability?.cooldown ?? 20) * (g.mods.spellCooldown ?? 1));
+      if (q !== H.q) {
+        H.q = q;
         this.abRad.set(q);
-        setText(this.abCd, cd > 0 ? String(Math.ceil(cd)) : '');
-        toggleClass(this.abBtn, 'ready', cd <= 0);
+      }
+      const text = ready ? '' : String(Math.ceil(cd));
+      if (text !== H.text) {
+        H.text = text;
+        setText(this.abCd, text);
       }
       const stun = hero.stunned;
       if (stun !== H.stun) {
