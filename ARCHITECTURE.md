@@ -109,7 +109,7 @@ data/sim/registries. `view`, `ui` and `audio` read everything but are never impo
 | `DEFAULT_WAVE_DELAY` | `14` s countdown before the next wave auto-starts (`level.waveDelay` overrides) |
 | `FIRST_WAVE_DELAY` | `null` — the first wave waits for the player |
 | `EARLY_CALL_GOLD_PER_SEC` | `1.5` gold per second of countdown skipped |
-| `DIFFICULTIES` | `casual {enemyHp .75, enemySpeed .95, startGold 1.2, lives 1.5, bounty 1.1}` · `normal` (all 1) · `veteran {enemyHp 1.35, enemySpeed 1.08, startGold .9, lives .5, bounty .9}` |
+| `DIFFICULTIES` | `casual {enemyHp .75, enemySpeed .95, startGold 1.2, lives 1.5, bounty 1.1}` · `normal` (all 1) · `veteran {enemyHp 1.18, enemySpeed 1.08, startGold .9, lives .5, bounty .9}` |
 
 ---
 

@@ -51,5 +51,5 @@ export const EARLY_CALL_GOLD_PER_SEC = 1.5; // bonus gold per second of countdow
 export const DIFFICULTIES = {
   casual: { id: 'casual', name: 'Casual', enemyHp: 0.75, enemySpeed: 0.95, startGold: 1.2, lives: 1.5, bounty: 1.1 },
   normal: { id: 'normal', name: 'Normal', enemyHp: 1, enemySpeed: 1, startGold: 1, lives: 1, bounty: 1 },
-  veteran: { id: 'veteran', name: 'Veteran', enemyHp: 1.35, enemySpeed: 1.08, startGold: 0.9, lives: 0.5, bounty: 0.9 },
+  veteran: { id: 'veteran', name: 'Veteran', enemyHp: 1.18, enemySpeed: 1.08, startGold: 0.9, lives: 0.5, bounty: 0.9 },
 };
