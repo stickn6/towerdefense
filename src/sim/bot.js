@@ -80,6 +80,7 @@ export class AutoPlayer {
     if (g.hero) this.manageHero();
 
     // detection: invisible enemies on the field and no beacon yet -> build an Arcane Beacon first
+    // (wantsDetection() is false when a beacon cannot be built for any reason but gold)
     if (this.wantsDetection()) {
       const spot = this.bestSpot('beacon');
       if (spot) {
@@ -191,12 +192,18 @@ export class AutoPlayer {
     return n;
   }
 
-  /** stealthy enemies present, beacons available and fewer beacons than lanes (max 2)? */
+  /**
+   * stealthy enemies present, a beacon can be built (available, under the tower cap and the
+   * beacon's own limit) and fewer beacons than lanes (max 2)? Gold is the only thing it may wait for.
+   */
   wantsDetection() {
     const g = this.game;
     if (!g.availableTowers.includes('beacon')) return false;
+    if (g.towers.length >= g.mods.maxTowers) return false;
     let beacons = 0;
     for (const t of g.towers) if (t.type === 'beacon') beacons++;
+    const limit = TOWERS.beacon?.limit;
+    if (limit && beacons >= limit) return false;
     if (beacons >= Math.min(2, g.paths.length)) return false;
     for (const e of g.enemies) if (e.alive && e.stealth) return true;
     return false;
