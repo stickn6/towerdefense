@@ -220,7 +220,8 @@ S.boom = {
 };
 
 S.boomLarge = {
-  vol: 0.6, gap: 0.12, max: 3, prio: 1, vary: [0.05, 0.1], rev: 0.32, duck: 0.15,
+  // vol keeps ~2 dB of headroom: the driven brown noise makes the raw peak vary from render to render
+  vol: 0.52, gap: 0.12, max: 3, prio: 1, vary: [0.05, 0.1], rev: 0.32, duck: 0.15,
   fn(v) {
     tone(v, { type: 'sine', f: 75, f2: 26, glide: 0.6, a: 0.003, d: 0.9, g: 0.7 });
     const dr = drive(v, 3);
@@ -356,7 +357,8 @@ S.voidPop = {
 };
 
 S.bossDeath = {
-  vol: 0.68, gap: 0.5, max: 2, prio: 3, vary: [0.02, 0.05], rev: 0.4, duck: 0.6,
+  // ~2 dB headroom below full scale whatever the random noise layer does (it peaked at up to +0.4 dBFS at 0.68)
+  vol: 0.5, gap: 0.5, max: 2, prio: 3, vary: [0.02, 0.05], rev: 0.4, duck: 0.6,
   fn(v) {
     // huge boom
     tone(v, { type: 'sine', f: 70, f2: 24, glide: 1.4, a: 0.004, d: 2.2, g: 0.75 });
