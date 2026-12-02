@@ -3,6 +3,8 @@
  */
 import { formatNumber, formatTime } from '../core/util.js';
 import { TowerBehaviors } from '../sim/registry.js';
+import { modFor } from '../sim/Tower.js';
+import { NODE_BONUS } from '../sim/constants.js';
 
 export { formatNumber, formatTime };
 
@@ -88,10 +90,53 @@ export function describeTower(tower) {
   }
 }
 
+/** hero def describe() lines for a running Hero or a preview { def, level }; never throws */
+export function heroLines(hero) {
+  try {
+    const lines = hero?.def?.describe?.(hero);
+    return Array.isArray(lines) ? lines.filter(Boolean).map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** spell def describe(power) lines at a spell power (mods.spellPower); never throws */
+export function spellLines(def, power = 1) {
+  try {
+    const lines = def?.describe?.(power || 1);
+    return Array.isArray(lines) ? lines.filter(Boolean).map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** stat block of a tower definition at a level: tier 1..3, branch 'a'|'b' */
 export function defStats(def, tier, branch = null) {
   const s = { ...def.tiers[Math.min(tier, def.tiers.length) - 1].stats };
   if (branch && def.branches?.[branch]) Object.assign(s, def.branches[branch].stats);
+  return s;
+}
+
+/**
+ * Stats of a placed tower at another tier/branch, run through the same permanent pipeline as
+ * Tower.recompute() (meta mods -> power node), leaving out temporary buffs and world effects, so an
+ * upgrade preview compares like with like. tier/branch default to the tower's current ones.
+ */
+export function towerPreviewStats(tower, tier = tower.tier, branch = tower.branch) {
+  const s = defStats(tower.def, tier, branch);
+  const m = tower.game?.mods || {};
+  const type = tower.type ?? tower.def.id;
+  let dmgMul = modFor(m.towerDamage, type);
+  let rangeMul = modFor(m.towerRange, type);
+  const rateMul = modFor(m.towerRate, type);
+  if (tower.onNode) {
+    dmgMul *= NODE_BONUS.damage;
+    rangeMul *= NODE_BONUS.range;
+  }
+  if (s.damage != null) s.damage *= dmgMul;
+  if (s.dps != null) s.dps *= dmgMul;
+  if (s.range != null) s.range *= rangeMul;
+  if (s.rate != null) s.rate *= rateMul;
   return s;
 }
 

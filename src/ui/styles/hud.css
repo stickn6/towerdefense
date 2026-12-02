@@ -269,6 +269,9 @@
 .am-icon { font-size: 22px; }
 .am-name { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; }
 .am-desc { font-size: 11.5px; color: var(--text-2); line-height: 1.4; margin-top: 2px; }
+.sp-lines.hidden, .hero-perk.hidden { display: none; }
+.hero-perk { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(213, 140, 255, 0.08); border: 1px dashed rgba(213, 140, 255, 0.3); font-size: 11.5px; line-height: 1.4; color: var(--text-2); }
+.hero-perk .hp-k { font: 800 9.5px/1 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--heroic); }
 .move-hint { margin-top: 10px; text-align: center; font-size: 12px; color: var(--cyan); }
 
 /* ------------------------------------------------------------------ left dock: hero + spells */

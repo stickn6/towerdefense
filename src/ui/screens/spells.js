@@ -1,7 +1,8 @@
 import { h, mount } from '../dom.js';
 import { SpellDefs } from '../../sim/registry.js';
 import { shell } from './shell.js';
-import { spellList, equippedSpells, setSpells, MAX_SPELLS, spellTip } from './loadout.js';
+import { spellList, equippedSpells, setSpells, MAX_SPELLS, spellTip, profileSpellPower } from './loadout.js';
+import { spellLines } from '../format.js';
 import { pill } from '../components/widgets.js';
 import { unlockText } from '../unlocks.js';
 
@@ -16,6 +17,7 @@ export function spellsScreen(ui) {
   const slotsEl = h('div.spell-slots');
   const grid = h('div.spell-grid');
 
+  const power = profileSpellPower(p);
   const render = () => {
     const eq = equippedSpells(p);
     if (slot >= MAX_SPELLS) slot = 0;
@@ -28,7 +30,7 @@ export function spellsScreen(ui) {
           {
             type: 'button',
             style: d ? { '--c': d.color || '#c77dff' } : null,
-            tip: d ? () => spellTip(d) : 'Empty slot',
+            tip: d ? () => spellTip(d, p) : 'Empty slot',
             onclick: () => {
               ui.sfx('click');
               if (slot === i && d) {
@@ -74,6 +76,7 @@ export function spellsScreen(ui) {
           h('div.sc-name', null, d.name),
           h('div.sc-meta', null, pill(`⏱ ${d.cooldown}s`, ''), d.radius ? pill(`◎ ${d.radius}`, '') : null, at >= 0 ? pill(`Slot ${SLOT_KEYS[at]}`, 'cyan') : null),
           h('div.sc-desc', null, locked ? unlockText(d.unlock) : d.desc || ''),
+          !locked && spellLines(d, power).length ? h('ul.sc-lines', null, spellLines(d, power).map((l) => h('li', null, l))) : null,
         );
       }),
     );

@@ -74,7 +74,7 @@ export const ABILITY_INFO = {
   cloakAura: { name: 'Shroud Lantern', icon: '🏮', text: (p) => `Cloaks nearby allies within ${p.radius ?? 1.8} tiles — they need to be revealed.` },
   shell: { name: 'Shell Up', icon: '🐢', text: (p) => `After a burst of damage it withdraws into its shell, reducing damage by ${pct(p.reduction ?? 0.8)} for ${p.duration ?? 2.5}s.` },
   summon: { name: 'Summoner', icon: '🥚', text: (p) => `Spawns ${p.count ?? 1} ${enemyName(p.enemy)}${(p.count ?? 1) > 1 ? 's' : ''} every ${p.interval ?? 6}s.` },
-  regen: { name: 'Regeneration', icon: '➕', text: (p) => `Regenerates ${pct(p.rate ?? 0.02)} health per second. Burning stops it.` },
+  regen: { name: 'Regeneration', icon: '➕', text: (p) => `Regenerates ${pctFine(p.rate ?? 0.03)} health per second. Burning stops it.` },
   dash: { name: 'Charge', icon: '💨', text: (p) => `Every ${p.interval ?? 4}s it charges forward at ${Math.round((p.power ?? 1.8) * 100)}% speed.` },
   dropPods: { name: 'Drop Pods', icon: '📦', text: (p) => `Drops ${enemyName(p.enemy)}s along the way and spills ${p.death ?? 3} more when destroyed.` },
   cleanse: { name: 'Purify', icon: '✨', text: (p) => `Cleanses slows, burns and poisons from allies within ${p.radius ?? 2} tiles every ${p.interval ?? 4}s.` },
@@ -189,4 +189,10 @@ export function titleCase(s) {
 
 export function pct(v) {
   return `${Math.round((v ?? 0) * 100)}%`;
+}
+
+/** percentage that keeps one decimal below 1% (0.004 -> '0.4%', 0.03 -> '3%') */
+export function pctFine(v) {
+  const r = (v ?? 0) * 100;
+  return `${r > 0 && r < 1 ? r.toFixed(1) : Math.round(r)}%`;
 }

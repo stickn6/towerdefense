@@ -6,6 +6,7 @@ import { openModal } from '../components/modal.js';
 import { DIFFICULTY_INFO } from '../glossary.js';
 import { DIFFICULTIES } from '../../sim/constants.js';
 import { unlockText } from '../unlocks.js';
+import { heroLines, spellLines } from '../format.js';
 
 export const MAX_SPELLS = 3;
 
@@ -46,22 +47,37 @@ export function heroTip(d, profile) {
     title: `${d.name}${d.title ? ' ' + d.title : ''}`,
     icon: d.icon,
     color: d.color,
-    sub: d.ability ? `Ability: ${d.ability.name}` : null,
-    lines: [d.desc, d.passive ? `Passive — ${d.passive.name}: ${d.passive.desc || ''}` : null].filter(Boolean),
+    sub: d.role || (d.ability ? `Ability: ${d.ability.name}` : null),
+    lines: [d.desc, d.ability ? `Ability — ${d.ability.name}: ${d.ability.desc || ''}` : null, d.passive ? `Passive — ${d.passive.name}: ${d.passive.desc || ''}` : null].filter(Boolean),
     foot: locked ? `🔒 ${unlockText(d.unlock)}` : null,
   });
 }
 
-export function spellTip(d, profile) {
+/** spell power from the profile's upgrades (Arcane Focus, ...) for menu previews */
+export function profileSpellPower(profile) {
+  try {
+    return profile?.buildMods(null).spellPower ?? 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** spell tooltip; power: mods.spellPower for the numbers (defaults to the profile's upgrades) */
+export function spellTip(d, profile, power = null) {
   const locked = profile && !profile.isUnlocked(d.unlock);
   return tipCard({
     title: d.name,
     icon: d.icon,
     color: d.color,
     sub: `Cooldown ${d.cooldown}s${d.radius ? ` · Radius ${d.radius}` : ''}`,
-    lines: [d.desc],
+    lines: [d.desc, ...spellLines(d, power ?? profileSpellPower(profile)).map((l) => h('div.tip-dim', null, '• ' + l))],
     foot: locked ? `🔒 ${unlockText(d.unlock)}` : null,
   });
+}
+
+/** hero ability tooltip lines (describe() numbers for a running Hero or a preview { def, level }) */
+export function heroNumbers(hero) {
+  return heroLines(hero).map((l) => h('div.tip-dim', null, '• ' + l));
 }
 
 /** difficulty segmented control */
@@ -87,7 +103,7 @@ export function loadoutRow(ui) {
     const spells = equippedSpells(p);
     const heroBtn = h(
       'button.loadout-hero',
-      { type: 'button', tip: hero ? () => heroTip(hero) : 'No hero available', onclick: () => pickHero(ui, render) },
+      { type: 'button', tip: hero ? () => heroTip(hero, p) : 'No hero available', onclick: () => pickHero(ui, render) },
       hero ? badge(hero.icon || '🦸', hero.color || '#5ef2ff', 'sm') : badge('—', '#556', 'sm'),
       h('span.loadout-text', null, h('span.loadout-k', null, 'Hero'), h('span.loadout-v', null, hero ? hero.name : 'None')),
     );
@@ -97,7 +113,7 @@ export function loadoutRow(ui) {
       slots.push(
         h(
           'button.loadout-spell' + (d ? '' : '.empty'),
-          { type: 'button', tip: d ? () => spellTip(d) : 'Empty slot — click to equip a spell', onclick: () => pickSpell(ui, i, render) },
+          { type: 'button', tip: d ? () => spellTip(d, p) : 'Empty slot — click to equip a spell', onclick: () => pickSpell(ui, i, render) },
           d ? h('span.loadout-spell-icon', { style: { '--c': d.color || '#c77dff' } }, d.icon) : h('span.loadout-spell-plus', null, '+'),
         ),
       );
