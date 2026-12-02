@@ -5,12 +5,12 @@ import { FLY_HEIGHT } from './constants.js';
 import { buildGrid } from './Grid.js';
 import { Path } from './Path.js';
 import { Enemy } from './Enemy.js';
-import { Tower, freshBuffs, modFor } from './Tower.js';
+import { Tower, modFor, resetBuffs } from './Tower.js';
 import { Projectile } from './Projectile.js';
 import { Hero } from './Hero.js';
 import { SpellBook } from './SpellBook.js';
 import { WaveManager } from './waves.js';
-import { defaultMods } from './mods.js';
+import { computeMaxLives, defaultMods } from './mods.js';
 import { EnemyAbilities, HeroDefs, ProjectileTypes, StatusTypes, WorldEvents, warnOnce } from './registry.js';
 import { getBehavior } from './towerHelpers.js';
 import { TOWERS } from '../data/towers.js';
@@ -43,12 +43,13 @@ export class Game {
     );
 
     this.enemies = [];
+    this._statusScratch = []; // reused by _updateEnemies
     this.towers = [];
     this.projectiles = [];
     this.zones = [];
     this.hero = null;
 
-    this.maxLives = Math.max(1, Math.round((level.lives ?? 20) * this.mods.livesMul + this.mods.lives));
+    this.maxLives = computeMaxLives(level, this.mods);
     this.lives = this.maxLives;
     this.gold = Math.round((level.startGold ?? 250) * this.mods.startGoldMul + this.mods.startGold);
     /** world-effect multiplier applied to all tower & hero ranges (sandstorm, darkness ...) */
@@ -124,7 +125,7 @@ export class Game {
     if (this.hero) this.hero.update(dt);
     this._updateProjectiles(dt);
     this._updateZones(dt);
-    this.spellbook.update(dt);
+    if (this.state === 'playing') this.spellbook.update(dt); // spells wait for the battle, like waves & events
     this._cleanup();
 
     if (this.state === 'playing') {
@@ -146,15 +147,25 @@ export class Game {
       e.stunned = false;
       e.brittle = false;
 
-      for (const id in e.statuses) {
-        const st = e.statuses[id];
-        const T = StatusTypes[id];
-        T?.update?.(e, st, dt, this);
-        if (!e.alive) break;
-        st.time -= dt;
-        if (st.time <= 0) {
-          T?.end?.(e, st, this);
-          delete e.statuses[id];
+      const sl = e.statusList;
+      const n = sl.length;
+      if (n) {
+        // iterate a snapshot, like for-in over the bag did (statuses added this tick wait for the next one,
+        // removed ones are skipped), in one reused scratch array that never shrinks: no per-tick allocation
+        const snap = this._statusScratch;
+        for (let k = 0; k < n; k++) snap[k] = sl[k];
+        for (let k = 0; k < n; k++) {
+          const st = snap[k];
+          snap[k] = null;
+          if (!e.alive || e.statuses[st.id] !== st) continue;
+          const T = StatusTypes[st.id];
+          T?.update?.(e, st, dt, this);
+          if (!e.alive) continue;
+          st.time -= dt;
+          if (st.time <= 0) {
+            T?.end?.(e, st, this);
+            this._dropStatus(e, st);
+          }
         }
       }
       if (!e.alive) continue;
@@ -183,7 +194,7 @@ export class Game {
 
   _updateTowers(dt) {
     const towers = this.towers;
-    for (const t of towers) t.buffs = freshBuffs();
+    for (const t of towers) resetBuffs(t.buffs);
     if (this.globalBuffs.length) {
       this.globalBuffs = this.globalBuffs.filter((b) => b.until > this.time);
       for (const b of this.globalBuffs)
@@ -370,7 +381,7 @@ export class Game {
     if (!e.alive) return;
     e.alive = false;
     e.hp = 0;
-    for (const id in e.statuses) StatusTypes[id]?.onDeath?.(e, e.statuses[id], this);
+    if (e.statusList.length) for (const st of e.statusList.slice()) if (e.statuses[st.id] === st) StatusTypes[st.id]?.onDeath?.(e, st, this);
     for (const ab of e.abilities) EnemyAbilities[ab.id]?.onDeath?.(e, this, ab, source);
     const gold = e.bounty;
     if (gold > 0) this.addGold(gold, 'bounty', e);
@@ -403,14 +414,36 @@ export class Game {
     if (id === 'freeze' && e.def.immune && e.def.immune.includes('stun')) return false;
     let st = e.statuses[id];
     const isNew = !st;
-    if (!st) st = e.statuses[id] = { id, time: 0 };
+    if (!st) {
+      st = e.statuses[id] = { id, time: 0 };
+      e.statusList.push(st);
+    }
     T.stack(e, st, params, source, this);
     if (st.time <= 0) {
-      delete e.statuses[id];
+      this._dropStatus(e, st);
       return false;
     }
     if (isNew) this.emit('statusApplied', { enemy: e, id, status: st });
     return true;
+  }
+
+  /** remove a status effect now (runs its `end` hook). Returns false if the enemy did not have it. */
+  removeStatus(e, id) {
+    const st = e.statuses[id];
+    if (!st) return false;
+    StatusTypes[id]?.end?.(e, st, this);
+    this._dropStatus(e, st);
+    return true;
+  }
+
+  /** take a status object out of the enemy's bag and ordered list (no hooks) */
+  _dropStatus(e, st) {
+    if (e.statuses[st.id] === st) delete e.statuses[st.id];
+    const list = e.statusList;
+    const i = list.indexOf(st);
+    if (i < 0) return;
+    for (let j = i; j < list.length - 1; j++) list[j] = list[j + 1];
+    list.length--;
   }
 
   /**
@@ -693,10 +726,11 @@ export class Game {
     return this.spellbook.cast(slot, x, z);
   }
 
+  /** order the hero to walk to (x, z); the event carries the actual destination (snapped onto the island) */
   moveHero(x, z) {
     if (!this.hero) return;
     this.hero.moveTo(x, z);
-    this.emit('heroMove', { hero: this.hero, x, z });
+    this.emit('heroMove', { hero: this.hero, x: this.hero.moveX, z: this.hero.moveZ });
   }
 
   heroAbility(x, z) {

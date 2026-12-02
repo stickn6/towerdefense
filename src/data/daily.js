@@ -528,7 +528,7 @@ export const MUTATORS = [
   { id: 'frenzy', heat: 0, tag: 'speed', icon: '⚡', name: 'Frenzy', desc: 'Everything is faster: enemies +20% speed, towers fire 25% faster.', mods: { enemySpeed: 1.2, towerRate: { all: 1.25 } } },
   { id: 'interest', heat: 0, tag: 'economy', icon: '🏦', name: 'Compound Interest', desc: 'Earn 4% interest on your banked gold after every wave — but wave bonuses are halved.', mods: { interest: 0.04, waveBonus: 0.5 } },
   { id: 'noRefunds', heat: 0, tag: 'build', icon: '🔒', name: 'No Refunds', desc: 'Towers cost 15% less, but cannot be sold.', mods: { noSell: true, towerCost: { all: 0.85 } } },
-  { id: 'glassCore', heat: 1, tag: 'lives', icon: '💔', name: 'Glass Core', desc: 'Only 10 lives — but every kill pays +25% gold.', mods: { lives: -10, bounty: 1.25 } },
+  { id: 'glassCore', heat: 1, tag: 'lives', icon: '💔', name: 'Glass Core', desc: 'Only 10 lives — but every kill pays +25% gold.', mods: { livesCap: 10, bounty: 1.25 } },
   { id: 'eliteFew', heat: 0.5, tag: 'build', icon: '🎖️', name: 'The Elite Few', desc: 'Build at most 12 towers — but they deal +35% damage.', mods: { maxTowers: 12, towerDamage: { all: 1.35 } } },
   { id: 'arcaneStorm', heat: 0, tag: 'spells', icon: '✨', name: 'Arcane Storm', desc: 'Spells recharge twice as fast and hit 30% harder; towers deal 10% less damage.', mods: { spellCooldown: 0.5, spellPower: 1.3, towerDamage: { all: 0.9 } } },
   { id: 'heroesJourney', heat: 0, tag: 'hero', icon: '🦸', name: "Hero's Journey", desc: 'Your hero deals double damage and levels up twice as fast; towers cost 15% more.', mods: { heroDamage: 2, heroXp: 2, towerCost: { all: 1.15 } } },
@@ -603,7 +603,7 @@ function mergeSpec(into, spec) {
       into[k] = into[k] || {};
       for (const [kk, vv] of Object.entries(v)) into[k][kk] = (into[k][kk] ?? 1) * vv;
     } else if (typeof v === 'number') {
-      if (k === 'maxTowers') into[k] = Math.min(into[k] ?? Infinity, v);
+      if (k === 'maxTowers' || k === 'livesCap') into[k] = Math.min(into[k] ?? Infinity, v);
       else if (ADDITIVE.has(k)) into[k] = (into[k] || 0) + v;
       else into[k] = (into[k] ?? 1) * v;
     } else into[k] = v;

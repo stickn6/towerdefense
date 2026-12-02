@@ -38,7 +38,13 @@ export class SpellBook {
   cast(i, x, z) {
     const s = this.slots[i];
     const g = this.game;
-    if (!s || s.cooldown > 0 || g.state === 'won' || g.state === 'lost') return false;
+    if (!s || g.state === 'won' || g.state === 'lost') return false;
+    if (g.state === 'ready') {
+      // cooldowns only run once the battle has started (Game.update), so nothing is castable before it
+      g.emit('actionFailed', { action: 'spell', reason: 'Start the battle first' });
+      return false;
+    }
+    if (s.cooldown > 0) return false;
     const ok = s.def.cast(g, x, z, g.mods.spellPower ?? 1);
     if (ok === false) return false;
     s.cooldown = this.maxCooldown(s);
@@ -48,6 +54,7 @@ export class SpellBook {
     return true;
   }
 
+  /** ticked by Game.update only while the battle is running (state 'playing') */
   update(dt) {
     for (const s of this.slots) if (s.cooldown > 0) s.cooldown = Math.max(0, s.cooldown - dt);
   }

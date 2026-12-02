@@ -350,7 +350,7 @@ export const WORLD4_LEVELS = [
         },
       ],
       challenge: {
-        name: 'Iron Will',
+        name: 'Sixteen Spires',
         desc: 'Towers cannot be sold and you may build at most 16 of them.',
         modifiers: { noSell: true, maxTowers: 16 },
       },

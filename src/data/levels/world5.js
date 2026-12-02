@@ -494,7 +494,7 @@ export const WORLD5_LEVELS = [
     challenge: {
       name: 'The Last Light',
       desc: 'Only 20 lives — the Herald alone could end it — and the dark of the Void shortens every tower’s range by 5%.',
-      modifiers: { lives: -5, towerRange: { all: 0.95 } },
+      modifiers: { livesCap: 20, towerRange: { all: 0.95 } },
     },
     tips: [
       'Four roads converge on the Core: two long spiral arms from the corners and two short fault lines straight across from east and west.',

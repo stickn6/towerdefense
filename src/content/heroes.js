@@ -465,7 +465,7 @@ HeroDefs.seraphine = {
   perks: [
     { level: 4, desc: 'Larger fireball bursts' },
     { level: 7, desc: 'Ember Wake burns for 15/s' },
-    { level: 10, desc: 'Phoenix Dive deals double the base damage' },
+    { level: 10, desc: 'Phoenix Dive deals +50% damage' },
   ],
   describe(hero) {
     return [`Fireballs burst for ${r1(splashOf(hero))} tiles, burn ${r1(seraBurn(hero))}/s`, `Ember Wake: ${r1(wakeBurn(hero))} burn/s`, `Phoenix Dive: ${Math.round(diveDamage(hero))} dmg + firestorm`];

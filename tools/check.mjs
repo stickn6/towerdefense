@@ -11,6 +11,7 @@ import { LEVELS } from '../src/data/levels/index.js';
 import { WORLDS } from '../src/data/worlds.js';
 import { TowerBehaviors, EnemyAbilities, StatusTypes, ProjectileTypes, WorldEvents, HeroDefs, SpellDefs } from '../src/sim/registry.js';
 import { normalizeWave } from '../src/sim/waves.js';
+import { applyDifficulty, applyModSpec, computeMaxLives, defaultMods } from '../src/sim/mods.js';
 import { Game } from '../src/sim/Game.js';
 import { SIM_DT } from '../src/sim/constants.js';
 
@@ -57,6 +58,8 @@ for (const [id, e] of Object.entries(ENEMIES)) {
 
 // ------------------------------------------------------------ levels
 const ids = new Set();
+const MOD_KEYS = new Set(Object.keys(defaultMods()));
+const challengeNames = new Map();
 for (const l of LEVELS) {
   if (ids.has(l.id)) err(`level ${l.id}: duplicate id`);
   ids.add(l.id);
@@ -99,6 +102,25 @@ for (const l of LEVELS) {
         if (!(g.count > 0) || !(g.interval >= 0) || Number.isNaN(g.delay)) err(`level ${l.id} wave ${wi + 1}: bad group ${JSON.stringify(g)}`);
         if (g.lane !== '*' && g.lane >= l.paths.length) err(`level ${l.id} wave ${wi + 1}: lane ${g.lane} but only ${l.paths.length} paths`);
       }
+    }
+  }
+  for (const [what, spec] of [['modifiers', l.modifiers], ['challenge', l.challenge?.modifiers]])
+    for (const k of Object.keys(spec || {})) if (!MOD_KEYS.has(k)) err(`level ${l.id}: ${what} uses unknown mod "${k}" (add it to defaultMods)`);
+  if (l.challenge) {
+    const c = l.challenge;
+    if (!c.name || !c.desc || !c.modifiers) err(`level ${l.id}: challenge needs name, desc and modifiers`);
+    if (challengeNames.has(c.name)) err(`level ${l.id}: challenge name "${c.name}" is also used by ${challengeNames.get(c.name)}`);
+    challengeNames.set(c.name, l.id);
+    // a challenge that promises a life count ("Only 5 lives", "A single life") must cap it: livesMul / lives
+    // stack with difficulty and star upgrades, livesCap does not
+    const m = /\b(?:only (\d+)|a single) li(?:fe|ves)\b/i.exec(c.desc || '');
+    if (m) {
+      const n = m[1] ? Number(m[1]) : 1;
+      const mods = applyDifficulty(defaultMods(), 'casual');
+      mods.lives += 6; // maxed Core Bulwark + Aegis star upgrades
+      applyModSpec(applyModSpec(mods, l.modifiers), c.modifiers);
+      const got = computeMaxLives(l, mods);
+      if (got > n) err(`level ${l.id}: challenge "${c.name}" promises ${n} li${n === 1 ? 'fe' : 'ves'} but casual + star upgrades give ${got} (use livesCap)`);
     }
   }
   // quick smoke: construct a game and step it

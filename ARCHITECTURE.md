@@ -161,7 +161,9 @@ game.spawnEnemy(defId, { lane, wave, hpMul, dist, offset, parent, parentId, from
       // (wave: -1 = outside bookkeeping, e.g. riftStorm spawns). `parent` on another path type -> nearest dist.
 game.damageEnemy(e, amount, type, source, flags)  // flags: { crit, dot, armorPierce, noAbilities, showNumber } -> dealt
 game.hitEnemy(e, hitSpec, mul=1)    game.dealHit(hitSpec, x, z, target=null)   // -> total dealt
-game.applyStatus(e, id, params, source)  -> bool    game.healEnemy(e, n)    game.killEnemy(e, source)
+game.applyStatus(e, id, params, source)  -> bool    game.removeStatus(e, id)  // runs the status end hook
+game.healEnemy(e, n)    game.killEnemy(e, source)
+// statuses live in e.statuses (bag) + e.statusList (apply order); add/remove them ONLY via applyStatus/removeStatus
 game.enemiesInRadius(x, z, r, { air=true, ground=true, includeHidden=false, minRange=0, exclude })
 game.findTarget(x, z, range, { air, ground, mode, minRange })  game.findTargets(x, z, range, { ..., count, exclude })
 game.predictEnemyPos(e, seconds, out?)   game.randomEnemy(filter?)
@@ -633,7 +635,10 @@ change the sim. `Profile.buildMods(level, { difficulty, heroic, extra })` builds
 
 `applyModSpec(mods, spec)` combine rules: keys in **ASSIGN** (`noSell sellRatio maxTowers`) are assigned; arrays concat; objects
 multiply per key; numbers in **ADDITIVE** (`startGold lives interest heroStartLevel`) add; other numbers multiply (missing → 1).
-(`maxTowers` is in both sets — assignment wins. The daily mutator merge uses `min` for it.)
+(`maxTowers` is in both sets — assignment wins. The daily mutator merge uses `min` for it.) Keys in **CAP** (`livesCap`)
+keep the lowest value: `livesCap: 5` means "only 5 lives" whatever the difficulty and star upgrades; starting lives =
+`computeMaxLives(level, mods)` = `max(1, min(livesCap, round(level.lives * livesMul + lives)))`. Every key used in a
+level/challenge/mutator spec must exist in `defaultMods()` (tools/check.mjs enforces it).
 
 | Key | Default | Rule | Read by |
 |---|---|---|---|
@@ -654,7 +659,8 @@ multiply per key; numbers in **ADDITIVE** (`startGold lives interest heroStartLe
 | `bannedTowers` | `[]` | concat | `game.availableTowers` |
 | `maxTowers` | `Infinity` | assign | `canBuild` |
 | `noSell` | `false` | assign | `sell` |
-| `eventRate` | (absent = 1) | mul | world events recur more often |
+| `eventRate` | `1` | mul | world events recur more often |
+| `livesCap` | `Infinity` | cap (min) | `computeMaxLives` — hard cap for "Only N lives" challenges |
 
 Heroic challenges in the campaign use: `bannedTowers maxTowers enemyHp livesMul enemySpeed startGoldMul startGold lives bounty
 noSell towerCost towerDamage towerRange spellCooldown eventRate`.

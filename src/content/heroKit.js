@@ -247,9 +247,7 @@ export function guardUpdate(game, hero, leash) {
   } else hero.moving = false;
 }
 
-/** clamp a world point inside the map (heroes, dives) */
+/** clamp a world point onto the island: inside the map and on ground, never over the void (heroes, dives) */
 export function clampToMap(game, x, z, out = { x: 0, z: 0 }) {
-  out.x = Math.max(0.3, Math.min(game.grid.w - 0.3, x));
-  out.z = Math.max(0.3, Math.min(game.grid.h - 0.3, z));
-  return out;
+  return game.grid.nearestGround(x, z, 0.3, out);
 }

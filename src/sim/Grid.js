@@ -42,6 +42,31 @@ export class Grid {
     return (t === T.GRASS || t === T.NODE) && !this.occupant[i];
   }
 
+  /**
+   * The point nearest to world point (x, z) that stands on ground (any non-VOID tile), kept `margin` tiles
+   * inside the map and, when snapped, inside its tile. Points already on ground only get clamped to the map.
+   * Keeps the hero (move orders, dives) on the island instead of hovering over the void.
+   */
+  nearestGround(x, z, margin = 0.3, out = { x: 0, z: 0 }) {
+    out.x = Math.max(margin, Math.min(this.w - margin, x));
+    out.z = Math.max(margin, Math.min(this.h - margin, z));
+    if (this.get(Math.floor(out.x), Math.floor(out.z)) !== T.VOID) return out;
+    let best = Infinity;
+    for (let tz = 0; tz < this.h; tz++)
+      for (let tx = 0; tx < this.w; tx++) {
+        if (this.cells[tz * this.w + tx] === T.VOID) continue;
+        const px = Math.max(tx + margin, Math.min(tx + 1 - margin, x));
+        const pz = Math.max(tz + margin, Math.min(tz + 1 - margin, z));
+        const d = (px - x) ** 2 + (pz - z) ** 2;
+        if (d < best) {
+          best = d;
+          out.x = px;
+          out.z = pz;
+        }
+      }
+    return out;
+  }
+
   getOccupant(x, z) {
     if (!this.inBounds(x, z)) return null;
     return this.occupant[this.idx(x, z)];

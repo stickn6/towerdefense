@@ -1,7 +1,7 @@
 import { ENEMIES } from '../../data/enemies.js';
 import { FLY_HEIGHT } from '../../sim/constants.js';
 import { DEBUFFS } from '../../sim/statuses.js';
-import { EnemyAbilities, StatusTypes } from '../../sim/registry.js';
+import { EnemyAbilities } from '../../sim/registry.js';
 
 /**
  * Shared helpers for enemy abilities (headless: no DOM / three.js; randomness via game.rng only).
@@ -102,13 +102,7 @@ export function towersInRadius(game, x, z, r) {
 /** remove all debuffs from an enemy (calls end hooks). Returns how many were removed. */
 export function cleanseDebuffs(e, game) {
   let n = 0;
-  for (const id of DEBUFFS) {
-    const st = e.statuses[id];
-    if (!st) continue;
-    StatusTypes[id]?.end?.(e, st, game);
-    delete e.statuses[id];
-    n++;
-  }
+  for (const id of DEBUFFS) if (game.removeStatus(e, id)) n++;
   return n;
 }
 

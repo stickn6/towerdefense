@@ -79,10 +79,11 @@ export class Hero {
     };
   }
 
+  /** walk to (x, z); a destination off the island (void) is moved to the nearest ground */
   moveTo(x, z) {
-    const g = this.game;
-    this.moveX = Math.max(0.3, Math.min(g.grid.w - 0.3, x));
-    this.moveZ = Math.max(0.3, Math.min(g.grid.h - 0.3, z));
+    const to = this.game.grid.nearestGround(x, z, 0.3);
+    this.moveX = to.x;
+    this.moveZ = to.z;
     this.moving = true;
   }
 
