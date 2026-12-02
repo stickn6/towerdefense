@@ -119,8 +119,7 @@ export class Hud {
       if (wave?.boss) {
         this._bossBannerAt = g.time;
         this.ann.announce('boss', wave.name || `Wave ${n}`, wave.message || 'A colossal foe approaches!', 3200);
-      }
-      else if (last) this.ann.announce('final', 'Final Wave', wave?.message || wave?.name || 'Hold the line!', 2800);
+      } else if (last) this.ann.announce('final', 'Final Wave', wave?.message || wave?.name || 'Hold the line!', 2800);
       else this.ann.announce('wave', `Wave ${n}`, wave?.message || wave?.name || (w.endless ? 'The swarm grows stronger' : `${w.total - n} more to go`), 2200);
       if (early && bonus > 0) this.ui.toast(`Early call bonus +${bonus} gold`, 'gold', 1600);
       // tutorial tips belong to the opening: put away unread ones once the second wave is under way
