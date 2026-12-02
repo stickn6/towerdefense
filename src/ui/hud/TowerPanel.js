@@ -1,4 +1,4 @@
-import { h, mount, setText, toggleClass } from '../dom.js';
+import { h, mount, setText, toggleClass, isTouch } from '../dom.js';
 import { TARGET_MODES, TARGET_MODE_NAMES, DAMAGE_TYPE_INFO } from '../../sim/constants.js';
 import { TARGET_ICONS } from '../glossary.js';
 import { tipCard } from '../components/tooltip.js';
@@ -16,6 +16,16 @@ export class TowerPanel {
     this.hud = hud;
     this.game = hud.game;
     this.el = h('aside.sel-panel.interactive.hidden');
+    // phones: the bottom sheet opens collapsed (header + actions); the grip expands it
+    this.grip = h('button.sp-grip', {
+      type: 'button',
+      'aria-label': 'Show details',
+      onclick: () => {
+        const on = this.el.classList.toggle('expanded');
+        this.grip.setAttribute('aria-label', on ? 'Show less' : 'Show details');
+        this.el.scrollTop = 0;
+      },
+    });
     this.sel = null;
     this.live = null;
     this.sellArmed = 0;
@@ -36,6 +46,7 @@ export class TowerPanel {
     this.el.classList.remove('hidden');
     if (sel.kind === 'hero') this.renderHero(sel);
     else this.renderTower(sel);
+    this.el.prepend(this.grip);
     this.el.animate?.([{ opacity: 0.4, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
   }
 
@@ -329,7 +340,7 @@ export class TowerPanel {
       perkEl,
       ab ? h('div.ability-mini', null, h('span.am-icon', null, ab.icon), h('div', null, h('div.am-name', null, ab.name, h('kbd', null, 'R')), h('div.am-desc', null, ab.desc))) : null,
       d.passive ? h('div.ability-mini.passive', null, h('span.am-icon', null, d.passive.icon || '🌀'), h('div', null, h('div.am-name', null, d.passive.name), h('div.am-desc', null, d.passive.desc || ''))) : null,
-      h('div.move-hint', null, '👆 Click anywhere on the map to move ', d.name),
+      h('div.move-hint', null, `👆 ${isTouch() ? 'Tap' : 'Click'} anywhere on the map to move `, d.name),
     );
     this.live = { kind: 'hero', hero, xpBar, lvlEl, statsEl, linesEl, perkEl, lastLvl: -1 };
     this.updateHero();

@@ -39,6 +39,7 @@ export class UI {
     this.toasts = new Toasts(this.layers.top, {
       onShowAchievement: () => this.sfx('achievement'),
       // a summary card opens the Feats screen (menus only: never yank the player out of a battle)
+      canOpenFeats: () => !this.hud,
       onOpenFeats: () => {
         if (!this.hud && this.screenName !== 'achievements') this.go('achievements');
       },

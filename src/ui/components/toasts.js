@@ -8,7 +8,7 @@ const SMALL_SCREEN = '(max-width: 700px), (max-height: 560px)';
  * Toast stack (errors / info) and achievement popups.
  * Achievement popups are queued: at most 3 on screen (1 on small screens); a burst that does not fit
  * is folded into a single "+N more achievements" card. opts.onShowAchievement() fires once per card
- * shown (sound), opts.onOpenFeats() when a summary card is clicked.
+ * shown (sound); a summary card is clickable (opts.onOpenFeats) while opts.canOpenFeats() allows it.
  */
 export class Toasts {
   constructor(root, opts = {}) {
@@ -100,7 +100,7 @@ export class Toasts {
       const n = group.length;
       const names = group.slice(0, 3).map((d) => d.name || d.id);
       const stars = group.reduce((s, d) => s + (d.reward?.stars || 0), 0);
-      const open = this.opts.onOpenFeats;
+      const open = this.opts.onOpenFeats && (this.opts.canOpenFeats?.() ?? true) ? this.opts.onOpenFeats : null;
       el = h(
         'div.ach-pop.panel.summary' + (open ? '.link' : ''),
         open ? { onclick: () => open(), tip: 'Open Feats' } : null,

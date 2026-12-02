@@ -492,8 +492,6 @@
   .ic-counter, .ic-desc { display: none; }
   .wave-banner { top: 22%; }
   .wb-title { font-size: 40px; }
-  .tip-slot { top: auto; bottom: 80px; width: min(460px, calc(100% - 200px)); }
-  .tch-t { font-size: 12.5px; }
   .result { padding: 14px 18px; }
   .res-title { font-size: 42px; }
   .res-star { font-size: 40px; }
@@ -504,6 +502,56 @@
   .result-rays { display: none; }
   .mode-hint { bottom: 80px; }
   .level-tag { display: none; }
+}
+
+/* phones (portrait and short landscape): the selection panel leads with its actions */
+.sp-grip { display: none; }
+@media (max-width: 700px), (max-height: 560px) and (orientation: landscape) {
+  .sel-panel { display: flex; flex-direction: column; }
+  .sel-panel > * { order: 3; flex: none; }
+  .sel-panel > .sp-grip { order: -1; }
+  .sel-panel > .sp-head { order: 0; }
+  .sel-panel > .upg-sec, .sel-panel > .branch-pick, .sel-panel > .maxed-note, .sel-panel > .move-hint { order: 1; }
+  .sel-panel > .sell-btn { order: 2; }
+  .sel-panel .upg-sec, .sel-panel .maxed-note { margin-top: 4px; }
+  .sel-panel .sp-sect { margin: 6px 0 4px; }
+  .sel-panel .move-hint { margin: 2px 0 6px; }
+}
+/* portrait phones: a collapsed bottom sheet by default, so taps on the map (hero moves) reach the board */
+@media (max-width: 700px) {
+  .sp-grip { display: block; flex: none; position: sticky; top: -12px; z-index: 1; width: calc(100% + 24px); height: 24px; margin: -12px -12px 2px; padding: 0; border: 0; cursor: pointer; background: transparent; }
+  .sp-grip::before { content: ''; display: block; width: 44px; height: 5px; margin: 9px auto 0; border-radius: 3px; background: rgba(255, 255, 255, 0.35); }
+  .sel-panel:not(.expanded) { max-height: 36%; }
+  .sel-panel:not(.expanded) :is(.sp-role, .sp-tags, .sp-record, .sp-lines, .upg-deltas, .bcard-desc, .am-desc, .hero-perk) { display: none; }
+}
+/* short landscape (phones): compact panel, result and dialogs */
+@media (max-height: 560px) and (orientation: landscape) {
+  .sel-panel .upg-deltas, .sel-panel .bcard-desc, .sel-panel .sp-lines { display: none; }
+  .sel-panel .sell-btn { margin-top: 6px; padding: 6px 12px; }
+  .sel-panel .upg-btn { padding: 7px 10px; }
+  .res-stats { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+  .rs-l { font-size: 7.5px; letter-spacing: 0.03em; }
+  .res-actions { position: sticky; bottom: 0; z-index: 1; margin: 10px -18px -14px; padding: 10px 18px 12px; background: linear-gradient(180deg, rgba(12, 18, 36, 0), rgba(12, 18, 36, 0.96) 35%); }
+  .res-actions .btn { min-height: 40px; padding: 8px 18px; }
+  .res-tip { margin-top: 8px; padding: 6px 10px; font-size: 12px; }
+  .modal-head { padding: 10px 14px 6px; }
+  .modal-actions { padding: 8px 14px 10px; }
+  .modal .btn.big { min-height: 38px; padding: 8px 14px; font-size: 14px; }
+  .pause-info { margin-bottom: 8px; }
+  .pi { padding: 4px; }
+  .pause-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  /* the tutorial card docks top-left as a compact card; new-enemy cards slide in below it */
+  .tip-slot { top: 54px; bottom: auto; left: 8px; transform: none; width: min(320px, calc(100% - 16px)); }
+  .tip-card-h { padding: 8px 10px; gap: 8px; border-radius: 12px; }
+  .tch-icon { font-size: 20px; }
+  .tch-t { font-size: 12px; line-height: 1.35; }
+  .announcer:has(.tip-slot .tip-card-h:not(.out)) .intro-stack { top: 150px; }
+  /* achievement cards: compact, over the top-right controls instead of the selection panel (taps pass through) */
+  .ach-stack { top: 4px; right: 8px; }
+  .ach-pop { width: 270px; padding: 7px 10px; gap: 8px; }
+  .ach-pop .ach-desc { display: none; }
+  .ach-icon { width: 36px; height: 36px; font-size: 24px; }
+  .ach-name { font-size: 14px; }
 }
 
 /* a placement / targeting hint replaces the tutorial card while it is shown */

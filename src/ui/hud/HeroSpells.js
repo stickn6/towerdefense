@@ -1,4 +1,4 @@
-import { h, setText, toggleClass, setVar } from '../dom.js';
+import { h, setText, toggleClass, setVar, isTouch } from '../dom.js';
 import { radial } from '../components/widgets.js';
 import { tipCard } from '../components/tooltip.js';
 import { portrait } from '../portraits.js';
@@ -32,7 +32,7 @@ export class HeroSpells {
               color: d.color,
               sub: `Cooldown ${Math.round(g.spellbook.maxCooldown(slot))}s${d.radius ? ` · Radius ${d.radius}` : ''}`,
               lines: [d.desc, ...spellLines(d, g.mods.spellPower ?? 1).map((l) => h('div.tip-dim', null, '• ' + l))],
-              foot: slot.cooldown > 0 ? `Ready in ${Math.ceil(slot.cooldown)}s` : d.targeting === 'none' ? 'Click to cast' : 'Click, then pick a spot on the map',
+              foot: slot.cooldown > 0 ? `Ready in ${Math.ceil(slot.cooldown)}s` : d.targeting === 'none' ? `${isTouch() ? 'Tap' : 'Click'} to cast` : `${isTouch() ? 'Tap' : 'Click'}, then pick a spot on the map`,
             }),
           'data-tip-side': 'right',
           onclick: () => hud.castSpell(i),
@@ -81,7 +81,7 @@ export class HeroSpells {
         {
           type: 'button',
           style: { '--c': d.color || '#5ef2ff' },
-          tip: () => tipCard({ title: `${d.name} ${d.title || ''}`, icon: d.icon, hotkey: 'H', sub: `Level ${hero.level}`, lines: ['Click to select, then click the map to move.'] }),
+          tip: () => tipCard({ title: `${d.name} ${d.title || ''}`, icon: d.icon, hotkey: 'H', sub: `Level ${hero.level}`, lines: [isTouch() ? 'Tap to select, then tap the map to move.' : 'Click to select, then click the map to move.'] }),
           'data-tip-side': 'right',
           onclick: () => hud.selectHero(),
         },

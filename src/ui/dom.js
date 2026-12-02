@@ -97,3 +97,12 @@ export function numText(text) {
 
 /** element is (still) in the document */
 export const alive = (el) => !!el && el.isConnected;
+
+/** touch-first device (phones, tablets): use tap / drag wording and leave out keyboard hints */
+export function isTouch() {
+  try {
+    return !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+}
