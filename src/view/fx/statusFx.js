@@ -32,7 +32,7 @@ const VARIANTS = {
 const variantCache = new WeakMap(); // base material -> { key: variant }
 const variantBase = new WeakMap(); // variant -> base material
 
-function variantOf(base, key) {
+export function variantOf(base, key) {
   if (!base.emissive) return base; // basic / shader materials keep their look
   let byKey = variantCache.get(base);
   if (!byKey) variantCache.set(base, (byKey = Object.create(null)));
@@ -67,6 +67,17 @@ function meshesOf(model) {
 }
 
 /** set the material variant (or null for the base look) on every mesh of an enemy model */
+/** material variant for an enemy's current state: hit flash > frozen > burning > poisoned > chilled */
+export function variantKey(e) {
+  const S = e.statuses;
+  if (e.hitFlash > 0) return e.hitFlash > 0.05 ? 'flash' : 'flash2';
+  if (S.freeze) return 'frozen';
+  if (S.burn) return 'burn';
+  if (S.poison && (S.poison.stacks || 1) >= 2) return 'poison';
+  if (S.slow && S.slow.power >= 0.2) return 'chill';
+  return null;
+}
+
 let _heal = 0;
 export function applyVariant(model, key) {
   const list = meshesOf(model);
@@ -101,6 +112,7 @@ const RING_MAT = () =>
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     uniforms: { uColor: { value: new THREE.Color('#62f6ff').multiplyScalar(1.6) }, uTime: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -252,16 +264,9 @@ FxModules.push({
       const S = e.statuses;
       const size = e.size || 1;
 
-      // ---- material variant (hit flash > frozen > burning > poisoned > chilled)
-      let key = null;
-      if (!hidden) {
-        if (e.hitFlash > 0) key = e.hitFlash > 0.05 ? 'flash' : 'flash2';
-        else if (S.freeze) key = 'frozen';
-        else if (S.burn) key = 'burn';
-        else if (S.poison && (S.poison.stacks || 1) >= 2) key = 'poison';
-        else if (S.slow && S.slow.power >= 0.2) key = 'chill';
-      }
-      applyVariant(model, key);
+      // ---- material variant (hit flash > frozen > burning > poisoned > chilled); instanced enemies
+      // get theirs from EntityViews / EnemyInstancer (their proxy meshes are never drawn)
+      if (!v.inst) applyVariant(model, hidden ? null : variantKey(e));
       if (hidden) continue;
 
       // anchor points

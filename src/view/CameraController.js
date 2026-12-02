@@ -9,20 +9,31 @@ import { clamp, lerp } from '../core/util.js';
  *  - WASD / arrow keys: pan
  * Left-drag beyond a small threshold also pans (so touch & mouse users can drag the map);
  * `consumedClick` tells the interaction layer to ignore the click that ends a drag.
+ * Two-finger twist rotates (touch).
+ *
+ * Framing is aspect-aware: the default distance fits the whole board width into the view, and on
+ * portrait screens with a landscape board the default yaw turns 90° (`portraitYaw`) so the board's
+ * long axis runs vertically. The fit is recomputed when the camera aspect changes (resize / phone
+ * rotation), keeping the player's relative zoom.
  */
 export class CameraController {
-  constructor(camera, dom, bounds) {
+  /**
+   * @param bounds { minX, maxX, minZ, maxZ } ground area to frame (and clamp the pan target to)
+   * @param opts   { portraitYaw } yaw used on portrait screens (default π/2: board -x at the top)
+   */
+  constructor(camera, dom, bounds, opts = {}) {
     this.camera = camera;
     this.dom = dom;
-    this.bounds = bounds; // { minX, maxX, minZ, maxZ }
+    this.bounds = bounds;
+    this.portraitYaw = opts.portraitYaw ?? Math.PI / 2;
     this.target = new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
     this.goal = this.target.clone();
-    const span = Math.max(bounds.maxX - bounds.minX, (bounds.maxZ - bounds.minZ) * 1.6);
     this.minDist = 6;
-    this.maxDist = Math.max(18, span * 1.35);
-    this.distance = this.goalDistance = clamp(span * 0.95, this.minDist, this.maxDist);
-    this.yaw = this.goalYaw = 0; // 0 = looking toward -z (north)
     this.pitch = this.goalPitch = 0.95; // radians above horizon
+    this._fit = this._computeFit(camera.aspect);
+    this.maxDist = this._fit.maxDist;
+    this.distance = this.goalDistance = this._fit.dist;
+    this.yaw = this.goalYaw = this._fit.yaw; // 0 = looking toward -z (north)
     this.keys = new Set();
     this.enabled = true;
     this.shake = 0;
@@ -31,6 +42,38 @@ export class CameraController {
     this._drag = null;
     this._bind();
     this.update(1);
+  }
+
+  /**
+   * Default framing for an aspect ratio: { aspect, yaw, dist, maxDist }.
+   * The depth term is the original board-span heuristic; the width term is the distance at which the
+   * board's across-screen extent fits the horizontal field of view (with a small margin).
+   */
+  _computeFit(aspect) {
+    const b = this.bounds;
+    const a = aspect > 0 && Number.isFinite(aspect) ? aspect : 1;
+    let across = b.maxX - b.minX;
+    let deep = b.maxZ - b.minZ;
+    const portrait = a < 0.8 && across > deep;
+    if (portrait) [across, deep] = [deep, across];
+    const span = Math.max(across, deep * 1.6);
+    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
+    const widthFit = (across / 2 / (t * a)) * 1.08;
+    const maxDist = Math.max(18, span * 1.35, widthFit * 1.25);
+    const dist = clamp(Math.max(span * 0.95, widthFit), this.minDist, maxDist);
+    return { aspect: a, yaw: portrait ? this.portraitYaw : 0, dist, maxDist };
+  }
+
+  /** the camera aspect changed: refit limits, keep the relative zoom and any user rotation */
+  _refit() {
+    const old = this._fit;
+    const fit = this._computeFit(this.camera.aspect);
+    this._fit = fit;
+    this.maxDist = fit.maxDist;
+    const k = fit.dist / old.dist;
+    this.goalDistance = clamp(this.goalDistance * k, this.minDist, this.maxDist);
+    this.distance = clamp(this.distance * k, this.minDist, this.maxDist);
+    if (fit.yaw !== old.yaw && Math.abs(this.goalYaw - old.yaw) < 1e-3) this.goalYaw = fit.yaw;
   }
 
   _bind() {
@@ -48,7 +91,7 @@ export class CameraController {
         const mode = e.button === 2 ? 'pan' : e.button === 1 || (e.button === 0 && e.altKey) ? 'rotate' : 'maybe';
         if (this._pointers.size === 2) {
           const [a, b] = [...this._pointers.values()];
-          this._drag = { mode: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+          this._drag = { mode: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, ang: Math.atan2(b.y - a.y, b.x - a.x), twist: 0, rotating: false };
         } else {
           this._drag = { mode, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
         }
@@ -66,6 +109,17 @@ export class CameraController {
           const cy = (a.y + b.y) / 2;
           if (dr.dist > 0) this.goalDistance = clamp(this.goalDistance * (dr.dist / dist), this.minDist, this.maxDist);
           this._panPixels(cx - dr.cx, cy - dr.cy);
+          // two-finger twist rotates the board with the fingers (after a small dead zone, so plain
+          // pinches never rotate by accident); clockwise on screen = increasing yaw
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          let da = ang - dr.ang;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          dr.ang = ang;
+          if (dr.rotating) this.goalYaw += da;
+          else if (Math.abs((dr.twist += da)) > 0.2) {
+            dr.rotating = true;
+            this.goalYaw += dr.twist;
+          }
           dr.dist = dist;
           dr.cx = cx;
           dr.cy = cy;
@@ -142,6 +196,8 @@ export class CameraController {
   }
 
   update(dt) {
+    const asp = this.camera.aspect;
+    if (asp !== this._fit.aspect && asp > 0 && Number.isFinite(asp)) this._refit();
     if (this.enabled) {
       const k = this.keys;
       const speed = this.distance * 0.9 * dt;

@@ -631,6 +631,7 @@ function riftMaterial(color) {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     blending: THREE.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uOpen: { value: 0 }, uColor: { value: new THREE.Color(color) } },
     vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -650,6 +651,14 @@ function riftMaterial(color) {
   });
   return m;
 }
+
+// shader warm-up: the rift material is created per event (see ../warmup.js)
+FxModules.push({
+  name: 'worldRift',
+  warmup() {
+    return [new THREE.Mesh(tearGeo, riftMaterial('#ffffff'))];
+  },
+});
 
 FxHandlers.portal = (fx, d) => {
   const color = d.color || fx.map?.theme?.portal || '#c04dff';

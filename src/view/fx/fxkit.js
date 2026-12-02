@@ -355,6 +355,9 @@ function shaderMat(vs, fs, uniforms, { additive = true, depthTest = true, side =
     depthWrite: false,
     depthTest,
     side,
+    // every kind is either additive (order-free) or a flat ground quad: one pass for both faces instead
+    // of three's back-then-front double draw of transparent DoubleSide objects
+    forceSinglePass: true,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
 }
@@ -397,7 +400,24 @@ export const KINDS = {
     return m;
   },
   ribbon: () => new Ribbon(),
+  // plain additive meshes for the most frequent short-lived effects (expanding ground rings, chain
+  // segments): pooled with their own material, so an effect no longer allocates (and disposes) a
+  // MeshBasicMaterial. Set material.color / opacity per use.
+  addRing: () => basicAddMesh('addRing', () => new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2)),
+  addThinRing: () => basicAddMesh('addThinRing', () => new THREE.RingGeometry(0.95, 1, 64).rotateX(-Math.PI / 2)),
+  addCyl: () => basicAddMesh('addCyl', () => new THREE.CylinderGeometry(1, 1, 1, 8, 1, true)),
 };
+
+const _basicGeo = {};
+function basicAddMesh(key, makeGeo) {
+  let g = _basicGeo[key];
+  if (!g) {
+    g = _basicGeo[key] = makeGeo();
+    g.userData.shared = true;
+  }
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true });
+  return new THREE.Mesh(g, mat);
+}
 
 function groundMesh(additive) {
   const m = new THREE.Mesh(

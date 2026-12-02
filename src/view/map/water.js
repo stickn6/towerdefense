@@ -232,6 +232,7 @@ export function buildWater(info, theme, rng, Y) {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: additive, // additive streams are order-free: one pass for both faces
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       vertexShader: /* glsl */ `
         attribute vec2 kind;

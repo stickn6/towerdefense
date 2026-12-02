@@ -29,6 +29,12 @@ const DECOR_SMALL = {
   crystal: ['crystal', 'mushroom', 'rock'],
   void: ['crystal', 'rock', 'floatingRubble'],
 };
+/**
+ * Low ground cover that looks like the non-blocking detail scattered on buildable tiles (flower tufts, snow
+ * lumps, sand ripples). It never stands alone on a BLOCKED cell: the cell gets a real obstacle and the
+ * ground cover stays underneath it.
+ */
+const FLAT_DECOR = new Set(['flowers', 'dune', 'snowDrift', 'frozenPond']);
 const GLOWY_DECOR = new Set(['crystal', 'crystalCluster', 'glowshroom', 'geode', 'voidShard', 'obelisk', 'runeStone', 'stalagmite']);
 
 /**
@@ -214,6 +220,8 @@ export class MapView {
     const alias = DECOR_ALIAS[st] || {};
     const names = th.decor?.length ? th.decor : ['rock'];
     const small = DECOR_SMALL[st] || ['rock'];
+    const blockers = names.map((n) => alias[n] || n).filter((n) => !FLAT_DECOR.has(n));
+    if (!blockers.length) blockers.push('rock');
     const variants = new Map();
     const variant = (name) => {
       let list = variants.get(name);
@@ -235,6 +243,10 @@ export class MapView {
       let name = g.decor[g.idx(c.x, c.z)];
       if (!name || name === 'auto') name = names[Math.floor(rng.next() * names.length)];
       name = alias[name] || name;
+      if (FLAT_DECOR.has(name)) {
+        batch.add(variant(name), trs(c.x + 0.5, 0, c.z + 0.5, rng.next() * Math.PI * 2, rng.range(0.8, 0.95)), { phase: rng.next() * 6.28 });
+        name = blockers[(c.x * 7 + c.z * 13) % blockers.length];
+      }
       const s = rng.range(0.85, 1.15);
       const x = c.x + 0.5 + rng.range(-0.1, 0.1);
       const z = c.z + 0.5 + rng.range(-0.1, 0.1);

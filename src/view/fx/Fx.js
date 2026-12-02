@@ -63,6 +63,7 @@ export class Fx {
     this._slow = { t: 0, dur: 0, scale: 1 };
     this.timeScale = 1;
     this._lastNow = typeof performance !== 'undefined' ? performance.now() : 0;
+    this.realDt = 0;
     this._budget = 0;
     this._offs = [];
     this._offs.push(game.on('fx', (d) => this.handle(d.kind, d)));
@@ -151,6 +152,7 @@ export class Fx {
     const now = typeof performance !== 'undefined' ? performance.now() : this._lastNow + dt * 1000;
     const realDt = Math.min(0.1, Math.max(0, (now - this._lastNow) / 1000));
     this._lastNow = now;
+    this.realDt = realDt; // wall-clock frame time, for fx that must not speed up with the game (banners)
     this._budget = 0;
 
     // quality → particle density (settings may change while playing)
@@ -258,7 +260,28 @@ export class Fx {
     cam.rotateZ(nr * s * 0.035);
   }
 
+  /**
+   * Shader warm-up objects from the fx modules (FxModules[].warmup(fx, ctx) -> Object3D[]): compiled
+   * once at level load (see ../warmup.js) and kept, with their materials, until dispose() so their
+   * programs stay linked. ctx: { enemyDefs }.
+   */
+  warmup(ctx = {}) {
+    const out = [];
+    for (const m of FxModules) {
+      if (!m.warmup) continue;
+      try {
+        for (const o of m.warmup(this, ctx) || []) out.push(o);
+      } catch (err) {
+        console.error(`[Fx] module ${m.name} warmup error`, err);
+      }
+    }
+    this._warm = out;
+    return out;
+  }
+
   dispose() {
+    for (const o of this._warm || []) disposeDeep(o);
+    this._warm = null;
     for (const m of FxModules) if (m.dispose) this._safe(() => m.dispose(this));
     for (const off of this._offs) off();
     for (const tr of this.transients) {
@@ -293,7 +316,9 @@ function disposeDeep(obj) {
 // ====================================================================== shared helpers
 /** a NEW additive material (owned by the caller's transient: disposed with it) */
 export function additiveMat(color, opacity = 1) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  // additive: draw order does not matter, so both faces go in one pass (three otherwise draws
+  // transparent DoubleSide objects twice, back then front, with a program lookup each time)
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 }
 
 /** expanding soft ring on the ground (pooled) */

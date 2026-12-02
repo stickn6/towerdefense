@@ -183,6 +183,15 @@ export class Kit {
     const glows = this.glows;
     const ud = this.root.userData;
     const root = this.root;
+    // tiny parts (studs, gems, small rockets) cast shadows nobody can see; each caster costs one
+    // shadow-pass draw per tower. The pedestal / turret / barrel chunks keep the silhouette.
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (!o.isMesh || o.userData.noShadow) return;
+      const g = o.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < SMALL_CASTER) o.userData.noShadow = true;
+    });
     ud.disabledFx = (disabled) => {
       if (!ud._shadowFixed) {
         // EntityViews enables shadows on every mesh after building; glows/sparks needn't cast any
@@ -212,6 +221,9 @@ export class Kit {
     return m;
   }
 }
+
+/** world bounding radius (tiles) under which a tower part does not cast a shadow */
+const SMALL_CASTER = 0.08;
 
 const _im = new THREE.Matrix4();
 const _iq = new THREE.Quaternion();

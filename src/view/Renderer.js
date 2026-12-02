@@ -13,7 +13,7 @@ import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
  * Quality:
  *   low    — no post-processing (direct render with the canvas' native MSAA), no shadows, DPR 1
  *   medium — half-res bloom + colour grade/vignette + FXAA, shadows (map refreshed at 30Hz), DPR <= 1.25
- *   high   — bloom + colour grade/vignette, 4x MSAA render target, shadows, DPR <= 1.5
+ *   high   — bloom + colour grade/vignette, 4x MSAA scene target, shadows, DPR <= 1.5
  *
  * Chain: RenderPass (linear HDR) -> UnrealBloom -> OutputPass (ACES tone map + sRGB)
  *        -> Grade (contrast, saturation, split-tone, vignette, screen flash, damage pulse, aberration, dither)
@@ -190,6 +190,13 @@ export class Renderer {
     });
     rt.texture.name = 'Aether.rt';
     const composer = new EffectComposer(this.renderer, rt);
+    // The composer clones `rt` into renderTarget2. Only the scene (RenderPass, plus the bloom composite
+    // on top of it) needs MSAA and a depth buffer, so that stays on renderTarget2, which render() pins
+    // as the read buffer every frame; renderTarget1 only ever receives full-screen quads (OutputPass /
+    // Grade), so it drops both (~260 MB less VRAM on high at 1080p, DPR 1.5, and no per-frame resolve).
+    // Set before the first render, so nothing is allocated yet; setSize() keeps these settings.
+    composer.renderTarget1.samples = 0;
+    composer.renderTarget1.depthBuffer = false;
     this.renderPass = new RenderPass(this.scene, this.camera);
     composer.addPass(this.renderPass);
     const b = this.bloomParams;
@@ -308,6 +315,10 @@ export class Renderer {
       u.uPulse.value = this._pulse;
       u.uAberr.value = this._aberr;
       u.uTime.value = this._time;
+      // pin the ping-pong order: the scene always lands in renderTarget2 (MSAA + depth), whatever the
+      // number of swapping passes left behind last frame (medium's FXAA makes it odd)
+      this.composer.readBuffer = this.composer.renderTarget2;
+      this.composer.writeBuffer = this.composer.renderTarget1;
       this.composer.render(dt);
     } else this.renderer.render(this.scene, this.camera);
   }

@@ -6,6 +6,7 @@ import { Interaction } from './Interaction.js';
 import { Fx } from './fx/Fx.js';
 import { WORLDS } from '../data/worlds.js';
 import '../view/fx/index.js';
+import { warmUpShaders } from './warmup.js';
 
 /**
  * Everything 3D for one running level. Created by App.startLevel(), disposed on exit.
@@ -22,7 +23,8 @@ export class GameView {
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(th.fog, th.fogDensity ?? 0.012);
     this.scene = scene;
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 700);
+    // start with the canvas aspect so the camera controller frames the board for this screen shape
+    const camera = new THREE.PerspectiveCamera(45, renderer.width / Math.max(1, renderer.height) || 1, 0.1, 700);
     this.camera = camera;
 
     // lighting
@@ -45,7 +47,10 @@ export class GameView {
     this.map = new MapView(game, this.world);
     scene.add(this.map.group);
 
-    this.cameraController = new CameraController(camera, renderer.canvas, { minX: -1, maxX: w + 1, minZ: -1, maxZ: h + 1 });
+    // portrait screens turn the board 90°: pick the turn that puts the Core toward the bottom of the screen
+    const p0 = game.paths[0];
+    const portraitYaw = p0 && p0.end.x < p0.start.x ? -Math.PI / 2 : Math.PI / 2;
+    this.cameraController = new CameraController(camera, renderer.canvas, { minX: -1, maxX: w + 1, minZ: -1, maxZ: h + 1 }, { portraitYaw });
     this.views = new EntityViews(game, scene, camera);
     this.fx = new Fx({ game, scene, camera, views: this.views, map: this.map, cameraController: this.cameraController, layer: fxLayer, settings });
     this.interaction = new Interaction({
@@ -64,6 +69,8 @@ export class GameView {
     // biome art direction: fog, light colours/direction, rim light, exposure, bloom (src/view/map/MapView.js)
     this.map.applyEnvironment?.(this);
     this.time = 0;
+    // link every shader the battle can need now (lights, fog and render target are final at this point)
+    this.warmup = warmUpShaders(this);
   }
 
   /**
@@ -90,6 +97,7 @@ export class GameView {
   }
 
   dispose() {
+    this.warmup?.dispose();
     this.interaction.dispose();
     this.fx.dispose();
     this.views.dispose();
@@ -97,6 +105,8 @@ export class GameView {
     this.map.dispose();
     this.scene.traverse((o) => {
       o.geometry?.dispose?.();
+      // shadow-casting lights own a render target (map + depth texture) that three never frees on its own
+      if (o.isLight) o.dispose?.();
     });
   }
 }

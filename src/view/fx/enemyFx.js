@@ -121,14 +121,16 @@ const GROUND = 0.06;
 
 /** expanding flat ring (additive) */
 function wave(fx, x, z, radius, color, life = 0.6, { y = GROUND, from = 0.1, opacity = 0.9, thin = false } = {}) {
-  const m = new THREE.Mesh(geo(thin ? 'thinRing' : 'ring'), additiveMat(color, opacity));
-  m.position.set(x, y, z);
-  m.scale.setScalar(from);
-  fx.addTransient(m, life, (o, t) => {
+  // pooled mesh + material (fxkit kinds): one of the most frequent effects
+  const m = fx.spawn(thin ? 'addThinRing' : 'addRing', life, (o, t) => {
     const k = 1 - (1 - t) * (1 - t);
     o.scale.setScalar(from + (radius - from) * k);
     o.material.opacity = opacity * (1 - t);
   });
+  m.material.color.set(color);
+  m.material.opacity = opacity;
+  m.position.set(x, y, z);
+  m.scale.setScalar(from);
   return m;
 }
 
@@ -348,40 +350,51 @@ FxHandlers.bossMessage = (fx, d) => {
   showBanner(fx, st, d);
 };
 
+// Banner layout lives in a class (injected once: the UI owns the css files). It wraps instead of
+// overflowing on narrow screens; per-message colours stay inline.
+const BANNER_STYLE_ID = 'aether-boss-banner-style';
+const BANNER_CSS = `
+.boss-banner { position:absolute; left:50%; top:17%; z-index:5; box-sizing:border-box;
+  width:max-content; max-width:calc(100vw - 24px); text-align:center; white-space:normal; pointer-events:none;
+  opacity:0; transform:translate(-50%, -12px) scale(0.92);
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(.2,1.4,.4,1); }
+.boss-banner.in { opacity:1; transform:translate(-50%, 0) scale(1); }
+.boss-banner-name { font:700 13px/1.2 system-ui, sans-serif; letter-spacing:0.35em; color:#ffecb3;
+  text-shadow:0 2px 6px #000; opacity:0.9; }
+.boss-banner-text { font:800 clamp(17px, 5vw, 28px)/1.25 system-ui, sans-serif; padding:4px 22px; text-wrap:balance;
+  overflow-wrap:break-word;
+  background:linear-gradient(90deg, transparent, rgba(10,6,20,0.55) 12%, rgba(10,6,20,0.55) 88%, transparent); }
+@media (max-width: 700px) {
+  .boss-banner { top:24%; }
+  .boss-banner-name { font-size:11px; letter-spacing:0.22em; }
+  .boss-banner-text { padding:4px 14px; }
+}
+`;
+function ensureBannerStyle() {
+  if (document.getElementById(BANNER_STYLE_ID)) return;
+  const s = document.createElement('style');
+  s.id = BANNER_STYLE_ID;
+  s.textContent = BANNER_CSS;
+  document.head.appendChild(s);
+}
+
 function showBanner(fx, st, d) {
   if (st.banner) st.banner.remove();
+  ensureBannerStyle();
   const el = document.createElement('div');
   el.className = 'boss-banner';
-  Object.assign(el.style, {
-    position: 'absolute',
-    left: '50%',
-    top: '17%',
-    transform: 'translate(-50%, -12px) scale(0.92)',
-    textAlign: 'center',
-    pointerEvents: 'none',
-    opacity: '0',
-    transition: 'opacity 0.35s ease, transform 0.45s cubic-bezier(.2,1.4,.4,1)',
-    whiteSpace: 'nowrap',
-    zIndex: '5',
-  });
   const name = document.createElement('div');
+  name.className = 'boss-banner-name';
   name.textContent = (d.name || '').toUpperCase();
-  Object.assign(name.style, { font: '700 13px/1.2 system-ui, sans-serif', letterSpacing: '0.35em', color: '#ffecb3', textShadow: '0 2px 6px #000', opacity: '0.9' });
   const text = document.createElement('div');
+  text.className = 'boss-banner-text';
   text.textContent = d.text || '';
-  Object.assign(text.style, {
-    font: '800 28px/1.25 system-ui, sans-serif',
-    color: d.color || '#ffd54f',
-    textShadow: `0 0 18px ${d.color || '#ffd54f'}88, 0 3px 6px #000, 0 0 2px #000`,
-    padding: '4px 22px',
-    background: 'linear-gradient(90deg, transparent, rgba(10,6,20,0.55) 20%, rgba(10,6,20,0.55) 80%, transparent)',
-  });
+  const c = d.color || '#ffd54f';
+  text.style.color = c;
+  text.style.textShadow = `0 0 18px ${c}88, 0 3px 6px #000, 0 0 2px #000`;
   el.append(name, text);
   fx.text.layer.appendChild(el);
-  requestAnimationFrame(() => {
-    el.style.opacity = '1';
-    el.style.transform = 'translate(-50%, 0) scale(1)';
-  });
+  requestAnimationFrame(() => el.classList.add('in'));
   st.banner = el;
   st.bannerT = 3.2;
   st.bannerShown = 0;
@@ -609,10 +622,11 @@ FxModules.push({
         fx.sparks.emit({ x: z.x + (Math.random() - 0.5) * 0.5, y: 0.5 + Math.random() * 0.6, z: z.z + (Math.random() - 0.5) * 0.5, count: 3, color: '#ffffff', color2: z.color, size: 0.1, life: 0.25, speed: 1.5 });
       }
     }
-    // boss banner lifetime (fx time: freezes while paused)
+    // boss banner lifetime: wall-clock time, so it reads the same at 1x/2x/3x, but frozen while paused
     if (st.banner) {
-      st.bannerT -= dt;
-      st.bannerShown += dt;
+      const bdt = dt > 0 ? fx.realDt : 0;
+      st.bannerT -= bdt;
+      st.bannerShown += bdt;
       if (st.queue.length && st.bannerShown >= 1.6) showBanner(fx, st, st.queue.shift());
       else if (st.bannerT < 0.5) st.banner.style.opacity = String(Math.max(0, st.bannerT / 0.5));
       if (st.bannerT <= 0) {

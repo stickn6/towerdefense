@@ -43,6 +43,8 @@ export function basic(color, opts = {}) {
       depthWrite: opts.depthWrite ?? !opts.transparent,
       side: opts.side ?? THREE.FrontSide,
       toneMapped: opts.toneMapped ?? true,
+      // additive double-sided materials need no back-then-front split (see three's transparent DoubleSide path)
+      forceSinglePass: opts.forceSinglePass ?? (!!opts.additive && opts.side === THREE.DoubleSide),
     });
     cache.set(key, m);
   }
@@ -63,6 +65,8 @@ export function clearMaterialCache() {
 export function disposeObject(obj, { materials = false } = {}) {
   obj.traverse((o) => {
     if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose();
+    // per-object GPU state: instance buffers (+ their vertex array objects)
+    if (o.isInstancedMesh) o.dispose();
     if (materials && o.material) {
       const list = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of list) if (!isCached(m)) m.dispose();

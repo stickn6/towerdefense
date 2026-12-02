@@ -174,13 +174,16 @@ export class Interaction {
       return;
     }
     const hero = g.hero;
-    if (hero && (hero.x - x) ** 2 + (hero.z - z) ** 2 < 0.45 ** 2) {
-      this.select(hero);
-      return;
-    }
+    const onHero = !!hero && (hero.x - x) ** 2 + (hero.z - z) ** 2 < 0.45 ** 2;
     const tower = g.towerAt(tx, tz);
     if (tower) {
-      this.select(tower);
+      // the tower owns its tile, even when the hero stands on it; clicking the selected tower again
+      // picks the hero there (the hero portrait / H also select it)
+      this.select(onHero && this.selected === tower ? hero : tower);
+      return;
+    }
+    if (onHero) {
+      this.select(hero);
       return;
     }
     if (this.selected && this.selected.kind === 'hero') {
@@ -197,7 +200,13 @@ export class Interaction {
   _clearGhost() {
     if (this.ghost) {
       this.group.remove(this.ghost);
-      this.ghost.traverse((o) => o.geometry?.dispose());
+      // the ghost's materials are private clones; its geometries are mostly the shared tower-kit ones
+      this.ghost.traverse((o) => {
+        if (!o.isMesh) return;
+        if (!o.geometry.userData?.shared) o.geometry.dispose();
+        o.material.dispose();
+        if (o.isInstancedMesh) o.dispose();
+      });
       this.ghost = null;
       this.ghostKey = null;
     }

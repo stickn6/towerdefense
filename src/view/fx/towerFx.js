@@ -124,7 +124,7 @@ FxHandlers.pull = (fx, d) => {
   const r = d.radius ?? 2;
   const c = d.color || '#8c9eff';
   // collapsing ring
-  const m = new THREE.Mesh(RING_GEO(), solidMat(c, 0.75));
+  const m = new THREE.Mesh(RING_GEO(), solidMat(c, 0.75, true));
   m.rotation.x = -Math.PI / 2;
   m.position.set(d.x, 0.08, d.z);
   m.scale.setScalar(r);
@@ -299,9 +299,13 @@ GameEventFx.towerFired = (fx, { tower: t }) => {
 };
 
 // ====================================================================== helpers
-/** normal-blended translucent material (reads better than additive on bright terrain) */
-function solidMat(color, opacity) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+/**
+ * normal-blended translucent material (reads better than additive on bright terrain).
+ * flat: the mesh is a flat disc/ring, so both faces can go in one pass (closed shapes keep three's
+ * back-then-front ordering).
+ */
+function solidMat(color, opacity, flat = false) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: flat });
 }
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -326,14 +330,16 @@ function RING_GEO() {
 const _v = new THREE.Vector3();
 function glowSegment(fx, a, b, color, radius, life) {
   const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 0.001;
-  const m = new THREE.Mesh(unitCyl(), additiveMat(color, 0.55));
+  // pooled mesh + material (fxkit 'addCyl'): chain lightning spawns several of these per shot
+  const m = fx.spawn('addCyl', life, (o, t) => {
+    o.material.opacity = 0.55 * (1 - t);
+  });
+  m.material.color.set(color);
+  m.material.opacity = 0.55;
   m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   _v.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize();
   m.quaternion.setFromUnitVectors(Y_AXIS, _v);
   m.scale.set(radius, len, radius);
-  fx.addTransient(m, life, (o, t) => {
-    o.material.opacity = 0.55 * (1 - t);
-  });
 }
 
 let _coinGeo = null;

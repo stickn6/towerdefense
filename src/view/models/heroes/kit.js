@@ -54,7 +54,7 @@ export function glowMat(key, color, intensity = 2.2, opts = {}) {
 export function auraMat(key, color, opacity = 0.5) {
   let m = glowCache.get(key);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     m.userData.shared = true;
     m.userData.base = opacity;
     glowCache.set(key, m);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FxHandlers, FxModules, GameEventFx, additiveMat, bolt, ring } from './Fx.js';
 import { FLY_HEIGHT } from '../../sim/constants.js';
 import { glow, mat } from '../materials.js';
+import { groundGlow } from './effects.js';
 
 /**
  * FX module (heroFx): hero & spell visuals. Reads game state only (never mutates the sim).
@@ -47,7 +48,9 @@ const coinGeo = () => geo('coin', () => new THREE.CylinderGeometry(0.1, 0.1, 0.0
 
 /** per-effect material (disposed with the transient) */
 const addM = (color, opacity = 1) => additiveMat(color, opacity);
-const solidM = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+/** normal-blended; flat (discs/rings) draws both faces in one pass, closed shapes keep back-then-front */
+const solidM = (color, opacity = 1, flat = false) =>
+  new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: flat });
 const sharedMat = (m) => {
   m.userData.shared = true;
   return m;
@@ -71,14 +74,16 @@ function flash(fx, x, y, z, radius, color, life = 0.3, opacity = 0.9) {
 
 /** flat ground ring that expands (wider band than Fx.ring) */
 function wave(fx, x, z, radius, color, life = 0.6, { y = 0.06, opacity = 0.85, thin = false, from = 0.1 } = {}) {
-  const m = new THREE.Mesh(thin ? thinRing() : unitRing(), addM(color, opacity));
-  m.position.set(x, y, z);
-  m.scale.setScalar(from);
-  fx.addTransient(m, life, (o, t) => {
+  // pooled mesh + material (fxkit kinds): one of the most frequent effects
+  const m = fx.spawn(thin ? 'addThinRing' : 'addRing', life, (o, t) => {
     const k = 1 - (1 - t) * (1 - t);
     o.scale.setScalar(from + (radius - from) * k);
     o.material.opacity = opacity * (1 - t);
   });
+  m.material.color.set(color);
+  m.material.opacity = opacity;
+  m.position.set(x, y, z);
+  m.scale.setScalar(from);
   return m;
 }
 
@@ -368,6 +373,13 @@ FxHandlers.mineDrop = (fx, d) => {
 FxHandlers.meteor = (fx, d) => {
   const delay = d.delay ?? 0.9;
   const c = d.color || '#ff7a2e';
+  // landing telegraph (contract: meteor is self-contained). The Meteor spell draws its own target through
+  // the 'meteorTarget' zone visual and opts out with marker:false; Starfall and others rely on this one.
+  if (d.marker !== false) {
+    const r = d.radius ?? 1.5;
+    groundGlow(fx, d.x, d.z, r, c, delay, { opacity: 0.35, grow: true });
+    groundGlow(fx, d.x, d.z, r, c, delay, { opacity: 0.9, mode: 1, thick: 0.08, pulse: 22 });
+  }
   const g = new THREE.Group();
   const rock = new THREE.Mesh(rockGeo(), cachedMat('meteorRock', () => mat('#4e342e', { emissive: '#bf360c', emissiveIntensity: 1.2 })));
   rock.scale.setScalar(0.38);
@@ -433,7 +445,7 @@ FxHandlers.frostNova = (fx, d) => {
   flash(fx, d.x, 0.3, d.z, r * 0.8, '#e1f5fe', 0.35, 0.6);
   fx.sparks.emit({ x: d.x, y: 0.3, z: d.z, count: 80, color: '#ffffff', color2: c, size: 0.2, life: 1, speed: r * 2.8, up: 0.35, upBias: 0.1, drag: 3 });
   // frost decal
-  const decal = new THREE.Mesh(unitDisc(), solidM('#d6f2ff', 0.3));
+  const decal = new THREE.Mesh(unitDisc(), solidM('#d6f2ff', 0.3, true));
   decal.position.set(d.x, 0.035, d.z);
   fx.addTransient(decal, dur + 0.8, (o, t) => {
     const tt = t * (dur + 0.8);
@@ -725,8 +737,11 @@ GameEventFx.heroAttack = (fx, { hero: h }) => {
   fx.sparks.emit(atkFlash);
 };
 
+// instant spells whose own fx handler already prints a big title at the same spot (timeWarp, overcharge)
+const OWN_TITLE_SPELLS = new Set(['timeWarp', 'overcharge']);
+
 GameEventFx.spellCast = (fx, { def, x, z }) => {
-  if (!def) return;
+  if (!def || OWN_TITLE_SPELLS.has(def.id)) return;
   const c = def.color || '#ffffff';
   let px = x;
   let pz = z;
@@ -809,7 +824,7 @@ const ZONE_VIS = {
         o.castShadow = true;
         g.add(o);
       }
-      const crack = new THREE.Mesh(unitDisc(), solidM('#4e342e', 0.35));
+      const crack = new THREE.Mesh(unitDisc(), solidM('#4e342e', 0.35, true));
       crack.scale.setScalar(z.radius);
       crack.position.y = 0.025;
       g.add(crack);
@@ -871,7 +886,7 @@ const ZONE_VIS = {
   blizzard: {
     create(fx, z) {
       const g = new THREE.Group();
-      const frost = new THREE.Mesh(unitDisc(), solidM('#e8f8ff', 0.0));
+      const frost = new THREE.Mesh(unitDisc(), solidM('#e8f8ff', 0.0, true));
       frost.scale.setScalar(z.radius);
       frost.position.y = 0.035;
       g.add(frost);
@@ -972,7 +987,7 @@ const ZONE_VIS = {
   crater: {
     create(fx, z) {
       const g = new THREE.Group();
-      const scorch = new THREE.Mesh(unitDisc(), solidM('#1b0f0a', 0.75));
+      const scorch = new THREE.Mesh(unitDisc(), solidM('#1b0f0a', 0.75, true));
       scorch.scale.setScalar(z.radius * 1.15);
       scorch.position.y = 0.032;
       const lava = new THREE.Mesh(unitRing(), addM('#ff6d00', 0.8));
@@ -1070,7 +1085,7 @@ const ZONE_VIS = {
   miasma: {
     create(fx, z) {
       const g = new THREE.Group();
-      const pool = new THREE.Mesh(unitDisc(), solidM('#558b2f', 0));
+      const pool = new THREE.Mesh(unitDisc(), solidM('#558b2f', 0, true));
       pool.scale.setScalar(z.radius);
       pool.position.y = 0.033;
       const glowRing = new THREE.Mesh(unitRing(), addM((z.visual.fx || z.visual.color) || '#8cff5a', 0));
