@@ -20,7 +20,9 @@
  *                       unlocked when reaching that level (see the progression model below). Default: progress
  *   --spells a,b,c|progress
  *                       progress = the 3 best spells unlocked by then (default)
- *   --loadout progress  shorthand for --hero progress --spells progress (the default)
+ *   --loadout progress|fixed
+ *                       progress = --hero progress --spells progress (the default);
+ *                       fixed = --hero auto --spells meteor,frostNova,chainStorm
  *   --stars none|low|mid|high|<n>
  *                       star upgrades bought with the stars a player has earned by that level
  *                       (low/mid/high = 1.5 / 2.25 / 3 stars per cleared level, i.e. 9-18 per world)
@@ -30,8 +32,13 @@
  *   --jobs N            worker threads (default: CPU count, max 4)
  *   --maxTime S         give up after S simulated seconds (default 2400)
  *   --waves N           endless: stop after wave N (default 30)
+ *   --endless           with a wN target: play world N's endless map(s) instead of its campaign
+ *   --seed N            offset added to every run index (different games, same per-run layout)
  *   --verbose           one line per run
  *   --json file         also write the per-level summary as JSON
+ *
+ * Unknown or incomplete options, unknown levels, difficulties, heroes, spells and star budgets are an
+ * error (exit 1), so a typo never runs Normal / no-hero games under the wrong label.
  *
  * The bot is decent but not optimal (it never sells, re-targets or micro-manages the hero): a level
  * the bot wins with 3 stars at skill 0.8 is probably too easy; one it cannot win at 1.0 is probably too hard.
@@ -44,11 +51,15 @@ import '../src/content/index.js';
 import { Game } from '../src/sim/Game.js';
 import { AutoPlayer } from '../src/sim/bot.js';
 import { LEVELS, getLevel } from '../src/data/levels/index.js';
-import { SIM_DT } from '../src/sim/constants.js';
+import { DIFFICULTIES, SIM_DT } from '../src/sim/constants.js';
 import { applyDifficulty, applyModSpec, defaultMods } from '../src/sim/mods.js';
 import { HeroDefs, SpellDefs } from '../src/sim/registry.js';
 import { UPGRADES_BY_ID } from '../src/meta/upgrades.js';
 import { generateDaily, generateRandomLevel } from '../src/data/daily.js';
+
+/** command-line options (main() rejects anything else) */
+const VALUE_OPTS = ['runs', 'skill', 'difficulty', 'loadout', 'hero', 'spells', 'stars', 'hp', 'jobs', 'maxTime', 'waves', 'seed', 'json'];
+const FLAG_OPTS = ['verbose', 'heroic', 'endless'];
 
 // ------------------------------------------------------------------ progression model
 const CAMPAIGN = LEVELS.filter((l) => !l.endless && !l.hidden).sort((a, b) => a.world - b.world || a.index - b.index);
@@ -121,6 +132,8 @@ export function buyUpgrades(stars) {
 }
 
 export function modsFor(level, { difficulty = 'normal', upgrades = {}, heroic = false, extra = null } = {}) {
+  // applyDifficulty falls back to normal on an unknown id: refuse instead of mislabelling results
+  if (!DIFFICULTIES[difficulty]) throw new Error(`unknown difficulty "${difficulty}" (${Object.keys(DIFFICULTIES).join('|')})`);
   const mods = applyDifficulty(defaultMods(), difficulty);
   for (const [id, rank] of Object.entries(upgrades)) UPGRADES_BY_ID[id]?.apply(mods, rank);
   if (level.modifiers) applyModSpec(mods, level.modifiers);
@@ -188,30 +201,82 @@ if (!isMainThread) {
 }
 
 // ------------------------------------------------------------------ main
+function usageError(msg) {
+  console.error(`simulate: ${msg}`);
+  console.error(`usage: node tools/simulate.mjs [levelId[,levelId] | w1..w5 | all | endless | daily | random | random1..random5] ${[
+    ...VALUE_OPTS.map((o) => `[--${o} <v>]`),
+    ...FLAG_OPTS.map((o) => `[--${o}]`),
+  ].join(' ')}`);
+  process.exit(1);
+}
+
+/** every token is the target (first position only), a known flag, or a known option followed by its value */
+function checkArgs(args) {
+  const seen = new Set();
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (!a.startsWith('--')) {
+      if (i !== 0) usageError(`unknown argument "${a}"`);
+      continue;
+    }
+    const name = a.slice(2);
+    if (VALUE_OPTS.includes(name)) {
+      if (i + 1 >= args.length || args[i + 1].startsWith('--')) usageError(`option "${a}" needs a value`);
+      i++;
+    } else if (!FLAG_OPTS.includes(name)) usageError(`unknown option "${a}"`);
+    if (seen.has(name)) usageError(`option "${a}" given twice`);
+    seen.add(name);
+  }
+}
+
 async function main() {
   process.stdout.on('error', () => process.exit(0)); // e.g. piped into head
   const args = process.argv.slice(2);
+  checkArgs(args);
   const opt = (n, d) => {
     const i = args.indexOf('--' + n);
     return i >= 0 ? args[i + 1] : d;
   };
   const flag = (n) => args.includes('--' + n);
+  /** a number option: NaN, out of range or (with int) fractional values are an error */
+  const num = (n, d, { min = -Infinity, max = Infinity, int = false } = {}) => {
+    const raw = opt(n, null);
+    if (raw == null) return d;
+    const v = Number(raw);
+    if (raw.trim() === '' || !Number.isFinite(v) || v < min || v > max || (int && !Number.isInteger(v)))
+      usageError(
+        `--${n} "${raw}" must be ${int ? 'an integer' : 'a number'}${max < Infinity ? ` from ${min} to ${max}` : min > -Infinity ? ` >= ${min}` : ''}`,
+      );
+    return v;
+  };
   const target = args[0] && !args[0].startsWith('--') ? args[0] : 'all';
-  const runs = parseInt(opt('runs', '3'), 10);
-  const skill = parseFloat(opt('skill', '0.8'));
+  if (flag('endless') && !/^w\d$/.test(target)) usageError('--endless needs a world target (w1..w5); use the "endless" target for every endless map');
+  const runs = num('runs', 3, { min: 1, int: true });
+  const skill = num('skill', 0.8, { min: 0, max: 1 });
   const difficulty = opt('difficulty', 'normal');
+  if (!DIFFICULTIES[difficulty]) usageError(`unknown difficulty "${difficulty}" (${Object.keys(DIFFICULTIES).join('|')})`);
   const loadout = opt('loadout', 'progress');
+  if (loadout !== 'progress' && loadout !== 'fixed') usageError(`unknown loadout "${loadout}" (progress|fixed)`);
   const heroArg = opt('hero', loadout === 'progress' ? 'progress' : 'auto');
+  if (!['auto', 'none', 'progress'].includes(heroArg) && !HeroDefs[heroArg])
+    usageError(`unknown hero "${heroArg}" (${Object.keys(HeroDefs).join('|')}|auto|none|progress)`);
   const spellArg = opt('spells', loadout === 'progress' ? 'progress' : 'meteor,frostNova,chainStorm');
+  if (spellArg !== 'progress') {
+    const bad = spellArg.split(',').filter((id) => !SpellDefs[id]);
+    if (bad.length) usageError(`unknown spell "${bad.join(',')}" (${Object.keys(SpellDefs).join('|')} or progress)`);
+  }
   const starsArg = opt('stars', 'none');
+  if (!(starsArg in STAR_RATE) && !/^r\d+(\.\d+)?$/.test(starsArg) && !/^\d+$/.test(starsArg))
+    usageError(`unknown --stars "${starsArg}" (none|low|mid|high|r<stars per level>|<stars>)`);
+  const hp = num('hp', 1, { min: 0.01 });
   const heroic = flag('heroic');
-  const maxTime = parseFloat(opt('maxTime', '2400'));
-  const endlessWaves = parseInt(opt('waves', '30'), 10);
-  const seedOff = parseInt(opt('seed', '0'), 10);
+  const maxTime = num('maxTime', 2400, { min: 1 });
+  const endlessWaves = num('waves', 30, { min: 1, int: true });
+  const seedOff = num('seed', 0, { int: true });
   const verbose = flag('verbose');
-  const jobsN = Math.max(1, parseInt(opt('jobs', String(Math.min(4, cpus().length))), 10));
-  const rate = STAR_RATE[starsArg] ?? (/^r[\d.]+$/.test(starsArg) ? parseFloat(starsArg.slice(1)) : null);
-  const fixedStars = rate == null ? parseInt(starsArg, 10) || 0 : null;
+  const jobsN = num('jobs', Math.min(4, cpus().length), { min: 1, int: true });
+  const rate = STAR_RATE[starsArg] ?? (starsArg.startsWith('r') ? parseFloat(starsArg.slice(1)) : null);
+  const fixedStars = rate == null ? parseInt(starsArg, 10) : null;
 
   // which levels
   let entries; // [{ key, name, job(r) }]
@@ -232,14 +297,17 @@ async function main() {
     if (target === 'all') levels = CAMPAIGN;
     else if (/^w\d$/.test(target)) levels = LEVELS.filter((l) => l.world === parseInt(target.slice(1), 10) - 1 && !l.hidden && (flag('endless') ? l.endless : !l.endless));
     else if (target === 'endless') levels = LEVELS.filter((l) => l.endless);
-    else
-      levels = target.split(',').flatMap((t) => (/^w\d$/.test(t) ? CAMPAIGN.filter((l) => l.world === parseInt(t.slice(1), 10) - 1) : [getLevel(t)].filter(Boolean)));
+    else {
+      const unknown = target.split(',').filter((t) => !/^w\d$/.test(t) && !getLevel(t));
+      if (unknown.length) usageError(`unknown level "${unknown.join(',')}"`);
+      levels = target.split(',').flatMap((t) => (/^w\d$/.test(t) ? CAMPAIGN.filter((l) => l.world === parseInt(t.slice(1), 10) - 1) : [getLevel(t)]));
+    }
     entries = levels.map(campaignEntry);
   }
-  if (!entries.length) {
-    console.error('no levels matched', target);
-    process.exit(1);
-  }
+  if (!entries.length) usageError(`no levels matched "${target}"`);
+  if (heroic)
+    for (const en of entries)
+      if (!en.level?.challenge) console.warn(`warn: ${en.key} has no Heroic challenge, playing it normally`);
 
   const heroIds = Object.keys(HeroDefs);
   const jobs = [];
@@ -267,7 +335,7 @@ async function main() {
           skill,
           maxTime,
           endlessWaves,
-          hp: parseFloat(opt('hp', '1')),
+          hp,
         },
       });
     }
@@ -329,7 +397,7 @@ async function main() {
     summary.push(s);
     const tot = res[0].total === Infinity ? '∞' : res[0].total;
     console.log(
-      `${en.key.padEnd(9)} ${String(en.name).padEnd(26)} win ${wins}/${res.length}  stars ${avg((x) => x.stars)}  lives ${avg((x) => x.lives)}/${res[0].maxLives}  wave ${avg((x) => x.wave)}/${tot}${res[0].total === Infinity || en.perRunJob ? ` (min ${s.minWave} max ${s.maxWave})` : ''}  time ${avg((x) => x.time)}s${res.some((x) => x.timedOut) ? '  TIMEOUT!' : ''}`,
+      `${en.key.padEnd(9)} ${String(en.name).padEnd(26)}${heroic && en.level?.challenge ? ' HEROIC' : ''} win ${wins}/${res.length}  stars ${avg((x) => x.stars)}  lives ${avg((x) => x.lives)}/${res[0].maxLives}  wave ${avg((x) => x.wave)}/${tot}${res[0].total === Infinity || en.perRunJob ? ` (min ${s.minWave} max ${s.maxWave})` : ''}  time ${avg((x) => x.time)}s${res.some((x) => x.timedOut) ? '  TIMEOUT!' : ''}`,
     );
   }
   const first = entries[0].info;
