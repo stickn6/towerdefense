@@ -36,6 +36,8 @@ export class TowerPanel {
   }
 
   show(sel) {
+    // the phone sheet stays expanded only across refreshes of the same selection (upgrade, targeting)
+    if (sel !== this.sel) this.collapse();
     this.sel = sel;
     this.sellArmed = 0;
     if (!sel) {
@@ -52,6 +54,12 @@ export class TowerPanel {
 
   refresh() {
     if (this.sel) this.show(this.sel);
+  }
+
+  /** phones: back to the collapsed bottom sheet (header + actions) */
+  collapse() {
+    this.el.classList.remove('expanded');
+    this.grip.setAttribute('aria-label', 'Show details');
   }
 
   close() {
