@@ -7,10 +7,12 @@
  *   enemyPool / bossPool     this map's roster (preferred over the world's pools)
  *   latePool, latePoolWave   extra enemies that join the pool from wave `latePoolWave` (default 20)
  *   endlessDifficulty        budget multiplier (default 1 + world * 0.05; tuned per map below)
+ *   endlessHp                health multiplier, ramped in over waves 1-30 (default 1; tuned per map below)
  *   unlockBonus              lets tougher enemies appear earlier (default world * 0.6)
  * Unlocks (Profile): the first three campaign levels of the world cleared.
- * Balance (tools/simulate.mjs endless --waves 150, skill 0.8): the bot falls around wave ~64 / 52 / 62 / 42 / 41
- * (w1e..w5e). Multi-lane maps share a long trunk road near the Core so one strong defense can cover it.
+ * Balance (tools/simulate.mjs endless --waves 150 --maxTime 9000, skill 0.8): the bot falls around wave
+ * ~58 / 51 / 55 / 48 / 50 (w1e..w5e) with mid-campaign star upgrades and ~59 / 35 / 47 / 33 / 40 with none.
+ * Multi-lane maps share a long trunk road near the Core so one strong defense can cover it.
  *
  * World events of worlds 1-3 live in other modules; `events` is a getter that keeps only the registered ones, so
  * this file never depends on module load order (an id that is not registered is simply left out).
@@ -81,6 +83,7 @@ export const ENDLESS_LEVELS = [
       ],
     ],
     endlessDifficulty: 1.3,
+    endlessHp: 2.1,
     startGold: 450,
     lives: 20,
     events: ['gale', 'thornbloom'],
@@ -149,6 +152,7 @@ export const ENDLESS_LEVELS = [
       ],
     ],
     endlessDifficulty: 1.08,
+    endlessHp: 1.6,
     startGold: 600,
     lives: 20,
     events: ['sandstorm', { id: 'dustdevil', first: 45 }],
@@ -192,6 +196,7 @@ export const ENDLESS_LEVELS = [
       [[26, 3], [21, 8], [17, 13], [13, 11], [8, 8], [14, 6], [18, 4], [13, 2]],
     ],
     endlessDifficulty: 1.4,
+    endlessHp: 1.7,
     startGold: 700,
     lives: 20,
     events: [{ id: 'blizzard', interval: 50 }, { id: 'aurora', first: 60 }, { id: 'avalanche', first: 45 }],
@@ -237,6 +242,7 @@ export const ENDLESS_LEVELS = [
       [[4, 15], [7, 6], [10, 10], [17, 10], [22, 11], [26, 12]],
     ],
     endlessDifficulty: 1.15,
+    endlessHp: 1.45,
     startGold: 850,
     lives: 20,
     events: [{ id: 'darkness', first: 35, every: 50 }, { id: 'crystalBloom', first: 60, every: 45, count: 2 }],
@@ -282,6 +288,7 @@ export const ENDLESS_LEVELS = [
       [[-1, 12], [6, 10], [12, 8], [16, 10], [21, 6], [24, 8]],
     ],
     endlessDifficulty: 1.4,
+    endlessHp: 1.45,
     startGold: 1000,
     lives: 20,
     events: [

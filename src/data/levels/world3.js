@@ -6,7 +6,8 @@
  * Enemy intros  : w3l1 troll, frostborn · w3l2 gargoyle, charger · w3l3 broodmother
  *                 w3l4 carrier, purifier · w3l6 boss_rime
  * World events  : blizzard (w3l1+), avalanche (w3l4+), aurora (w3l5+) — see src/content/worldEvents/frost.js
- * Balance       : bot (skill 0.8) wins but leaks (~2-2.5 stars); without spells it still wins most runs.
+ * Balance       : a real challenge: bot (skill 0.8, tools/simulate.mjs w3) wins ~90% of runs at ~1.5-2.2 stars
+ *                 without star upgrades, ~2.2 stars with a few (--stars r0.75), ~2.7 with a mid-campaign tree.
  */
 import { campaign } from './campaignKit.js';
 
@@ -57,7 +58,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T9,
     events: ['blizzard'],
-    hpRamp: [1.05, 4, 1.2],
+    hpRamp: [1.217, 4.636, 1.2],
     waves: [
       ['20 scuttler /0.5', '6 brute /1.8 +6'],
       {
@@ -95,8 +96,8 @@ export const WORLD3_LEVELS = campaign(2, [
     ],
     challenge: {
       name: 'Cold Feet',
-      desc: 'No Frost Spires. The Frostborn never cared for slows anyway — but everything else did.',
-      modifiers: { bannedTowers: ['frost'] },
+      desc: 'No Frost Spires, and enemies have 25% more health. The Frostborn never cared for slows anyway — but everything else did.',
+      modifiers: { bannedTowers: ['frost'], enemyHp: 1.25 },
     },
     tips: [
       'Blizzards slow every enemy — but your towers also fire 15% slower while they rage.',
@@ -155,7 +156,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T10,
     events: [{ id: 'blizzard', interval: 44 }],
-    hpRamp: [1, 3.5, 1.2],
+    hpRamp: [1.28, 4.48, 1.2],
     waves: [
       ['24 scuttler /0.45', '8 troll /1.6 +6'],
       {
@@ -194,8 +195,8 @@ export const WORLD3_LEVELS = campaign(2, [
     ],
     challenge: {
       name: 'Featherweight',
-      desc: 'The cold saps your arsenal: all towers deal 15% less damage.',
-      modifiers: { towerDamage: { all: 0.85 } },
+      desc: 'The cold saps your arsenal: all towers deal 15% less damage, and enemies have 15% more health.',
+      modifiers: { towerDamage: { all: 0.85 }, enemyHp: 1.15 },
     },
     tips: [
       'Skyhammer Batteries ripple-fire homing missiles that deal double damage to flyers.',
@@ -246,7 +247,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T11,
     events: ['blizzard'],
-    hpRamp: [0.95, 3.6, 1.2],
+    hpRamp: [1.09, 4.131, 1.2],
     waves: [
       ['20 scuttler /0.5 @0', '6 troll /1.8 @1 +3'],
       ['10 charger /1 @*', '4 gargoyle /1.8 @* +5'],
@@ -281,8 +282,8 @@ export const WORLD3_LEVELS = campaign(2, [
     ],
     challenge: {
       name: "Sniper's Creed",
-      desc: 'Only Ballistae, Railguns and Arcane Beacons may be built, and enemies have 45% more health.',
-      modifiers: { bannedTowers: ['cannon', 'frost', 'tesla', 'flame', 'venom', 'mortar', 'prism', 'missile', 'mine'], enemyHp: 1.45 },
+      desc: 'Only Ballistae, Railguns and Arcane Beacons may be built, and enemies have 90% more health.',
+      modifiers: { bannedTowers: ['cannon', 'frost', 'tesla', 'flame', 'venom', 'mortar', 'prism', 'missile', 'mine'], enemyHp: 1.9 },
     },
     tips: [
       'Railguns charge a magnetic slug that pierces every enemy in a line. Line them up with a long straight road.',
@@ -338,7 +339,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 14,
     towers: T11,
     events: [{ id: 'blizzard', interval: 46 }, { id: 'avalanche', first: 55 }],
-    hpRamp: [1, 4.3, 1.2],
+    hpRamp: [1.305, 5.612, 1.2],
     waves: [
       ['16 charger /0.7', '10 harpy /0.5 +4'],
       ['10 troll /1.2', '10 frostborn /1.1 +4'],
@@ -378,8 +379,8 @@ export const WORLD3_LEVELS = campaign(2, [
     ],
     challenge: {
       name: 'Thin Ice',
-      desc: 'Only 5 lives, and towers cannot be sold.',
-      modifiers: { livesCap: 5, noSell: true },
+      desc: 'Only 5 lives, towers cannot be sold, and enemies have 10% more health.',
+      modifiers: { livesMul: 0.25, livesCap: 5, noSell: true, enemyHp: 1.1 },
     },
     tips: [
       'Sky Carriers drop Scuttlers whenever they lose a quarter of their health. Keep ground defenses under their flight path.',
@@ -450,7 +451,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 15,
     towers: T12,
     events: [{ id: 'aurora' }, { id: 'blizzard', interval: 50, first: 72 }],
-    hpRamp: [0.7, 3.2, 1.6],
+    hpRamp: [0.875, 4, 1.6],
     waves: [
       { g: ['16 scuttler /0.5 @0', '16 scuttler /0.5 @1 +2'], name: 'Two Fronts', message: 'They come from the east AND the west!' },
       ['8 troll /1.2 @0', '10 charger /0.9 @1 +2'],
@@ -483,8 +484,8 @@ export const WORLD3_LEVELS = campaign(2, [
     ],
     challenge: {
       name: 'Fourteen Towers',
-      desc: 'You may build at most 14 towers. Make every one count.',
-      modifiers: { maxTowers: 14 },
+      desc: 'You may build at most 14 towers, and enemies have 60% more health. Make every one count.',
+      modifiers: { maxTowers: 14, enemyHp: 1.6 },
     },
     tips: [
       'Gravity Wells drag enemies backwards along the road. Combine them with splash towers.',
@@ -557,7 +558,7 @@ export const WORLD3_LEVELS = campaign(2, [
     waveDelay: 15,
     towers: T12,
     events: [{ id: 'blizzard', interval: 48 }, { id: 'avalanche', interval: 40, first: 60 }, { id: 'aurora', interval: 52, first: 95 }],
-    hpRamp: [0.95, 4.5, 1.3],
+    hpRamp: [1.074, 5.087, 1.3],
     waves: [
       ['24 scuttler /0.4 @*', '10 troll /1 @* +5'],
       ['14 charger /0.7 @*', '4 gargoyle /1.6 @* +5'],
@@ -597,8 +598,8 @@ export const WORLD3_LEVELS = campaign(2, [
     ],
     challenge: {
       name: 'Eternal Winter',
-      desc: 'Enemies have 10% more health, your spells recharge 50% slower and the storms of the summit come 50% more often.',
-      modifiers: { enemyHp: 1.1, spellCooldown: 1.5, eventRate: 1.5 },
+      desc: 'Enemies have 35% more health, your spells recharge 50% slower and the storms of the summit come 50% more often.',
+      modifiers: { enemyHp: 1.35, spellCooldown: 1.5, eventRate: 1.5 },
     },
     tips: [
       'Boss level! The Rime Colossus is immune to slows, resists ice and freezes nearby towers with its breath.',

@@ -19,7 +19,8 @@ import { WORLDS } from '../data/worlds.js';
  *
  * Level fields read (endless): enemyPool / bossPool (else the world's pools), latePool + latePoolWave
  * (extra enemies joining from that wave, default 20), endlessDifficulty (default 1 + world * 0.05),
- * unlockBonus (default world * 0.6), towers / game.availableTowers (anti-air check), paths (lane count).
+ * endlessHp (health multiplier reached at wave 30, default 1), unlockBonus (default world * 0.6),
+ * towers / game.availableTowers (anti-air check), paths (lane count).
  */
 
 /** threat value of an enemy def (used to budget generated waves); data may provide `threat` */
@@ -325,7 +326,7 @@ export function generateWave(i, level, game) {
   const rng = new RNG(hashString(`${level.id}:wave:${i}:${game?.seed ?? 0}`));
   const lanes = game ? game.paths.length : (level.paths || [0]).length;
   const world = level.world || 0;
-  return composeWave(
+  const wave = composeWave(
     i + 1,
     {
       ...levelPools(level),
@@ -336,6 +337,11 @@ export function generateWave(i, level, game) {
     },
     rng,
   );
+  // endlessHp: extra health (bosses included) that ramps in over the first 30 waves, so the opening stays
+  // gentle while the map's wall moves earlier (health adds no bounty, unlike endlessDifficulty's bigger waves)
+  const k = 1 + ((level.endlessHp ?? 1) - 1) * Math.min(1, (i + 1) / 30);
+  if (k !== 1) wave.hpMul = +(wave.hpMul * k).toFixed(3);
+  return wave;
 }
 
 /**

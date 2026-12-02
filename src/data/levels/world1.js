@@ -5,9 +5,10 @@
  * Enemy intros  : w1l1 scuttler, runner, brute · w1l2 wisp (first flyers) · w1l3 swarmling, shieldbearer
  *                 w1l4 shaman, ghoul · w1l5 first two-lane map · w1l6 boss_thornback
  * World events  : gale (w1l4+), thornbloom (w1l5+)  — see src/content/worldEvents/verdant.js
- * Balance       : difficulty is tuned through `hpRamp` (see campaignKit.js) against tools/simulate.mjs:
- *                 the bot (skill 0.8) clears every W1 level with 3 stars; tutorial tips cover building,
- *                 upgrading, early calls, power nodes, spells, branches, targeting and the hero.
+ * Balance       : difficulty is tuned through `hpRamp` (see campaignKit.js) against tools/simulate.mjs
+ *                 (default progression loadout: the heroes/spells unlocked by then, --stars none|r0.75|low|mid):
+ *                 the bot (skill 0.8) wins every W1 level with ~2.6-3 stars, 1-1 and 1-2 stay gentle tutorials;
+ *                 tips cover building, upgrading, early calls, power nodes, spells, branches, targeting, the hero.
  */
 import { campaign } from './campaignKit.js';
 
@@ -76,8 +77,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Three Bolts',
-      desc: 'No Cannons and no more than three towers, against enemies with 75% more health. Make every bolt count.',
-      modifiers: { bannedTowers: ['cannon'], maxTowers: 3, enemyHp: 1.75 },
+      desc: 'No Cannons and no more than three towers, against faster enemies with 3.5× their usual health. Make every bolt count.',
+      modifiers: { bannedTowers: ['cannon'], maxTowers: 3, enemyHp: 3.5, enemySpeed: 1.15 },
     },
     tips: [
       'Pick a tower from the build bar, then click a grass tile to build it. The Hollow follow the road to your Aether Core.',
@@ -153,8 +154,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Glass Bastion',
-      desc: 'Only 5 lives, and enemies have 35% more health. Every leak hurts.',
-      modifiers: { livesCap: 5, enemyHp: 1.35 },
+      desc: 'Only 5 lives, and enemies have 2.4× their usual health. Every leak hurts.',
+      modifiers: { livesMul: 0.25, livesCap: 5, enemyHp: 2.4 },
     },
     tips: [
       'Flyers ignore the road and head straight for the Core. Keep a few anti-air towers near their flight line.',
@@ -198,7 +199,7 @@ export const WORLD1_LEVELS = campaign(0, [
     lives: 20,
     waveDelay: 15,
     towers: T3,
-    hpRamp: [1.1, 1.75, 1.2],
+    hpRamp: [1.21, 1.925, 1.2],
     waves: [
       ['12 scuttler /0.8'],
       ['6 runner /0.7', '6 wisp /1.3 +4', '6 runner /0.7 +9'],
@@ -229,8 +230,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Swift Swarm',
-      desc: 'Enemies move 40% faster and have 20% more health. Blink and the switchbacks are behind them.',
-      modifiers: { enemySpeed: 1.4, enemyHp: 1.2 },
+      desc: 'Enemies move 40% faster and have 30% more health. Blink and the switchbacks are behind them.',
+      modifiers: { enemySpeed: 1.4, enemyHp: 1.3 },
     },
     tips: [
       'Fully upgraded towers can choose one of two specializations — each branch changes how the tower plays.',
@@ -277,7 +278,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T4,
     events: ['gale'],
-    hpRamp: [1.2, 2.1, 1.2],
+    hpRamp: [1.44, 2.52, 1.2],
     waves: [
       ['14 scuttler /0.7', '6 runner /0.6 +8'],
       ['10 wisp /0.9', '10 scuttler /0.9 +3'],
@@ -309,8 +310,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Austerity',
-      desc: 'No Aether Mines, 30% less starting gold and 15% less gold per kill. Spend wisely.',
-      modifiers: { bannedTowers: ['mine'], startGoldMul: 0.7, bounty: 0.85 },
+      desc: 'No Aether Mines, 30% less starting gold, 15% less gold per kill — and the mill’s raiders have 2.2× their usual health. Spend wisely.',
+      modifiers: { bannedTowers: ['mine'], startGoldMul: 0.7, bounty: 0.85, enemyHp: 2.2 },
     },
     tips: [
       'Aether Mines earn gold at the start of every wave. Build them early — they pay for themselves.',
@@ -383,7 +384,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T5,
     events: ['thornbloom'],
-    hpRamp: [1.25, 2.3, 1.3],
+    hpRamp: [1.438, 2.645, 1.3],
     waves: [
       { g: ['10 scuttler /0.9 @0', '10 scuttler /0.9 @1 +4'], name: 'Two Roads', message: 'Enemies now come down both roads!' },
       ['8 runner /0.6 @0', '8 wisp /1 @1 +3'],
@@ -409,8 +410,8 @@ export const WORLD1_LEVELS = campaign(0, [
     ],
     challenge: {
       name: 'Thick Hides',
-      desc: 'The Hollow drank from the falls: enemies have 40% more health.',
-      modifiers: { enemyHp: 1.4 },
+      desc: 'The Hollow drank from the falls: enemies have 60% more health.',
+      modifiers: { enemyHp: 1.6 },
     },
     tips: [
       'Two roads, one Core. The roads merge in the middle — towers there defend both.',
@@ -467,7 +468,7 @@ export const WORLD1_LEVELS = campaign(0, [
     waveDelay: 14,
     towers: T5,
     events: [{ id: 'gale', first: 40 }, { id: 'thornbloom', interval: 28 }],
-    hpRamp: [1.25, 2.25, 1.4],
+    hpRamp: [1.5, 2.7, 1.4],
     waves: [
       ['20 scuttler /0.5', '10 runner /0.5 +8'],
       ['6 wisp /1.1', '30 swarmling /0.2 +4'],
@@ -504,7 +505,7 @@ export const WORLD1_LEVELS = campaign(0, [
     challenge: {
       name: 'Iron Will',
       desc: 'A single life. Nothing gets through — not even a Scuttler.',
-      modifiers: { livesCap: 1 },
+      modifiers: { livesMul: 0.01, livesCap: 1 },
     },
     tips: [
       'Boss level! The Thornback Behemoth regenerates, summons Scuttlers and its roar hastens its allies.',

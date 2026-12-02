@@ -3,7 +3,9 @@ import { TOWERS } from '../data/towers.js';
 /**
  * Simple auto-player used for the menu backdrop and for headless balance testing
  * (tools/simulate.mjs). Builds towers on the tiles that cover the most path, upgrades,
- * picks branches, calls waves early when comfortable and casts spells at clusters.
+ * picks branches, calls waves early when comfortable, casts spells at clusters (utility spells
+ * when they help), parks the hero where it covers the most road and respects tower limits.
+ * It never sells and never re-targets towers, so it is a decent but not optimal player.
  *
  *   const bot = new AutoPlayer(game, { skill: 0..1, mix: ['ballista', 'cannon', ...] });
  *   each sim step: bot.update(dt)
@@ -12,7 +14,8 @@ export class AutoPlayer {
   constructor(game, opts = {}) {
     this.game = game;
     this.skill = opts.skill ?? 0.8;
-    this.thinkEvery = opts.thinkEvery ?? 0.75;
+    // lower skill = slower reactions and sloppier tower placement
+    this.thinkEvery = opts.thinkEvery ?? 0.75 * (1 + (1 - this.skill) * 1.5);
     this.timer = 0;
     this.callEarly = opts.callEarly ?? true;
     const avail = game.availableTowers.filter((t) => TOWERS[t].behavior !== 'economy' && TOWERS[t].behavior !== 'support');
@@ -56,7 +59,7 @@ export class AutoPlayer {
         let s = this.coverage(x, z, range, def.targets?.air);
         if (st.minRange) s -= this.coverage(x, z, st.minRange, false);
         if (g.grid.get(x, z) === 5) s *= 1.2;
-        s *= 0.9 + g.rng.next() * 0.2 * (1 - this.skill);
+        s *= 1 - g.rng.next() * 0.6 * (1 - this.skill);
         if (s > bestS) {
           bestS = s;
           best = [x, z];
@@ -73,16 +76,8 @@ export class AutoPlayer {
     this.timer = this.thinkEvery;
     if (g.state === 'ready') g.callNextWave();
 
-    // spells: cast at the densest cluster
-    for (let i = 0; i < g.spellbook.slots.length; i++) {
-      if (!g.spellbook.ready(i)) continue;
-      const target = this.cluster(2);
-      if (target && target.count >= 4) g.castSpell(i, target.x, target.z);
-    }
-    if (g.hero && g.hero.abilityReady) {
-      const target = this.cluster(g.hero.def.ability?.radius || 1.5);
-      if (target && target.count >= 3) g.heroAbility(target.x, target.z);
-    }
+    this.castSpells();
+    if (g.hero) this.manageHero();
 
     // detection: invisible enemies on the field and no beacon yet -> build an Arcane Beacon first
     if (this.wantsDetection()) {
@@ -97,7 +92,8 @@ export class AutoPlayer {
     const type = this.mix[this.mixIndex % this.mix.length];
     const cost = g.towerCost(type);
     const upg = this.cheapestUpgrade();
-    const wantBuild = g.towers.length < 4 || !upg || cost <= upg.cost * 1.3;
+    const atCap = g.towers.length >= g.mods.maxTowers;
+    const wantBuild = !atCap && (g.towers.length < 4 || !upg || cost <= upg.cost * 1.3);
     if (wantBuild && g.gold >= cost) {
       const spot = this.bestSpot(type);
       if (spot && g.build(type, spot[0], spot[1])) this.mixIndex++;
@@ -110,6 +106,89 @@ export class AutoPlayer {
       const threat = g.enemies.length;
       if (threat < 4 + g.towers.length * 0.5 && g.towers.length >= 3) g.callNextWave();
     }
+  }
+
+  /**
+   * Spells, cast the way a decent player would: damage / control spells at the densest pack,
+   * global spells (Time Warp, Overcharge) when the field is crowded or a boss is out, Gold Rush
+   * whenever it is up during a fight, Healing Light only once some lives are lost.
+   */
+  castSpells() {
+    const g = this.game;
+    let target;
+    for (let i = 0; i < g.spellbook.slots.length; i++) {
+      if (!g.spellbook.ready(i)) continue;
+      const def = g.spellbook.slots[i].def;
+      if (def.id === 'healingLight') {
+        if (g.maxLives - g.lives >= 3 || (g.lives < g.maxLives && this.nearCore(3) >= 3)) g.castSpell(i, 0, 0);
+        continue;
+      }
+      if (def.id === 'goldRush') {
+        if (g.enemies.length >= 4) g.castSpell(i, 0, 0);
+        continue;
+      }
+      target = target || this.cluster(2);
+      if (!target) continue;
+      if (def.targeting === 'none') {
+        if (target.count >= 10 || (target.boss && target.count >= 5)) g.castSpell(i, target.x, target.z);
+      } else if (target.count >= 4) {
+        if (g.castSpell(i, target.x, target.z)) target = null;
+      }
+    }
+  }
+
+  /**
+   * Hero: stationed at the spot where its attack covers the most road (where several roads meet
+   * or a road doubles back), sent back there when idle, ability fired at the densest pack.
+   */
+  manageHero() {
+    const g = this.game;
+    const h = g.hero;
+    if (!this.heroHome) this.heroHome = this.heroSpot() || { x: h.x, z: h.z };
+    const home = this.heroHome;
+    if (!h.moving && !h.target && (h.x - home.x) ** 2 + (h.z - home.z) ** 2 > 0.5) g.moveHero(home.x, home.z);
+    if (!h.abilityReady) return;
+    const ab = h.def.ability;
+    if (ab?.targeting === 'self') {
+      const n = this.countNear(h.x, h.z, ab.radius || 1.5);
+      if (n >= 3) g.heroAbility(h.x, h.z);
+      return;
+    }
+    const target = this.cluster(ab?.radius || 1.5);
+    if (target && target.count >= 3) g.heroAbility(target.x, target.z);
+  }
+
+  heroSpot() {
+    const g = this.game;
+    const h = g.hero;
+    const range = Math.max(0.9, (h.stats.range || 2) * 0.9);
+    const air = h.def.air !== false;
+    let best = null;
+    let bestS = 0;
+    for (let z = 0; z < g.grid.h; z++)
+      for (let x = 0; x < g.grid.w; x++) {
+        const t = g.grid.get(x, z);
+        if (t !== 1 && t !== 2 && t !== 5) continue; // grass, road or node
+        const s = this.coverage(x, z, range, air) * (t === 2 ? 0.98 : 1);
+        if (s > bestS) {
+          bestS = s;
+          best = { x: x + 0.5, z: z + 0.5 };
+        }
+      }
+    return best;
+  }
+
+  countNear(x, z, r) {
+    let n = 0;
+    for (const e of this.game.enemies) if (e.alive && (e.x - x) ** 2 + (e.z - z) ** 2 < r * r) n += e.boss ? 5 : 1;
+    return n;
+  }
+
+  /** enemies within r of any road end (the Core) */
+  nearCore(r) {
+    let n = 0;
+    for (const p of this.game.paths) n += this.countNear(p.end.x, p.end.z, r);
+    return n;
   }
 
   /** stealthy enemies present, beacons available and fewer beacons than lanes (max 2)? */
@@ -140,7 +219,7 @@ export class AutoPlayer {
       if (!e.alive) continue;
       let n = 0;
       for (const o of this.game.enemies) if (o.alive && (o.x - e.x) ** 2 + (o.z - e.z) ** 2 < radius * radius) n += o.boss ? 5 : 1;
-      if (!best || n > best.count) best = { x: e.x, z: e.z, count: n };
+      if (!best || n > best.count) best = { x: e.x, z: e.z, count: n, boss: !!e.boss };
     }
     return best;
   }

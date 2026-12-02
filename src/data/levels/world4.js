@@ -9,8 +9,9 @@
  *                 — see src/content/worldEvents/crystal.js
  * Enemy intros  : 4-1 shardling, wraith, juggernaut · 4-2 saboteur, golem · 4-3 mirrorknight
  *                 4-4 wyvern, boss_stormwing (mini-boss finale) · 4-5 clockwork · 4-6 boss_prism
- * Balance       : bot (skill 0.8, tools/simulate.mjs) wins every level losing ~3-8 lives (2-2.5 stars);
- *                 4-6 is the world finale (the Titan leaks in ~1 run of 8). Heroic: winnable but harsh.
+ * Balance       : hard. bot (skill 0.8, tools/simulate.mjs w4 --stars r0.75) wins ~95% of runs losing ~5-10
+ *                 lives (1.5-2.2 stars); without upgrades it loses ~1 run in 8 (the Titan ~1 in 3); with a
+ *                 mid-campaign tree 2.3-3 stars. Heroic: winnable but harsh. `bossScale` tunes bosses separately.
  *
  * Maps are drawn with lane letters (see mapTools.js). Wave DSL: "<count> <enemy> [/interval] [+delay] [@lane|@*] [*hpMul]".
  */
@@ -38,7 +39,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l1',
-      hpScale: 1.15,
+      hpScale: 1.38,
+      bossScale: 1.2,
       world: 3,
       index: 0,
       name: 'Glimmering Descent',
@@ -71,8 +73,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Lightless',
-        desc: 'The dark deepens: towers have a further -10% range and Arcane Beacons cannot be built. Find the Shades by other means.',
-        modifiers: { towerRange: { all: 0.9 }, bannedTowers: ['beacon'] },
+        desc: 'The dark deepens: towers have a further -10% range, Arcane Beacons cannot be built and the Hollow, bold in the dark, has 2.2× its usual health. Find the Shades by other means.',
+        modifiers: { towerRange: { all: 0.9 }, bannedTowers: ['beacon'], enemyHp: 2.2 },
       },
       tips: [
         'Crystal Hollows: darkness reduces every tower’s range by 15%.',
@@ -101,7 +103,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l2',
-      hpScale: 2.0,
+      hpScale: 2.88,
+      bossScale: 1.44,
       world: 3,
       index: 1,
       name: 'Shatterglass Crossing',
@@ -135,8 +138,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Steel Only',
-        desc: 'Only physical-damage towers may be built (Ballista, Cannon, Mortar, Railgun) against enemies with +15% health — and the Golems will adapt.',
-        modifiers: { bannedTowers: ['frost', 'tesla', 'flame', 'prism', 'venom', 'vortex', 'missile'], enemyHp: 1.15 },
+        desc: 'Only physical-damage towers may be built (Ballista, Cannon, Mortar, Railgun) against enemies with +30% health — and the Golems will adapt.',
+        modifiers: { bannedTowers: ['frost', 'tesla', 'flame', 'prism', 'venom', 'vortex', 'missile'], enemyHp: 1.3 },
       },
       tips: [
         'Towers next to a crossing cover both roads — the most valuable tiles on the map.',
@@ -165,7 +168,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l3',
-      hpScale: 1.9,
+      hpScale: 3.119,
+      bossScale: 1.642,
       world: 3,
       index: 2,
       name: 'Mirrormere',
@@ -200,8 +204,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Mirror Match',
-        desc: 'Enemies have +25% health and towers cannot be sold.',
-        modifiers: { enemyHp: 1.25, noSell: true },
+        desc: 'Enemies have +45% health and towers cannot be sold.',
+        modifiers: { enemyHp: 1.45, noSell: true },
       },
       tips: [
         'The lone isle in the middle of the lake is a power node within reach of both shores.',
@@ -229,7 +233,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l4',
-      hpScale: 1.65,
+      hpScale: 1.921,
+      bossScale: 1.164,
       world: 3,
       index: 3,
       name: 'Wyvern Roost',
@@ -277,8 +282,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: 'Grounded Arsenal',
-        desc: 'No Skyhammer Batteries and no Ballistae: bring down the sky with what remains.',
-        modifiers: { bannedTowers: ['missile', 'ballista'] },
+        desc: 'No Skyhammer Batteries and no Ballistae, and enemies have +50% health: bring down the sky with what remains.',
+        modifiers: { bannedTowers: ['missile', 'ballista'], enemyHp: 1.5 },
       },
       tips: [
         'No darkness here: the chasm is open to the sky — but Shard Gales howl through it, hurling flyers forward while stripping their armor. Have anti-air ready.',
@@ -308,7 +313,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l5',
-      hpScale: 1.35,
+      hpScale: 1.926,
+      bossScale: 1.426,
       world: 3,
       index: 4,
       name: 'The Deep Forge',
@@ -350,9 +356,9 @@ export const WORLD4_LEVELS = [
         },
       ],
       challenge: {
-        name: 'Sixteen Spires',
-        desc: 'Towers cannot be sold and you may build at most 16 of them.',
-        modifiers: { noSell: true, maxTowers: 16 },
+        name: "Forgemaster's Oath",
+        desc: 'Towers cannot be sold, you may build at most 16 of them, and the forge’s creations have +50% health.',
+        modifiers: { noSell: true, maxTowers: 16, enemyHp: 1.5 },
       },
       tips: [
         'The east island is where all three roads meet. Its bridge is your last line.',
@@ -382,7 +388,8 @@ export const WORLD4_LEVELS = [
     ],
     {
       id: 'w4l6',
-      hpScale: ramp(1.2, 2.5),
+      hpScale: ramp(1.701, 3.544),
+      bossScale: 1.073,
       world: 3,
       index: 5,
       name: 'Heart of the Prism',
@@ -427,8 +434,8 @@ export const WORLD4_LEVELS = [
       ],
       challenge: {
         name: "Titan's Wrath",
-        desc: 'The Titan’s light hardens its servants: enemies have +8% health and every tower costs 10% more.',
-        modifiers: { enemyHp: 1.08, towerCost: { all: 1.1 } },
+        desc: 'The Titan’s light hardens its servants: enemies have +25% health and every tower costs 10% more.',
+        modifiers: { enemyHp: 1.25, towerCost: { all: 1.1 } },
       },
       tips: [
         'Every road joins the ring around the Core. Towers inside the ring can hit enemies on several sides of it.',

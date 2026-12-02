@@ -6,7 +6,8 @@
  * Enemy intros  : w2l1 harpy, splitter · w2l2 ironclad · w2l3 phantom (stealth — beacons since w1l5)
  *                 w2l4 burrower, spellward · w2l5 lantern, shellback · w2l6 boss_sandwyrm
  * World events  : sandstorm (w2l2+), dustdevil (w2l4+) — see src/content/worldEvents/dunes.js
- * Balance       : bot (skill 0.8) wins every level, ~2.5-3 stars, the Dune Wyrm finale ~2 stars.
+ * Balance       : bot (skill 0.8, tools/simulate.mjs w2) wins every level with ~2.1-2.8 stars without star
+ *                 upgrades (2.4-3 with them); the Dune Wyrm finale ~2.4 stars.
  */
 import { campaign } from './campaignKit.js';
 
@@ -50,7 +51,7 @@ export const WORLD2_LEVELS = campaign(1, [
     lives: 20,
     waveDelay: 14,
     towers: T6,
-    hpRamp: [1, 2.6, 1.5],
+    hpRamp: [1.3, 3.38, 1.5],
     waves: [
       ['16 scuttler /0.6', '8 runner /0.5 +8'],
       { g: ['4 brute /2.5', '14 scuttler /0.6 +4'], message: 'Flame Braziers roast whole packs at close range — try one at a bend.' },
@@ -78,8 +79,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Scorched Earth',
-      desc: 'Towers cannot be sold, cost 20% more, and the swarm has 15% more health. Choose every spot as if it were forever.',
-      modifiers: { noSell: true, towerCost: { all: 1.2 }, enemyHp: 1.15 },
+      desc: 'Towers cannot be sold, cost 20% more, and the swarm has 50% more health. Choose every spot as if it were forever.',
+      modifiers: { noSell: true, towerCost: { all: 1.2 }, enemyHp: 1.5 },
     },
     tips: [
       'Flame Braziers spray a short cone of fire that burns everything inside. Perfect at a tight bend.',
@@ -125,7 +126,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T7,
     events: ['sandstorm'],
-    hpRamp: [1.05, 2.9, 1.5],
+    hpRamp: [1.575, 4.35, 1.5],
     waves: [
       ['14 scuttler /0.6', '6 splitter /1.5 +6'],
       {
@@ -159,8 +160,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Heat Stroke',
-      desc: 'No Frost Spires; enemies move 20% faster and have 15% more health.',
-      modifiers: { bannedTowers: ['frost'], enemySpeed: 1.2, enemyHp: 1.15 },
+      desc: 'No Frost Spires; enemies move 20% faster and have 5% more health.',
+      modifiers: { bannedTowers: ['frost'], enemySpeed: 1.2, enemyHp: 1.05 },
     },
     tips: [
       'Sandstorms reduce tower range by 25% while they rage. A warning shows a few seconds before they hit.',
@@ -213,7 +214,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T7,
     events: [{ id: 'sandstorm', interval: 42 }],
-    hpRamp: [0.9, 2.4, 1.5],
+    hpRamp: [1.35, 3.6, 1.5],
     waves: [
       { g: ['20 scuttler /0.5 @*', '8 harpy /0.8 +6'], name: 'The Fork', message: 'The road forks around the oasis — the swarm splits between both sides.' },
       ['4 ironclad /2.2 @*', '12 runner /0.5 @* +4'],
@@ -242,8 +243,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Endless Storm',
-      desc: 'Sandstorms sweep the oasis three times as often, and enemies have 10% more health.',
-      modifiers: { eventRate: 3, enemyHp: 1.1 },
+      desc: 'Sandstorms sweep the oasis three times as often, and enemies have 20% more health.',
+      modifiers: { eventRate: 3, enemyHp: 1.2 },
     },
     tips: [
       'Shades are invisible. An Arcane Beacon reveals them for every tower in its range — and empowers those towers too.',
@@ -298,7 +299,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: ['dustdevil'],
-    hpRamp: [0.95, 2.6, 1.5],
+    hpRamp: [1.662, 4.55, 1.5],
     waves: [
       ['20 scuttler /0.5', '8 runner /0.5 +8'],
       {
@@ -337,8 +338,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Tomb Tax',
-      desc: 'Every tower and upgrade costs 25% more.',
-      modifiers: { towerCost: { all: 1.25 } },
+      desc: 'Every tower and upgrade costs 25% more, and the tomb’s guardians have 30% more health.',
+      modifiers: { towerCost: { all: 1.25 }, enemyHp: 1.3 },
     },
     tips: [
       'Mortars have enormous range but cannot hit enemies standing right next to them.',
@@ -404,7 +405,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: [{ id: 'sandstorm', interval: 44 }, { id: 'dustdevil', interval: 38, first: 52 }],
-    hpRamp: [1.3, 3.95, 1.5],
+    hpRamp: [1.475, 4.482, 1.5],
     waves: [
       ['14 scuttler /0.6 @0', '14 scuttler /0.6 @1 +3'],
       { g: ['8 harpy /0.6 @0', '8 harpy /0.6 @1 +4', '6 ironclad /2 @* +2'], name: 'Two Gates', message: 'The west gate and the north gate both open!' },
@@ -444,8 +445,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Lights Out',
-      desc: 'No Arcane Beacons. Slay the Lantern Bearers to unmask their escorts — and let splash damage find the Shades.',
-      modifiers: { bannedTowers: ['beacon'] },
+      desc: 'No Arcane Beacons, and enemies have 10% more health. Slay the Lantern Bearers to unmask their escorts — and let splash damage find the Shades.',
+      modifiers: { bannedTowers: ['beacon'], enemyHp: 1.1 },
     },
     tips: [
       'Lantern Bearers make nearby allies invisible. Beacons see through it — or kill the bearer first.',
@@ -519,7 +520,7 @@ export const WORLD2_LEVELS = campaign(1, [
     waveDelay: 14,
     towers: T8,
     events: [{ id: 'sandstorm', interval: 45 }, { id: 'dustdevil', interval: 40, first: 55 }],
-    hpRamp: [0.9, 2.65, 1.5],
+    hpRamp: [1.01, 2.974, 1.5],
     waves: [
       ['20 scuttler /0.5 @*', '6 harpy /0.8 @* +6'],
       ['8 ironclad /1.6 @*', '10 spellward /1.4 @* +4'],
@@ -557,8 +558,8 @@ export const WORLD2_LEVELS = campaign(1, [
     ],
     challenge: {
       name: 'Wyrmslayer',
-      desc: 'The Wyrm has fed well: every enemy has 20% more health.',
-      modifiers: { enemyHp: 1.2 },
+      desc: 'The Wyrm has fed well: every enemy has 40% more health.',
+      modifiers: { enemyHp: 1.4 },
     },
     tips: [
       'Boss level! The Dune Wyrm burrows through the sand — invulnerable while underground — and surfaces with Skitters.',
