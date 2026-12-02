@@ -13,8 +13,8 @@ import { shared } from '../materials.js';
  *
  * Models: orb arrow lance shell clusterShell spikeShell bomblet mortarShell canister shard glob acid
  *         missile minimissile warhead none
- * Draw calls: the plain (non-emissive) parts of a model are merged into ONE vertex-coloured mesh
- * (staticParts(): cached per key + colour); only glowing / animated parts stay separate meshes.
+ * Draw calls: the plain (non-emissive) parts of a model are merged into vertex-coloured meshes, one per
+ * finish (matte / metal; staticParts(): cached per key + colour); only glowing / animated parts stay separate.
  */
 export const ProjectileModels = Object.create(null);
 
@@ -31,16 +31,14 @@ const T = (p = null, r = null) => {
   if (p) m.setPosition(p[0], p[1], p[2]);
   return m;
 };
-/** vertex-coloured materials for merged parts: plain or metallic */
+/** vertex-coloured materials for merged parts: matte or metallic */
 const VC = () => mat('#ffffff', { vertexColors: true });
 const VC_METAL = () => mat('#ffffff', { vertexColors: true, metalness: 0.5, roughness: 0.4 });
+const METAL = true; // part flag: merge onto the metallic material
 
-/**
- * One mesh for the static parts of a model: parts = [[geometry, cssColor, Matrix4?], ...], merged with
- * baked vertex colours (cached per key; include the colours that vary per visual in the key).
- */
-function staticParts(key, parts, metal = false) {
-  const g = geo('static|' + key, () => {
+/** merge parts into one geometry with baked vertex colours (cached per key) */
+function mergedParts(key, parts) {
+  return geo(key, () => {
     const list = parts.map(([pg, color, m]) => {
       const c = pg.index ? pg.toNonIndexed() : pg.clone();
       for (const name of Object.keys(c.attributes)) if (name !== 'position' && name !== 'normal') c.deleteAttribute(name);
@@ -56,7 +54,23 @@ function staticParts(key, parts, metal = false) {
     for (const c of list) c.dispose();
     return merged;
   });
-  return new THREE.Mesh(g, metal ? VC_METAL() : VC());
+}
+
+/**
+ * The static parts of a model: parts = [[geometry, cssColor, Matrix4 | null?, METAL?], ...]. Parts of the
+ * same finish merge into one mesh (cached per key; include the colours that vary per visual in the key),
+ * so a model costs one draw per finish it uses. Returns that mesh, or a group of the two.
+ */
+function staticParts(key, parts) {
+  const metal = parts.filter((p) => p[3]);
+  const matte = parts.filter((p) => !p[3]);
+  const meshes = [];
+  if (matte.length) meshes.push(new THREE.Mesh(mergedParts('static|' + key + '|p', matte), VC()));
+  if (metal.length) meshes.push(new THREE.Mesh(mergedParts('static|' + key + '|m', metal), VC_METAL()));
+  if (meshes.length === 1) return meshes[0];
+  const g = new THREE.Group();
+  g.add(...meshes);
+  return g;
 }
 
 /** spin a child group around the flight axis (and optionally tumble) */
@@ -89,7 +103,7 @@ ProjectileModels.arrow = (v) => {
   spin.add(
     staticParts('arrow|' + tip, [
       [geo('arrowShaft', () => X(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 5))), '#a1784f'],
-      [geo('arrowTip', () => X(new THREE.ConeGeometry(0.05, 0.14, 4)).translate(0.29, 0, 0)), tip],
+      [geo('arrowTip', () => X(new THREE.ConeGeometry(0.05, 0.14, 4)).translate(0.29, 0, 0)), tip, null, METAL],
       ...[0, 1, 2].map((i) => [fl, '#c62828', T(null, [(i / 3) * Math.PI * 2, 0, 0])]),
     ]),
   );
@@ -114,14 +128,10 @@ ProjectileModels.shell = (v) => {
   const spin = new THREE.Group();
   g.add(spin);
   spin.add(
-    staticParts(
-      'shell',
-      [
-        [geo('shell', () => new THREE.IcosahedronGeometry(0.1, 1)), '#2b2b30'],
-        [geo('shellFuse', () => new THREE.CylinderGeometry(0.015, 0.015, 0.06, 4).translate(0, 0.11, 0)), '#6d4c41'],
-      ],
-      true,
-    ),
+    staticParts('shell', [
+      [geo('shell', () => new THREE.IcosahedronGeometry(0.1, 1)), '#2b2b30', null, METAL],
+      [geo('shellFuse', () => new THREE.CylinderGeometry(0.015, 0.015, 0.06, 4).translate(0, 0.11, 0)), '#6d4c41'],
+    ]),
   );
   spin.add(new THREE.Mesh(geo('shellSpark', () => new THREE.OctahedronGeometry(0.03, 0).translate(0, 0.15, 0)), glow(v.color || '#ffb74d', 3)));
   g.scale.setScalar(v.size ?? 1);
@@ -167,7 +177,7 @@ ProjectileModels.spikeShell = (v) => {
     [0, 0, -Math.PI / 2],
   ];
   spin.add(
-    staticParts('spikeShell', [[geo('spShell', () => new THREE.IcosahedronGeometry(0.095, 0)), '#3c3f46'], ...dirs.map((r) => [spike, '#b0bec5', T(null, r)])], true),
+    staticParts('spikeShell', [[geo('spShell', () => new THREE.IcosahedronGeometry(0.095, 0)), '#3c3f46', null, METAL], ...dirs.map((r) => [spike, '#b0bec5', T(null, r), METAL])]),
   );
   spin.add(new THREE.Mesh(geo('spGlow', () => new THREE.OctahedronGeometry(0.04, 0)), glow(v.color || '#ffd180', 2)));
   g.scale.setScalar(v.size ?? 1);
@@ -192,11 +202,10 @@ ProjectileModels.mortarShell = (v) => {
   const g = new THREE.Group();
   const fin = geo('mShellFin', () => new THREE.BoxGeometry(0.08, 0.12, 0.008).translate(-0.1, 0, 0));
   g.add(
-    staticParts(
-      'mortarShell',
-      [[geo('mShellBody', () => X(new THREE.CylinderGeometry(0.07, 0.05, 0.16, 8))), '#4a4f56'], ...[0, 1].map((i) => [fin, '#33363c', T(null, [(i * Math.PI) / 2, 0, 0])])],
-      true,
-    ),
+    staticParts('mortarShell', [
+      [geo('mShellBody', () => X(new THREE.CylinderGeometry(0.07, 0.05, 0.16, 8))), '#4a4f56', null, METAL],
+      ...[0, 1].map((i) => [fin, '#33363c', T(null, [(i * Math.PI) / 2, 0, 0]), METAL]),
+    ]),
   );
   g.add(new THREE.Mesh(geo('mShellNose', () => X(new THREE.ConeGeometry(0.07, 0.1, 8)).translate(0.13, 0, 0)), mat(v.color || '#ff9e40', { emissive: v.color || '#ff9e40', emissiveIntensity: 0.4 })));
   g.scale.setScalar(v.size ?? 1);
@@ -209,14 +218,10 @@ ProjectileModels.canister = (v) => {
   const spin = new THREE.Group();
   g.add(spin);
   spin.add(
-    staticParts(
-      'canister',
-      [
-        [geo('canBody', () => X(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 8))), '#d84315'],
-        [geo('canBand', () => X(new THREE.CylinderGeometry(0.073, 0.073, 0.04, 8))), '#fdd835'],
-      ],
-      true,
-    ),
+    staticParts('canister', [
+      [geo('canBody', () => X(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 8))), '#d84315', null, METAL],
+      [geo('canBand', () => X(new THREE.CylinderGeometry(0.073, 0.073, 0.04, 8))), '#fdd835'],
+    ]),
   );
   spin.add(new THREE.Mesh(geo('canCap', () => X(new THREE.CylinderGeometry(0.05, 0.05, 0.24, 8))), glow(v.color || '#ff6d00', 2.2)));
   g.scale.setScalar(v.size ?? 1);
@@ -258,22 +263,18 @@ ProjectileModels.acid = (v) => {
   return g;
 };
 
-/** rocket: white body, coloured nose, fins and a flickering exhaust */
+/** rocket: metal body, matte coloured nose and fins (+ extra matte parts), flickering exhaust */
 function rocket(v, s, key, extra = []) {
   const g = new THREE.Group();
   const c = v.color || '#ef5350';
   const fin = geo(key + 'Fin', () => new THREE.BoxGeometry(0.07 * s, 0.1 * s, 0.006).translate(-0.11 * s, 0, 0));
   g.add(
-    staticParts(
-      key + '|' + c,
-      [
-        [geo(key + 'Body', () => X(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.26 * s, 6))), '#eceff1'],
-        [geo(key + 'Nose', () => X(new THREE.ConeGeometry(0.04 * s, 0.11 * s, 6)).translate(0.185 * s, 0, 0)), c],
-        ...[0, 1].map((i) => [fin, c, T(null, [(i * Math.PI) / 2, 0, 0])]),
-        ...extra,
-      ],
-      true,
-    ),
+    staticParts(key + '|' + c, [
+      [geo(key + 'Body', () => X(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.26 * s, 6))), '#eceff1', null, METAL],
+      [geo(key + 'Nose', () => X(new THREE.ConeGeometry(0.04 * s, 0.11 * s, 6)).translate(0.185 * s, 0, 0)), c],
+      ...[0, 1].map((i) => [fin, c, T(null, [(i * Math.PI) / 2, 0, 0])]),
+      ...extra,
+    ]),
   );
   const flame = new THREE.Mesh(geo(key + 'Flame', () => X(new THREE.ConeGeometry(0.035 * s, 0.16 * s, 6)).rotateZ(Math.PI).translate(-0.2 * s, 0, 0)), glow('#ffb74d', 2.8));
   g.add(flame);
