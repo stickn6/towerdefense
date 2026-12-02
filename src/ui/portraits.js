@@ -163,6 +163,11 @@ function render(job) {
   if (!c) return null;
   const model = build(job);
   if (!model) return null;
+  // ground auras / decals flagged by the model (userData.noPortrait) would set the framing and shrink the
+  // creature to a dot: drop them from this freshly built copy
+  const skip = [];
+  model.traverse((o) => o.userData?.noPortrait && skip.push(o));
+  for (const o of skip) o.parent?.remove(o);
   const { renderer, scene, camera, box, sphere } = c;
   model.rotation.y = job.kind === 'tower' ? -0.5 : -0.75;
   if (job.kind === 'tower' && model.userData.turret) model.userData.turret.rotation.y = 0.35;
