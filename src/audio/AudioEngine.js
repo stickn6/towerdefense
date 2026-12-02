@@ -91,7 +91,7 @@ export class AudioEngine {
       this.setDuck('result', true);
       this.setIntensity(0);
     });
-    bus.on('achievement', () => this.play('achievement', { delay: 0.4 }));
+    // the 'achievement' jingle is played by the UI when each (queued) popup appears
   }
 
   // ------------------------------------------------------------------ lifecycle
