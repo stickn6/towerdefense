@@ -36,7 +36,14 @@ export class UI {
     };
     this.root.append(this.layers.screen, this.layers.hud, this.layers.overlay, this.layers.top);
     this.tooltip = new Tooltip(this.layers.top);
-    this.toasts = new Toasts(this.layers.top);
+    this.toasts = new Toasts(this.layers.top, {
+      onShowAchievement: () => this.sfx('achievement'),
+      // a summary card opens the Feats screen (menus only: never yank the player out of a battle)
+      canOpenFeats: () => !this.hud,
+      onOpenFeats: () => {
+        if (!this.hud && this.screenName !== 'achievements') this.go('achievements');
+      },
+    });
     this.modals = [];
     this.screen = null;
     this.screenName = null;
@@ -48,10 +55,9 @@ export class UI {
     app.bus.on('levelStarted', ({ game, opts }) => this._onLevelStarted(game, opts));
     app.bus.on('levelExited', () => this._onLevelExited());
     app.bus.on('toast', ({ text, kind }) => this.toast(text, kind || 'info'));
-    app.bus.on('achievement', ({ def }) => {
-      this.toasts.achievement(def);
-      this.sfx('achievement');
-    });
+    app.bus.on('achievement', ({ def }) => this.toasts.achievement(def));
+    // achievements earned by a battle wait until the result screen has animated in
+    app.bus.on('gameResult', () => this.toasts.holdAchievements(2600));
     window.addEventListener('keydown', (e) => this._onKey(e));
     // stop the browser context menu over the UI / canvas (right-click cancels in game)
     app.root.addEventListener('contextmenu', (e) => e.preventDefault());

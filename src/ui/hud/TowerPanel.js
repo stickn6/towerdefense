@@ -1,8 +1,8 @@
-import { h, mount, setText, toggleClass } from '../dom.js';
+import { h, mount, setText, toggleClass, isTouch } from '../dom.js';
 import { TARGET_MODES, TARGET_MODE_NAMES, DAMAGE_TYPE_INFO } from '../../sim/constants.js';
 import { TARGET_ICONS } from '../glossary.js';
 import { tipCard } from '../components/tooltip.js';
-import { towerKeyStats, describeTower, statDeltas, defStats, usesTargeting, formatNumber, num } from '../format.js';
+import { towerKeyStats, describeTower, statDeltas, towerPreviewStats, heroLines, usesTargeting, formatNumber, num } from '../format.js';
 import { portrait } from '../portraits.js';
 import { bar, pill } from '../components/widgets.js';
 
@@ -16,6 +16,16 @@ export class TowerPanel {
     this.hud = hud;
     this.game = hud.game;
     this.el = h('aside.sel-panel.interactive.hidden');
+    // phones: the bottom sheet opens collapsed (header + actions); the grip expands it
+    this.grip = h('button.sp-grip', {
+      type: 'button',
+      'aria-label': 'Show details',
+      onclick: () => {
+        const on = this.el.classList.toggle('expanded');
+        this.grip.setAttribute('aria-label', on ? 'Show less' : 'Show details');
+        this.el.scrollTop = 0;
+      },
+    });
     this.sel = null;
     this.live = null;
     this.sellArmed = 0;
@@ -36,6 +46,7 @@ export class TowerPanel {
     this.el.classList.remove('hidden');
     if (sel.kind === 'hero') this.renderHero(sel);
     else this.renderTower(sel);
+    this.el.prepend(this.grip);
     this.el.animate?.([{ opacity: 0.4, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' });
   }
 
@@ -92,9 +103,10 @@ export class TowerPanel {
           ['a', 'b'].map((k) => {
             const b = d.branches[k];
             const cost = t.upgradeCost(k);
-            const next = defStats(d, 3, k);
-            const preview = describeTower({ def: d, stats: { ...t.baseStats(), ...b.stats }, tier: 3, branch: k, level: 4, state: {}, totalSpent: t.totalSpent + cost });
-            const deltas = statDeltas(d, t.baseStats(), next).slice(0, 3);
+            // both sides through the same mods / node pipeline as the live stats shown above
+            const next = towerPreviewStats(t, 3, k);
+            const preview = describeTower({ def: d, stats: next, tier: 3, branch: k, level: 4, state: {}, totalSpent: t.totalSpent + cost });
+            const deltas = statDeltas(d, towerPreviewStats(t), next).slice(0, 3);
             const btn = h(
               'button.branch-card',
               {
@@ -122,7 +134,7 @@ export class TowerPanel {
     } else if (t.canUpgrade()) {
       upgCost = t.upgradeCost();
       const nextTier = d.tiers[t.tier];
-      const deltas = statDeltas(d, t.baseStats(), defStats(d, t.tier + 1));
+      const deltas = statDeltas(d, towerPreviewStats(t), towerPreviewStats(t, t.tier + 1, null));
       upgBtn = h(
         'button.upg-btn',
         { type: 'button', onclick: () => this.upgrade(null), tip: `Upgrade (U)` },
@@ -272,11 +284,8 @@ export class TowerPanel {
       this.hud.ui.toast('Not enough gold', 'error');
       return false;
     }
-    if (g.upgrade(t, branch)) {
-      this.hud.ui.sfx('upgrade');
-      return true;
-    }
-    return false;
+    // the upgrade / branch sound comes from GameAudio's towerUpgraded hook (spatial)
+    return !!g.upgrade(t, branch);
   }
 
   sell(immediate = false) {
@@ -294,8 +303,7 @@ export class TowerPanel {
       return;
     }
     this.sellArmed = 0;
-    g.sell(t);
-    this.hud.ui.sfx('sell');
+    g.sell(t); // sound: GameAudio's towerSold hook
   }
 
   cycleTargeting() {
@@ -314,6 +322,8 @@ export class TowerPanel {
     const xpBar = bar(0, 'violet');
     const lvlEl = h('span.hp-lvl', null, '1');
     const statsEl = h('div.sp-stats');
+    const linesEl = h('ul.sp-lines.hidden');
+    const perkEl = h('div.hero-perk.hidden');
     const ab = d.ability;
     mount(
       this.el,
@@ -326,11 +336,13 @@ export class TowerPanel {
       ),
       h('div.hero-xp-row', null, h('span.muted.small', null, 'Experience'), xpBar),
       statsEl,
+      linesEl,
+      perkEl,
       ab ? h('div.ability-mini', null, h('span.am-icon', null, ab.icon), h('div', null, h('div.am-name', null, ab.name, h('kbd', null, 'R')), h('div.am-desc', null, ab.desc))) : null,
       d.passive ? h('div.ability-mini.passive', null, h('span.am-icon', null, d.passive.icon || '🌀'), h('div', null, h('div.am-name', null, d.passive.name), h('div.am-desc', null, d.passive.desc || ''))) : null,
-      h('div.move-hint', null, '👆 Click anywhere on the map to move ', d.name),
+      h('div.move-hint', null, `👆 ${isTouch() ? 'Tap' : 'Click'} anywhere on the map to move `, d.name),
     );
-    this.live = { kind: 'hero', hero, xpBar, lvlEl, statsEl, lastLvl: -1 };
+    this.live = { kind: 'hero', hero, xpBar, lvlEl, statsEl, linesEl, perkEl, lastLvl: -1 };
     this.updateHero();
   }
 
@@ -351,6 +363,13 @@ export class TowerPanel {
           ['👣', 'Speed', num(s.speed)],
         ].map(([i, l, v]) => h('div.sp-stat', null, h('span.sp-icon', null, i), h('span.sp-l', null, l), h('b.sp-v', null, v))),
       );
+      // live ability numbers and the next level-up perk
+      const lines = heroLines(hero);
+      mount(L.linesEl, lines.map((l) => h('li', null, l)));
+      toggleClass(L.linesEl, 'hidden', !lines.length);
+      const perk = (hero.def.perks || []).filter((p) => p.level > hero.level).sort((a, b) => a.level - b.level)[0];
+      mount(L.perkEl, perk ? [h('span.hp-k', null, `Lv ${perk.level} perk`), ' ', perk.desc] : null);
+      toggleClass(L.perkEl, 'hidden', !perk);
     }
   }
 

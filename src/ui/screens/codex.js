@@ -1,4 +1,4 @@
-import { h, mount } from '../dom.js';
+import { h, mount, isTouch } from '../dom.js';
 import { TOWERS, TOWER_ORDER } from '../../data/towers.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { WORLDS } from '../../data/worlds.js';
@@ -279,28 +279,42 @@ export function codexScreen(ui, params) {
           'section.panel.gl-sec',
           null,
           h('h3.gl-title', null, 'Controls'),
-          h(
-            'div.keys-grid',
-            null,
-            [
-              ['1-0 - = B', 'Build towers'],
-              ['Z X C', 'Cast spells'],
-              ['R', 'Hero ability'],
-              ['H', 'Select hero'],
-              ['U', 'Upgrade selected'],
-              ['Del', 'Sell selected'],
-              ['T', 'Cycle targeting'],
-              ['N', 'Call next wave'],
-              ['F', 'Cycle game speed'],
-              ['Space', 'Pause'],
-              ['Esc', 'Cancel / menu'],
-              ['WASD', 'Pan camera'],
-              ['Q E', 'Rotate camera'],
-              ['Wheel', 'Zoom'],
-              ['Shift+click', 'Keep building'],
-              ['Right-click', 'Cancel'],
-            ].map(([k, v]) => h('div.key-row', null, h('span.key-k', null, k.split(' ').map((x) => h('kbd', null, x))), h('span.key-v', null, v))),
-          ),
+          isTouch()
+            ? h(
+                'div.keys-grid',
+                null,
+                [
+                  ['Tap card + tap tile', 'Build a tower'],
+                  ['Tap tower', 'Upgrade, sell, targeting'],
+                  ['Tap portrait, tap map', 'Move your hero'],
+                  ['Tap spell + tap map', 'Cast a spell'],
+                  ['Drag', 'Pan camera'],
+                  ['Pinch', 'Zoom'],
+                  ['Long-press', 'Details'],
+                ].map(([k, v]) => h('div.key-row', null, h('span.key-k', null, h('b', null, k)), h('span.key-v', null, v))),
+              )
+            : h(
+                'div.keys-grid',
+                null,
+                [
+                  ['1-0 - = B', 'Build towers'],
+                  ['Z X C', 'Cast spells'],
+                  ['R', 'Hero ability'],
+                  ['H', 'Select hero'],
+                  ['U', 'Upgrade selected'],
+                  ['Del', 'Sell selected'],
+                  ['T', 'Cycle targeting'],
+                  ['N', 'Call next wave'],
+                  ['F', 'Cycle game speed'],
+                  ['Space', 'Pause'],
+                  ['Esc', 'Cancel / menu'],
+                  ['WASD', 'Pan camera'],
+                  ['Q E', 'Rotate camera'],
+                  ['Wheel', 'Zoom'],
+                  ['Shift+click', 'Keep building'],
+                  ['Right-click', 'Cancel'],
+                ].map(([k, v]) => h('div.key-row', null, h('span.key-k', null, k.split(' ').map((x) => h('kbd', null, x))), h('span.key-v', null, v))),
+              ),
         ),
       ),
     );

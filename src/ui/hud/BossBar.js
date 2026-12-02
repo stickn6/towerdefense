@@ -35,6 +35,8 @@ export class BossBar {
 
   setCurrent(e) {
     this.cur = e;
+    // lets the HUD keep other top-centre widgets (tutorial tips) clear of the bar
+    this.hud.el?.classList.toggle('has-boss', !!e);
     if (!e) {
       this.el.classList.add('hidden');
       return;

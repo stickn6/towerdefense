@@ -4,7 +4,7 @@ import { shell, split } from './shell.js';
 import { heroList, currentHero, setHero } from './loadout.js';
 import { badge, bar, pill } from '../components/widgets.js';
 import { unlockText } from '../unlocks.js';
-import { num } from '../format.js';
+import { num, heroLines } from '../format.js';
 import { portrait } from '../portraits.js';
 
 /** Heroes roster: stats, passive & ability, unlock condition, select. */
@@ -48,6 +48,12 @@ export function heroesScreen(ui, params) {
     const dt = DAMAGE_TYPE_INFO[d.damageType] || DAMAGE_TYPE_INFO.physical;
     const g = d.growth || {};
     const ab = d.ability;
+    let startLevel = 1;
+    try {
+      startLevel = Math.min(d.maxLevel ?? 10, 1 + Math.floor(p.buildMods(null).heroStartLevel || 0));
+    } catch {
+      /* no meta mods */
+    }
     mount(
       detail,
       h(
@@ -64,9 +70,10 @@ export function heroesScreen(ui, params) {
             null,
             pill(`${dt.icon} ${dt.name}`, '', 'Damage type'),
             pill(d.air !== false && d.ground !== false ? 'Ground + Air' : d.air !== false ? 'Air only' : 'Ground only', 'cyan'),
-            pill(d.attack === 'instant' || d.attack === 'melee' ? 'Melee' : 'Ranged', ''),
+            pill((d.range ?? 2) < 1.5 ? 'Melee' : 'Ranged', '', `Attack range ${num(d.range)}`),
             d.splash ? pill('Splash', 'gold') : null,
           ),
+          d.role ? h('div.hd-role', null, d.role) : null,
           h('p.hd-desc', null, d.desc || ''),
         ),
       ),
@@ -109,8 +116,10 @@ export function heroesScreen(ui, params) {
                 h('div.ac-text', null, h('div.ac-kicker', null, 'Passive'), h('div.ac-name', null, d.passive.name), h('div.ac-desc', null, d.passive.desc || '')),
               )
             : null,
+          perksCard(d, startLevel),
         ),
       ),
+      numbersCard(d),
       h(
         'div.hd-actions',
         null,
@@ -138,4 +147,36 @@ export function heroesScreen(ui, params) {
       return true;
     },
   };
+}
+
+/** level-up perks earned while the hero levels up in battle */
+function perksCard(d, startLevel) {
+  const perks = (d.perks || []).slice().sort((a, b) => a.level - b.level);
+  if (!perks.length) return null;
+  return h(
+    'div.ability-card.perks',
+    null,
+    h('div.ac-icon', null, '🎖️'),
+    h(
+      'div.ac-text',
+      null,
+      h('div.ac-kicker', null, 'Level-up perks'),
+      h(
+        'ul.perk-list',
+        null,
+        perks.map((pk) => h('li' + (pk.level <= startLevel ? '.on' : ''), { tip: pk.level <= startLevel ? 'Active from the start (Seasoned Veteran)' : null }, h('b.perk-lv', null, `Lv ${pk.level}`), ' ', pk.desc)),
+      ),
+      startLevel > 1 ? h('div.ac-meta.muted', null, `Starts battles at level ${startLevel}`) : null,
+    ),
+  );
+}
+
+/** describe() numbers at level 1 and at max level */
+function numbersCard(d) {
+  const maxL = d.maxLevel ?? 10;
+  const lo = heroLines({ def: d, level: 1 });
+  const hi = heroLines({ def: d, level: maxL });
+  if (!lo.length && !hi.length) return null;
+  const col = (title, lines) => h('div.hn-col', null, h('div.sect-label', null, title), h('ul.sp-lines', null, lines.map((l) => h('li', null, l))));
+  return h('div.hd-numbers', null, col('At level 1', lo), col(`At level ${maxL}`, hi));
 }

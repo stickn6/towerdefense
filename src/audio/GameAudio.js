@@ -67,7 +67,23 @@ const FX_SOUNDS = {
   cleanse: 'cleanse',
   adapt: 'adapt',
   portal: 'portal',
+  // delayed spell / hero impacts (the cast itself plays on spellCast / heroAbility)
+  meteorImpact: 'boomLarge',
+  blackHoleCollapse: 'spellVoid',
+  sentinelLand: 'boom',
+  stormBolt: 'thunder',
+  voidBurst: 'boomSmall',
+  implode: 'voidPop',
+  mineDrop: 'place',
 };
+
+/** world event start cue by event id (warnings always play 'warning') */
+function worldEventSound(id) {
+  if (/void|rift|dark/i.test(id)) return 'spellVoid';
+  if (/sand|gale|dust|blizzard|wind/i.test(id)) return 'ambGust';
+  if (/avalanche/i.test(id)) return 'quake';
+  return 'notify';
+}
 
 const HANDLED_GOLD = new Set(['bounty', 'spend', 'sell', 'wave', 'early', 'stolen', 'prospector', 'mine', 'interest']);
 
@@ -217,6 +233,14 @@ export class GameAudio {
     on('heroAbility', ({ hero, x, z }) => E.play('heroAbility', { x: x ?? hero?.x, y: 0.3, z: z ?? hero?.z }));
     on('heroLevelUp', ({ hero }) => E.play('levelUp', hero ? { x: hero.x, y: 0.6, z: hero.z } : undefined));
     on('actionFailed', () => E.play('error'));
+    on('worldEvent', ({ id, phase }) => {
+      if (this.over) return;
+      if (phase === 'warn') E.play('warning');
+      else if (phase === 'start') {
+        const s = worldEventSound(String(id || ''));
+        E.play(s, s === 'ambGust' ? { volume: 2 } : undefined);
+      }
+    });
     on('victory', () => {
       this.over = true;
       this.bosses.clear();
@@ -241,6 +265,8 @@ export class GameAudio {
       const opts = d.x != null ? { x: d.x, y: d.y ?? 0.3, z: d.z } : d.to ? { x: d.to.x, y: d.to.y ?? 0.4, z: d.to.z } : {};
       // meteor / bomb carry their fall time in `delay`: the sound starts now and lasts that long
       if (d.kind === 'meteor' || d.kind === 'bomb') opts.dur = d.delay;
+      // a dropped mine lands `delay` (game) seconds after it is thrown
+      else if (d.kind === 'mineDrop' && d.delay > 0) opts.delay = d.delay / Math.max(1, E.app.speed || 1);
       opts.size = d.size;
       opts.big = d.big;
       opts.small = d.small;

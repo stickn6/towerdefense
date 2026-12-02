@@ -248,7 +248,7 @@ EnemyAbilities.phases = {
     ab.i = 0;
     ab.speed = 1;
     e.state.phase = 0;
-    if (ab.intro) bossMessage(game, e, ab.intro, '#ffd54f', 0);
+    if (ab.intro) bossMessage(game, e, ab.intro, '#ffd54f', 0, { intro: true });
   },
   update(e, dt, game, ab) {
     const frac = e.hp / e.maxHp;

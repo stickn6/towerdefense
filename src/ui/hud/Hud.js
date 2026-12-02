@@ -18,6 +18,8 @@ import { levelEnemies } from '../screens/levelInfo.js';
 import { TOWERS } from '../../data/towers.js';
 
 const SPEEDS = [1, 2, 3];
+/** early calls are refused while this many waves are still spawning (stops wave stacking by tap / key spam) */
+const MAX_SPAWNING_WAVES = 2;
 /** physical key fallback for layouts where digits need Shift (AZERTY ...) */
 const CODE_KEYS = { Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5', Digit6: '6', Digit7: '7', Digit8: '8', Digit9: '9', Digit0: '0', Minus: '-', Equal: '=', KeyB: 'b' };
 const GOLD_POPUP_REASONS = new Set(['wave', 'early', 'income', 'interest', 'sell', 'mine', 'bonus', 'spell', 'event', 'refund']);
@@ -40,6 +42,7 @@ export class Hud {
     this.prevEndlessBest = this.app.profile.data.endless?.[game.level.id] || 0;
     this._autoWave = -1;
     this._warned = {};
+    this._bossBannerAt = -Infinity;
 
     this.top = new TopBar(this);
     this.build = new BuildBar(this);
@@ -97,16 +100,31 @@ export class Hud {
         this.top.renderPreview();
       }
     });
-    on(g, 'bossSpawn', ({ enemy }) => this.boss.add(enemy));
+    on(g, 'bossSpawn', ({ enemy }) => {
+      this.boss.add(enemy);
+      // the HUD owns boss arrival banners (enemyFx keeps phase / enrage lines): the boss wave's own banner covers
+      // bosses that arrive with it; one that arrives later (or outside a boss wave) gets its own banner
+      if (g.time - this._bossBannerAt > 6) {
+        this._bossBannerAt = g.time;
+        const d = enemy.def;
+        const intro = d.abilities?.find((a) => a.id === 'phases')?.intro;
+        this.ann.announce('boss', d.name, intro || 'A colossal foe approaches!', 3000);
+      }
+    });
     on(g, 'bossPhase', () => this.boss.flashPhase());
     on(g, 'waveStart', ({ index, wave, early, bonus }) => {
       const w = g.waves;
       const n = index + 1;
       const last = !w.endless && n === w.total;
-      if (wave?.boss) this.ann.announce('boss', wave.name || `Wave ${n}`, wave.message || 'A colossal foe approaches!', 3200);
-      else if (last) this.ann.announce('final', 'Final Wave', wave?.message || wave?.name || 'Hold the line!', 2800);
+      if (wave?.boss) {
+        this._bossBannerAt = g.time;
+        this.ann.announce('boss', wave.name || `Wave ${n}`, wave.message || 'A colossal foe approaches!', 3200);
+      } else if (last) this.ann.announce('final', 'Final Wave', wave?.message || wave?.name || 'Hold the line!', 2800);
       else this.ann.announce('wave', `Wave ${n}`, wave?.message || wave?.name || (w.endless ? 'The swarm grows stronger' : `${w.total - n} more to go`), 2200);
       if (early && bonus > 0) this.ui.toast(`Early call bonus +${bonus} gold`, 'gold', 1600);
+      // tutorial tips belong to the opening: put away unread ones once the second wave is under way
+      // (they are not marked as seen, so they come back on the next attempt)
+      if (index >= 1) this.ann.hideTips();
       this.top.renderPreview();
       this.adviseNextWave();
     });
@@ -122,7 +140,10 @@ export class Hud {
       }
       if (delta < 0) {
         this.top.flashLives();
-        this.vignette.animate?.([{ opacity: 0 }, { opacity: Math.min(1, 0.45 + -delta * 0.08), offset: 0.15 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' });
+        // red edge flash: the post-process grade pulses on leaks (medium/high); 'low' has no post chain
+        const st = this.app.settings;
+        if (st.quality === 'low' && st.screenFlash !== false)
+          this.vignette.animate?.([{ opacity: 0 }, { opacity: Math.min(1, 0.45 + -delta * 0.08), offset: 0.15 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' });
       }
     });
     on(g, 'enemyLeaked', ({ enemy }) => {
@@ -224,9 +245,28 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- actions
+  /** number of distinct waves whose enemies are still spawning */
+  wavesSpawning() {
+    const sp = this.game.waves.spawners;
+    if (sp.length <= 1) return sp.length;
+    const seen = new Set();
+    for (const s of sp) seen.add(s.wave);
+    return seen.size;
+  }
+
+  /** true while early calls are on hold because too many waves are still arriving */
+  callBlocked() {
+    const g = this.game;
+    return g.state === 'playing' && g.waves.hasNext && g.waves.countdown == null && this.wavesSpawning() >= MAX_SPAWNING_WAVES;
+  }
+
   callWave() {
     const g = this.game;
     if (g.state === 'ready' || (g.state === 'playing' && g.waves.hasNext)) {
+      if (this.callBlocked()) {
+        this.ui.toast('Two waves are already marching in — wait for them to arrive', 'error', 1400);
+        return;
+      }
       this.ui.sfx('click');
       g.callNextWave();
       if (this.app.paused && !this.pauseMenu) this.app.setPaused(false);
@@ -395,6 +435,8 @@ export class Hud {
     const v = this.view;
     if (!v) return false;
     const code = e.code;
+    // held keys auto-repeat: every HUD action is one press = one action (no wave / upgrade / spell spam)
+    if (e.repeat) return false;
     if (this.result) {
       if (code === 'Enter' || code === 'NumpadEnter') {
         this.result.primary();

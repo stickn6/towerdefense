@@ -114,10 +114,10 @@ export function cleanseDebuffs(e, game) {
 
 /**
  * Dramatic boss line: fx 'bossMessage' (banner + world text) and game event 'bossPhase'.
- *   fx data: { enemy, x, z, name, text, color, phase }
+ *   fx data: { enemy, x, z, name, text, color, phase, intro? } (intro: the boss's arrival line, which the HUD announces)
  */
-export function bossMessage(game, e, text, color = '#ffd54f', phase = e.state.phase || 0) {
-  game.fx('bossMessage', { enemy: e, x: e.x, z: e.z, name: e.def.name, text, color, phase, boss: e.boss });
+export function bossMessage(game, e, text, color = '#ffd54f', phase = e.state.phase || 0, extra = null) {
+  game.fx('bossMessage', { enemy: e, x: e.x, z: e.z, name: e.def.name, text, color, phase, boss: e.boss, ...extra });
   game.emit('bossPhase', { enemy: e, phase, text });
 }
 

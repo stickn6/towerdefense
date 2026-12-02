@@ -80,7 +80,7 @@ export class TopBar {
     const right = h('div.hud-group.ctl-group.interactive', null, h('div.speed-seg', null, this.speedBtns), this.pauseBtn, this.menuBtn);
 
     this.el = h('div.topbar', null, left, center, right);
-    this._last = { gold: -1, lives: -1, wave: -1, state: '', cd: -1, bonus: -1, next: -2 };
+    this._last = { gold: -1, lives: -1, wave: -1, state: '', cd: -1, bonus: -1, next: -2, callNum: -1, blocked: null };
     this.renderPreview();
     this.setSpeed(app.speed);
     this.setPaused(app.paused);
@@ -114,7 +114,10 @@ export class TopBar {
       title: 'Call next wave early',
       icon: '⏩',
       hotkey: 'N',
-      lines: [w.countdown != null ? `Next wave in ${Math.ceil(w.countdown)}s.` : 'The current wave is still arriving.', b > 0 ? `Call now for +${b} bonus gold.` : 'Calling early stacks waves on top of each other.'],
+      lines: [
+        w.countdown != null ? `Next wave in ${Math.ceil(w.countdown)}s.` : 'The current wave is still arriving.',
+        this.hud.callBlocked() ? 'Two waves are already marching in — wait for one to finish arriving.' : b > 0 ? `Call now for +${b} bonus gold.` : 'Calling early stacks waves on top of each other.',
+      ],
     });
   }
 
@@ -221,15 +224,19 @@ export class TopBar {
     const cdi = cd == null ? -1 : Math.ceil(cd);
     const bonus = state === 'playing' && cd != null ? w.earlyBonus() : 0;
     const hasNext = w.hasNext;
-    if (state !== L.state || cdi !== L.cd || bonus !== L.bonus || hasNext !== L.next) {
+    const blocked = this.hud.callBlocked();
+    // the wave number is part of the key: an early call while a wave is spawning changes nothing else
+    if (state !== L.state || cdi !== L.cd || bonus !== L.bonus || hasNext !== L.next || num !== L.callNum || blocked !== L.blocked) {
       L.state = state;
       L.cd = cdi;
       L.bonus = bonus;
       L.next = hasNext;
+      L.callNum = num;
+      L.blocked = blocked;
       const b = this.callBtn;
       toggleClass(b, 'ready', state === 'ready');
       toggleClass(b, 'counting', state === 'playing' && cd != null);
-      toggleClass(b, 'disabled', state !== 'ready' && (!hasNext || state !== 'playing'));
+      toggleClass(b, 'disabled', blocked || (state !== 'ready' && (!hasNext || state !== 'playing')));
       if (state === 'ready') {
         setText(this.callLabel, num === 0 ? 'Start Battle' : 'Next Wave');
         setText(this.callSub, w.endless ? 'Endless swarm' : `${w.total} waves`);
@@ -239,6 +246,9 @@ export class TopBar {
       } else if (cd != null) {
         setText(this.callLabel, `Next in ${cdi}s`);
         setText(this.callSub, bonus > 0 ? `Call now +${bonus}💰` : 'Call now');
+      } else if (blocked) {
+        setText(this.callLabel, 'Call Wave');
+        setText(this.callSub, 'Waves arriving…');
       } else {
         setText(this.callLabel, 'Call Wave');
         setText(this.callSub, `Wave ${num + 1} early`);

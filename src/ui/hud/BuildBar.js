@@ -1,4 +1,4 @@
-import { h, toggleClass, setText } from '../dom.js';
+import { h, toggleClass, setText, isTouch } from '../dom.js';
 import { TOWERS, TOWER_ORDER } from '../../data/towers.js';
 import { DAMAGE_TYPE_INFO } from '../../sim/constants.js';
 import { tipCard } from '../components/tooltip.js';
@@ -117,7 +117,7 @@ export class BuildBar {
         !passive && dt ? h('div.tl', null, `${dt.icon} Damage`, h('b', { style: { color: dt.color } }, dt.name)) : null,
         targets ? h('div.tl', null, '🎯 Targets', h('b', null, targets)) : null,
       ].filter(Boolean),
-      foot: banned ? '⛔ Banned in this mode' : `💰 ${g.towerCost(def.id)} gold${def.limit ? ` · max ${def.limit}` : ''} · Shift+click to build several`,
+      foot: banned ? '⛔ Banned in this mode' : `💰 ${g.towerCost(def.id)} gold${def.limit ? ` · max ${def.limit}` : ''}${isTouch() ? '' : ' · Shift+click to build several'}`,
     });
   }
 

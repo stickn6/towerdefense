@@ -135,6 +135,7 @@ CRYSTAL_MODELS.saboteur = (def) => {
   mesh(G.goggles, GLOW('#ffee58', 2.4), g);
   const spark = mesh(G.spark, GLOW('#fff176', 4), g);
   const ring = mesh(G.ring, AURA('#ffd54f', 0.45), body, 0, 0.17 / ((def.size ?? 1) * UNIT * 1.1), 0); // above the grass
+  ring.userData.noPortrait = true; // ground aura: left out of UI portraits (it would dwarf the creature)
   return finish(root, {
     height: 1.0,
     walkRate: 9,

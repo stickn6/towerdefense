@@ -1,5 +1,5 @@
 import { h, mount } from '../dom.js';
-import { ACHIEVEMENTS } from '../../meta/achievements.js';
+import { ACHIEVEMENTS, ACHIEVEMENT_CATEGORIES } from '../../meta/achievements.js';
 import { shell } from './shell.js';
 import { bar, segmented } from '../components/widgets.js';
 import { formatNumber } from '../format.js';
@@ -80,15 +80,24 @@ export function achievementsScreen(ui) {
       mount(grid, h('p.muted', null, 'Nothing here yet.'));
       return;
     }
-    const cats = [];
-    for (const a of list) if (!cats.includes(a.category || '')) cats.push(a.category || '');
-    if (cats.length <= 1) {
+    // sections in the meta layer's fixed category order (names + icons); unknown ids go last
+    const known = new Set(ACHIEVEMENT_CATEGORIES.map((c) => c.id));
+    const cats = ACHIEVEMENT_CATEGORIES.map((c) => ({ id: c.id, title: `${c.icon} ${c.name}` }));
+    for (const a of list) {
+      const id = a.category || '';
+      if (!known.has(id)) {
+        known.add(id);
+        cats.push({ id, title: titleCase(id || 'General') });
+      }
+    }
+    const sections = cats.map((c) => ({ ...c, items: list.filter((a) => (a.category || '') === c.id) })).filter((c) => c.items.length);
+    if (sections.length <= 1) {
       mount(grid, list.map(card));
       return;
     }
     mount(
       grid,
-      cats.map((c) => h('section.ach-cat', null, h('div.sect-label', null, titleCase(c || 'General')), h('div.ach-cat-grid', null, list.filter((a) => (a.category || '') === c).map(card)))),
+      sections.map((c) => h('section.ach-cat', null, h('div.sect-label', null, c.title), h('div.ach-cat-grid', null, c.items.map(card)))),
     );
   };
   render();

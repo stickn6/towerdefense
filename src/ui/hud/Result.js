@@ -109,7 +109,9 @@ export function showResult(hud, { result, progress = {}, ctx = {} }) {
               delete opts.levelId;
               delete opts.level;
               opts.heroic = false;
-              ui.play(next.id, opts, ui.returnTo);
+              // quitting the next level returns to its own world's map tab
+              const rt = ui.returnTo?.name === 'campaign' ? { name: 'campaign', params: { ...(ui.returnTo.params || {}), world: next.world } } : ui.returnTo;
+              ui.play(next.id, opts, rt);
             },
           },
           `Next: ${levelLabel(next)} ▶`,

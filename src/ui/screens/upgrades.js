@@ -35,6 +35,11 @@ export function upgradesScreen(ui) {
 
   const cats = [];
   for (const u of UPGRADES) if (!cats.includes(u.category)) cats.push(u.category);
+  // a long category (the 16 tower specializations) spans the whole width below the others, with its cards
+  // in an inner grid, so the short categories (Hero, Spells) never end up below its tall column
+  const WIDE = 10;
+  const size = (cat) => UPGRADES.filter((u) => u.category === cat).length;
+  cats.sort((a, b) => (size(a) > WIDE) - (size(b) > WIDE));
 
   const render = () => {
     const avail = p.availableStars();
@@ -54,7 +59,7 @@ export function upgradesScreen(ui) {
         const invested = items.reduce((n, u) => n + p.upgradeRank(u.id), 0);
         const maxed = items.reduce((n, u) => n + u.maxRank, 0);
         return h(
-          'section.upg-col.panel',
+          'section.upg-col.panel' + (items.length > WIDE ? '.wide' : ''),
           { style: { '--c': ci.color } },
           h('header.upg-col-head', null, h('span.upg-col-icon', null, ci.icon), h('span.upg-col-name', null, ci.name), h('span.upg-col-n', null, `${invested}/${maxed}`)),
           h('div.upg-list', null, items.map((u) => upgradeCard(u))),

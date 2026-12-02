@@ -302,6 +302,7 @@ DUNES_MODELS.lantern = (def) => {
   mesh(G.lamp, VC(), lamp);
   const flame = mesh(G.flame, GLOW('#d4ff6b', 4), lamp);
   const aura = mesh(G.aura, AURA('#b388ff', 0.35), body, 0, 0.17 / ((def.size ?? 1) * UNIT), 0); // above the grass
+  aura.userData.noPortrait = true; // ground aura: left out of UI portraits (it would dwarf the creature)
   return finish(root, {
     height: 1.35,
     walkRate: 5,

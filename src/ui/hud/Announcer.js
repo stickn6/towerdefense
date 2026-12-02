@@ -1,4 +1,4 @@
-import { h, mount, numText } from '../dom.js';
+import { h, mount, numText, isTouch } from '../dom.js';
 import { TOWERS } from '../../data/towers.js';
 import { enemyIcon } from '../glossary.js';
 import { pill } from '../components/widgets.js';
@@ -161,17 +161,25 @@ export class Announcer {
     render();
   }
 
+  /** put the tip card away (without marking it seen) */
+  hideTips() {
+    const card = this.tips.firstElementChild;
+    if (!card || card.classList.contains('out')) return;
+    card.classList.add('out');
+    setTimeout(() => card.isConnected && card.remove(), 350);
+  }
+
   // ---------------------------------------------------------------- mode hint
   setMode(mode, arg, game) {
     if (mode === 'build' && arg) {
       const d = TOWERS[arg];
-      mount(this.hint, h('span.mh-icon', null, d?.icon || '🏗️'), h('span', null, `Place ${d?.name || 'tower'}`), h('span.mh-keys', null, h('kbd', null, 'Shift'), '+click builds more · ', h('kbd', null, 'Esc'), ' cancel'));
+      mount(this.hint, h('span.mh-icon', null, d?.icon || '🏗️'), h('span', null, isTouch() ? `Tap a tile to place ${d?.name || 'tower'}` : `Place ${d?.name || 'tower'}`), h('span.mh-keys', null, h('kbd', null, 'Shift'), '+click builds more · ', h('kbd', null, 'Esc'), ' cancel'));
     } else if (mode === 'spell') {
       const s = game.spellbook.slots[arg];
-      mount(this.hint, h('span.mh-icon', null, s?.def.icon || '✨'), h('span', null, `Cast ${s?.def.name || 'spell'}`), h('span.mh-keys', null, 'click a target · ', h('kbd', null, 'Esc'), ' cancel'));
+      mount(this.hint, h('span.mh-icon', null, s?.def.icon || '✨'), h('span', null, `Cast ${s?.def.name || 'spell'}`), isTouch() ? h('span', null, '· tap a target') : h('span.mh-keys', null, 'click a target · ', h('kbd', null, 'Esc'), ' cancel'));
     } else if (mode === 'heroAbility') {
       const a = game.hero?.def.ability;
-      mount(this.hint, h('span.mh-icon', null, a?.icon || '✨'), h('span', null, a?.name || 'Ability'), h('span.mh-keys', null, 'click a target · ', h('kbd', null, 'Esc'), ' cancel'));
+      mount(this.hint, h('span.mh-icon', null, a?.icon || '✨'), h('span', null, a?.name || 'Ability'), isTouch() ? h('span', null, '· tap a target') : h('span.mh-keys', null, 'click a target · ', h('kbd', null, 'Esc'), ' cancel'));
     }
     this.hint.classList.toggle('hidden', !(mode === 'build' || mode === 'spell' || mode === 'heroAbility'));
   }

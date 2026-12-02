@@ -1,4 +1,4 @@
-import { h } from '../dom.js';
+import { h, isTouch } from '../dom.js';
 import { ACHIEVEMENTS } from '../../meta/achievements.js';
 import { endlessLevels } from '../../data/levels/index.js';
 import { GENERAL_TIPS } from '../glossary.js';
@@ -37,7 +37,7 @@ export function titleScreen(ui) {
       badgeText ? h('span.tile-badge', null, badgeText) : null,
     );
 
-  const campaignSub = next ? `${anyProgress ? 'Continue' : 'Begin'} · ${levelLabel(next)} ${next.name}` : 'All levels cleared!';
+  const campaignSub = next ? `${anyProgress ? 'Continue' : 'Begin'} · ${levelLabel(next)} ${next.name}` : clearedSub(p);
   const tipIdx = Math.floor(Math.random() * GENERAL_TIPS.length);
   const tipEl = h('div.title-tip', null, h('span.title-tip-k', null, 'Tip'), h('span.title-tip-t', null, GENERAL_TIPS[tipIdx]));
   let tipN = tipIdx;
@@ -111,6 +111,14 @@ export function titleScreen(ui) {
   };
 }
 
+/** campaign button subtitle once every level has been cleared */
+function clearedSub(p) {
+  const cp = p.campaignProgress();
+  if (cp.stars < cp.max) return `All levels cleared · ${cp.stars}/${cp.max} ★`;
+  if (cp.heroic < cp.heroicMax) return `All levels cleared · Heroic ${cp.heroic}/${cp.heroicMax}`;
+  return 'Campaign mastered!';
+}
+
 function showWelcome(ui, first) {
   const p = ui.app.profile;
   const step = (icon, title, text) => h('div.welcome-step', null, h('span.ws-icon', null, icon), h('div', null, h('div.ws-title', null, title), h('div.ws-text', null, text)));
@@ -123,9 +131,18 @@ function showWelcome(ui, first) {
       'div.welcome-body',
       null,
       h('p.modal-text', null, 'The Hollow swarm is marching on the last Aether Core. Raise towers along their road, upgrade them into mighty specialists, and lead a hero into battle. Every victory earns stars for permanent upgrades.'),
-      step('🏹', 'Build', 'Pick a tower from the bottom bar (or press 1–0), then click a grass tile. Glowing power nodes boost towers.'),
-      step('⬆️', 'Upgrade', 'Click a tower to upgrade it. At tier 3 choose one of two specializations.'),
-      step('⚔️', 'Defend', 'Press Start when ready. Call waves early with N for bonus gold. Spells (Z X C) and your hero (R) turn the tide.'),
+      ...(isTouch()
+        ? [
+            step('🏹', 'Build', 'Tap a tower card in the bottom bar, then tap a grass tile. Glowing power nodes boost towers.'),
+            step('⬆️', 'Upgrade', 'Tap a tower to upgrade it. At tier 3 choose one of two specializations.'),
+            step('⚔️', 'Defend', 'Tap Start when ready, and Call Wave early for bonus gold. Spell buttons and your hero portrait turn the tide.'),
+            step('👆', 'Look around', 'Drag to pan, pinch to zoom. Long-press a card or button for details.'),
+          ]
+        : [
+            step('🏹', 'Build', 'Pick a tower from the bottom bar (or press 1–0), then click a grass tile. Glowing power nodes boost towers.'),
+            step('⬆️', 'Upgrade', 'Click a tower to upgrade it. At tier 3 choose one of two specializations.'),
+            step('⚔️', 'Defend', 'Press Start when ready. Call waves early with N for bonus gold. Spells (Z X C) and your hero (R) turn the tide.'),
+          ]),
     ),
     actions: [
       { label: 'Explore first', cls: 'ghost' },

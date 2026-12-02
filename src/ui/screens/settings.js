@@ -17,8 +17,8 @@ export function settingsPanel(ui, opts = {}) {
   let sfxTimer = null;
   const volume = (key) =>
     slider(s[key] ?? 0.8, (v) => {
+      // app.setSetting emits settingsChanged, which re-applies the live volumes (and mute) in the audio engine
       set(key, v);
-      app.audio?.setVolumes?.({ master: app.settings.masterVolume, music: app.settings.musicVolume, sfx: app.settings.sfxVolume, muted: app.settings.muted });
       clearTimeout(sfxTimer);
       if (key !== 'musicVolume') sfxTimer = setTimeout(() => ui.sfx('click'), 80);
     });
@@ -48,6 +48,8 @@ export function settingsPanel(ui, opts = {}) {
       'Shadows, bloom glow and resolution',
     ),
     row('Screen shake', toggle(s.screenShake !== false, (v) => set('screenShake', v))),
+    row('Screen flashes', toggle(s.screenFlash !== false, (v) => set('screenFlash', v)), 'Lightning, boss deaths and damage pulses — turn off if flashing light bothers you'),
+    row('Light flashes', toggle(s.fxLights !== false, (v) => set('fxLights', v)), 'Dynamic lights from explosions (High quality)'),
     row('Damage numbers', toggle(s.damageNumbers !== false, (v) => set('damageNumbers', v)), 'Critical hits and big blows'),
     row('Floating gold', toggle(s.floatingGold !== false, (v) => set('floatingGold', v)), 'Bounty popups on kills'),
   );

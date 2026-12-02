@@ -26,8 +26,9 @@ export const DEFAULT_SETTINGS = {
   damageNumbers: true,
   floatingGold: true,
   screenShake: true,
+  screenFlash: true, // full-screen flashes, damage pulses, sky lightning, chromatic kicks
+  fxLights: true, // dynamic point lights from explosions (high quality)
   autoStartWaves: false,
-  showGrid: true,
   difficulty: 'normal',
   tutorial: true,
 };
@@ -489,10 +490,10 @@ export class Profile {
     return i <= 0 || this.stars(list[i - 1].id) > 0;
   }
 
-  /** next level to play (first unlocked level without stars) */
+  /** next level to play (first unlocked level without stars), or null once every campaign level is cleared */
   nextLevel() {
     for (let w = 0; w < WORLDS.length; w++) for (const l of levelsOfWorld(w)) if (this.isLevelUnlocked(l.id) && !this.stars(l.id)) return l;
-    return LEVELS.find((l) => !l.endless) || null;
+    return null;
   }
 
   /**
@@ -775,9 +776,11 @@ export class Profile {
           out.newStars += result.stars - rec.stars;
           rec.stars = result.stars;
         }
-        if (!rec.best || result.lives > rec.best.lives || (result.lives === rec.best.lives && result.time < rec.best.time)) {
+        // whole seconds, floored like formatTime(), so the stored best matches the time shown for the run
+        const time = Math.floor(nonNeg(result.time));
+        if (!rec.best || result.lives > rec.best.lives || (result.lives === rec.best.lives && time < rec.best.time)) {
           out.newBest = !!rec.best;
-          rec.best = { lives: result.lives, time: Math.round(result.time) };
+          rec.best = { lives: result.lives, time };
         }
       }
       this.data.levels[id] = rec;

@@ -13,6 +13,8 @@ export function openModal(ui, opts) {
     m.closed = true;
     const i = ui.modals.indexOf(m);
     if (i >= 0) ui.modals.splice(i, 1);
+    // the modal underneath becomes visible again
+    ui.modals[ui.modals.length - 1]?.el.classList.remove('covered');
     m.el.classList.add('closing');
     setTimeout(() => m.el.remove(), 180);
     opts.onClose?.(m);
@@ -56,6 +58,8 @@ export function openModal(ui, opts) {
   });
   el.appendChild(card);
   const m = { el, card, close, closed: false, dismissable: opts.dismissable !== false, opts };
+  // stacked dialogs (settings / confirm over the pause menu): hide the one underneath, the panels are translucent
+  ui.modals[ui.modals.length - 1]?.el.classList.add('covered');
   ui.modals.push(m);
   ui.layers.overlay.appendChild(el);
   ui.sfx('open');

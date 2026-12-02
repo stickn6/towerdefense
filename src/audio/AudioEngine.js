@@ -15,7 +15,9 @@ import { WORLDS } from '../data/worlds.js';
  *   audio.playMusic(id | null)             // 'menu' | world theme.music id ('verdant','dunes','frost','crystal','void'); null stops
  *   audio.setIntensity(0|1|2)              // music layers: calm / wave / boss (driven automatically in levels)
  *   audio.setDuck(key, on)                 // duck the music while any key is on (UI menus/overlays: 'menu')
- *   audio.setVolumes({ master, music, sfx, muted }?)  audio.applySettings()   // reads app.settings
+ *   audio.applySettings()                  // reads app.settings (called on every 'settingsChanged')
+ *   audio.setVolumes({ master, music, sfx, muted }?) // test/debug override on top of app.settings; the next
+ *                                          //   settings change clears it
  *   audio.soundNames()  audio.trackIds()  audio.stats()  audio.renderOffline(name, opts)  audio.renderTrackOffline(id, opts)
  *
  * Signal graph:
@@ -79,13 +81,17 @@ export class AudioEngine {
     const bus = app.bus;
     bus.on('levelStarted', ({ game }) => this._onLevelStarted(game));
     bus.on('levelExited', () => this._onLevelExited());
-    bus.on('settingsChanged', () => this.applySettings());
+    // a settings change always wins over a test/debug setVolumes() override
+    bus.on('settingsChanged', () => {
+      this._override = null;
+      this.applySettings();
+    });
     bus.on('pauseChanged', ({ paused }) => this.setDuck('pause', !!paused));
     bus.on('gameResult', () => {
       this.setDuck('result', true);
       this.setIntensity(0);
     });
-    bus.on('achievement', () => this.play('achievement', { delay: 0.4 }));
+    // the 'achievement' jingle is played by the UI when each (queued) popup appears
   }
 
   // ------------------------------------------------------------------ lifecycle
@@ -215,7 +221,10 @@ export class AudioEngine {
     if (this.track) this.track.silent = this._musicSilent();
   }
 
-  /** optional overrides { master, music, sfx, muted } on top of app.settings (omit to just re-apply settings) */
+  /**
+   * optional overrides { master, music, sfx, muted } on top of app.settings (omit to just re-apply settings).
+   * For tests/debugging only: the UI changes volumes through app.setSetting, and any settings change drops the override.
+   */
   setVolumes(v = null) {
     if (v && typeof v === 'object') {
       this._override = {};
