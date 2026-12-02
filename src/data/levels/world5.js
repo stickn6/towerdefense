@@ -10,8 +10,9 @@
  * Enemy intros  : 5-1 voidling, siphoner · 5-2 voidmoth, bombardier · 5-4 hydra heads, boss_hydra
  *                 returning bosses: thornback (5-1, 5-6), sandwyrm (5-2, 5-6), rime (5-3, 5-6), prism (5-4..5-6),
  *                 stormwing (5-2, 5-5, 5-6), herald (5-5 as a shadow, 5-6)
- * Balance       : bot (skill 0.8) loses lives on every level (1.2-2.2 stars) and some runs of 5-3..5-6;
- *                 5-6 is the grand finale: skill 0.8 wins ~5/8, skill 1.0 wins all runs.
+ * Balance       : hard. tools/simulate.mjs w5, skill 0.8: ~45% wins without star upgrades, ~70% with a few
+ *                 (--stars r0.75, 0.9-1.7 stars), ~95% with a low/mid tree (2-2.8 stars); skill 1.0 (r0.75)
+ *                 wins ~80%. 5-6 is the grand finale: ~60% / ~67% / 100% of runs (2.2 stars at low).
  *
  * Maps are drawn with lane letters (see mapTools.js). Wave DSL: "<count> <enemy> [/interval] [+delay] [@lane|@*] [*hpMul]".
  */
@@ -498,8 +499,8 @@ export const WORLD5_LEVELS = [
     ])),
     challenge: {
       name: 'The Last Light',
-      desc: 'Only 20 lives — the Herald alone could end it — the dark of the Void shortens every tower’s range by 5%, and the Herald’s host has 15% more health.',
-      modifiers: { lives: -5, livesCap: 20, towerRange: { all: 0.95 }, enemyHp: 1.15 },
+      desc: 'Only 20 lives — the Herald alone could end it — the dark of the Void shortens every tower’s range by 5%, and the Herald’s host has 20% more health.',
+      modifiers: { lives: -5, livesCap: 20, towerRange: { all: 0.95 }, enemyHp: 1.2 },
     },
     tips: [
       'Four roads converge on the Core: two long spiral arms from the corners and two short fault lines straight across from east and west.',

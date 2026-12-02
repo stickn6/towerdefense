@@ -9,8 +9,9 @@
  *                 — see src/content/worldEvents/crystal.js
  * Enemy intros  : 4-1 shardling, wraith, juggernaut · 4-2 saboteur, golem · 4-3 mirrorknight
  *                 4-4 wyvern, boss_stormwing (mini-boss finale) · 4-5 clockwork · 4-6 boss_prism
- * Balance       : bot (skill 0.8, tools/simulate.mjs) wins every level losing ~3-8 lives (2-2.5 stars);
- *                 4-6 is the world finale (the Titan leaks in ~1 run of 8). Heroic: winnable but harsh.
+ * Balance       : hard. bot (skill 0.8, tools/simulate.mjs w4 --stars r0.75) wins ~95% of runs losing ~5-10
+ *                 lives (1.5-2.2 stars); without upgrades it loses ~1 run in 8 (the Titan ~1 in 3); with a
+ *                 mid-campaign tree 2.3-3 stars. Heroic: winnable but harsh. `bossScale` tunes bosses separately.
  *
  * Maps are drawn with lane letters (see mapTools.js). Wave DSL: "<count> <enemy> [/interval] [+delay] [@lane|@*] [*hpMul]".
  */

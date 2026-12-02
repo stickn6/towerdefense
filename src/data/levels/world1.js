@@ -5,9 +5,10 @@
  * Enemy intros  : w1l1 scuttler, runner, brute · w1l2 wisp (first flyers) · w1l3 swarmling, shieldbearer
  *                 w1l4 shaman, ghoul · w1l5 first two-lane map · w1l6 boss_thornback
  * World events  : gale (w1l4+), thornbloom (w1l5+)  — see src/content/worldEvents/verdant.js
- * Balance       : difficulty is tuned through `hpRamp` (see campaignKit.js) against tools/simulate.mjs:
- *                 the bot (skill 0.8) clears every W1 level with 3 stars; tutorial tips cover building,
- *                 upgrading, early calls, power nodes, spells, branches, targeting and the hero.
+ * Balance       : difficulty is tuned through `hpRamp` (see campaignKit.js) against tools/simulate.mjs
+ *                 (default progression loadout: the heroes/spells unlocked by then, --stars none|r0.75|low|mid):
+ *                 the bot (skill 0.8) wins every W1 level with ~2.6-3 stars, 1-1 and 1-2 stay gentle tutorials;
+ *                 tips cover building, upgrading, early calls, power nodes, spells, branches, targeting, the hero.
  */
 import { campaign } from './campaignKit.js';
 
