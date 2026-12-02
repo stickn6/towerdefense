@@ -17,8 +17,8 @@ export function settingsPanel(ui, opts = {}) {
   let sfxTimer = null;
   const volume = (key) =>
     slider(s[key] ?? 0.8, (v) => {
+      // app.setSetting emits settingsChanged, which re-applies the live volumes (and mute) in the audio engine
       set(key, v);
-      app.audio?.setVolumes?.({ master: app.settings.masterVolume, music: app.settings.musicVolume, sfx: app.settings.sfxVolume, muted: app.settings.muted });
       clearTimeout(sfxTimer);
       if (key !== 'musicVolume') sfxTimer = setTimeout(() => ui.sfx('click'), 80);
     });

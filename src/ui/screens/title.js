@@ -37,7 +37,7 @@ export function titleScreen(ui) {
       badgeText ? h('span.tile-badge', null, badgeText) : null,
     );
 
-  const campaignSub = next ? `${anyProgress ? 'Continue' : 'Begin'} · ${levelLabel(next)} ${next.name}` : 'All levels cleared!';
+  const campaignSub = next ? `${anyProgress ? 'Continue' : 'Begin'} · ${levelLabel(next)} ${next.name}` : clearedSub(p);
   const tipIdx = Math.floor(Math.random() * GENERAL_TIPS.length);
   const tipEl = h('div.title-tip', null, h('span.title-tip-k', null, 'Tip'), h('span.title-tip-t', null, GENERAL_TIPS[tipIdx]));
   let tipN = tipIdx;
@@ -109,6 +109,14 @@ export function titleScreen(ui) {
       return false;
     },
   };
+}
+
+/** campaign button subtitle once every level has been cleared */
+function clearedSub(p) {
+  const cp = p.campaignProgress();
+  if (cp.stars < cp.max) return `All levels cleared · ${cp.stars}/${cp.max} ★`;
+  if (cp.heroic < cp.heroicMax) return `All levels cleared · Heroic ${cp.heroic}/${cp.heroicMax}`;
+  return 'Campaign mastered!';
 }
 
 function showWelcome(ui, first) {
