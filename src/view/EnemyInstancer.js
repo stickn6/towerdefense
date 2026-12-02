@@ -52,16 +52,29 @@ function shownIn(mesh, root) {
   return true;
 }
 
+/**
+ * One InstancedMesh per (type, part slot, material variant). Its sort key is refreshed every frame:
+ * three.js orders transparent objects (and opaque ones, front to back) by `object.boundingSphere`, which
+ * it computes only once, lazily, for an InstancedMesh, so without the refresh translucent buckets
+ * (glass bodies, ETHER shells, barriers) would keep the draw order of wherever their first instances stood.
+ * Instances inside one bucket (same type, part and material) still draw in game.enemies order.
+ */
 class Bucket {
   constructor(parent, geometry, material, renderOrder, cap = 32) {
     this.parent = parent;
     this.n = 0;
+    // shown instances this frame: position sum (sort centre = mean) and bounds (sphere radius)
+    this.k = 0;
+    this.sx = this.sy = this.sz = 0;
+    this.min = new THREE.Vector3();
+    this.max = new THREE.Vector3();
     this._make(geometry, material, renderOrder, cap);
   }
 
   _make(geometry, material, renderOrder, cap) {
     const m = new THREE.InstancedMesh(geometry, material, cap);
     m.frustumCulled = false;
+    m.boundingSphere = this.mesh?.boundingSphere ?? new THREE.Sphere(); // kept current in end(), never lazily computed
     m.count = 0;
     m.visible = false;
     m.renderOrder = renderOrder;
@@ -83,6 +96,28 @@ class Bucket {
     }
     if (this.n === 0) this.mesh.castShadow = castShadow;
     this.mesh.setMatrixAt(this.n++, matrix);
+    if (matrix !== ZERO) {
+      // instance matrices are world matrices (the bucket's parent is the untransformed entity root)
+      const e = matrix.elements;
+      const x = e[12];
+      const y = e[13];
+      const z = e[14];
+      if (this.k === 0) {
+        this.min.set(x, y, z);
+        this.max.set(x, y, z);
+      } else {
+        if (x < this.min.x) this.min.x = x;
+        else if (x > this.max.x) this.max.x = x;
+        if (y < this.min.y) this.min.y = y;
+        else if (y > this.max.y) this.max.y = y;
+        if (z < this.min.z) this.min.z = z;
+        else if (z > this.max.z) this.max.z = z;
+      }
+      this.sx += x;
+      this.sy += y;
+      this.sz += z;
+      this.k++;
+    }
   }
 
   end() {
@@ -94,8 +129,22 @@ class Bucket {
       a.clearUpdateRanges();
       a.addUpdateRange(0, this.n * 16);
       a.needsUpdate = true;
+      if (this.k > 0) {
+        // sort centre = mean position of the shown instances; radius reaches their farthest bounds corner
+        // plus the part's own size (frustumCulled is false, so the radius is only informational)
+        const s = m.boundingSphere;
+        const c = s.center.set(this.sx / this.k, this.sy / this.k, this.sz / this.k);
+        const { min, max } = this;
+        const dx = Math.max(c.x - min.x, max.x - c.x);
+        const dy = Math.max(c.y - min.y, max.y - c.y);
+        const dz = Math.max(c.z - min.z, max.z - c.z);
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        s.radius = Math.sqrt(dx * dx + dy * dy + dz * dz) + m.geometry.boundingSphere.radius;
+      }
     }
     this.n = 0;
+    this.k = 0;
+    this.sx = this.sy = this.sz = 0;
   }
 
   dispose() {
