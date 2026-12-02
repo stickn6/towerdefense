@@ -74,14 +74,16 @@ function flash(fx, x, y, z, radius, color, life = 0.3, opacity = 0.9) {
 
 /** flat ground ring that expands (wider band than Fx.ring) */
 function wave(fx, x, z, radius, color, life = 0.6, { y = 0.06, opacity = 0.85, thin = false, from = 0.1 } = {}) {
-  const m = new THREE.Mesh(thin ? thinRing() : unitRing(), addM(color, opacity));
-  m.position.set(x, y, z);
-  m.scale.setScalar(from);
-  fx.addTransient(m, life, (o, t) => {
+  // pooled mesh + material (fxkit kinds): one of the most frequent effects
+  const m = fx.spawn(thin ? 'addThinRing' : 'addRing', life, (o, t) => {
     const k = 1 - (1 - t) * (1 - t);
     o.scale.setScalar(from + (radius - from) * k);
     o.material.opacity = opacity * (1 - t);
   });
+  m.material.color.set(color);
+  m.material.opacity = opacity;
+  m.position.set(x, y, z);
+  m.scale.setScalar(from);
   return m;
 }
 

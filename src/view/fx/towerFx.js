@@ -330,14 +330,16 @@ function RING_GEO() {
 const _v = new THREE.Vector3();
 function glowSegment(fx, a, b, color, radius, life) {
   const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 0.001;
-  const m = new THREE.Mesh(unitCyl(), additiveMat(color, 0.55));
+  // pooled mesh + material (fxkit 'addCyl'): chain lightning spawns several of these per shot
+  const m = fx.spawn('addCyl', life, (o, t) => {
+    o.material.opacity = 0.55 * (1 - t);
+  });
+  m.material.color.set(color);
+  m.material.opacity = 0.55;
   m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   _v.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize();
   m.quaternion.setFromUnitVectors(Y_AXIS, _v);
   m.scale.set(radius, len, radius);
-  fx.addTransient(m, life, (o, t) => {
-    o.material.opacity = 0.55 * (1 - t);
-  });
 }
 
 let _coinGeo = null;

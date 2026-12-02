@@ -121,14 +121,16 @@ const GROUND = 0.06;
 
 /** expanding flat ring (additive) */
 function wave(fx, x, z, radius, color, life = 0.6, { y = GROUND, from = 0.1, opacity = 0.9, thin = false } = {}) {
-  const m = new THREE.Mesh(geo(thin ? 'thinRing' : 'ring'), additiveMat(color, opacity));
-  m.position.set(x, y, z);
-  m.scale.setScalar(from);
-  fx.addTransient(m, life, (o, t) => {
+  // pooled mesh + material (fxkit kinds): one of the most frequent effects
+  const m = fx.spawn(thin ? 'addThinRing' : 'addRing', life, (o, t) => {
     const k = 1 - (1 - t) * (1 - t);
     o.scale.setScalar(from + (radius - from) * k);
     o.material.opacity = opacity * (1 - t);
   });
+  m.material.color.set(color);
+  m.material.opacity = opacity;
+  m.position.set(x, y, z);
+  m.scale.setScalar(from);
   return m;
 }
 
