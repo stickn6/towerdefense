@@ -134,7 +134,7 @@ goldSpent towersBuilt towersSold upgrades spellsCast damageDealt earlyCalls maxC
 
 **Tick order** (`game.update(dt)`): waves (while playing) → world events `update` → enemies (statuses, abilities,
 movement, leaks) → towers (buff reset → global buffs → support `applyBuffs` → `recompute` + `update`) → hero →
-projectiles → zones → spellbook cooldowns → compaction (every 2nd tick) → win/lose check.
+projectiles → zones → spellbook cooldowns (while playing) → compaction (every 2nd tick) → win/lose check.
 Victory: every wave started & spawned and no enemy left (never in endless). Defeat: `lives <= 0`.
 Stars: lives ≥ 90% → 3, ≥ 50% → 2, else 1 (`game.starsFor(lives)`).
 
@@ -247,9 +247,11 @@ A wave **clears** when all its enemies (including summons registered with its in
 ### AutoPlayer (`src/sim/bot.js`)
 
 `new AutoPlayer(game, { skill=0.8, mix?, thinkEvery=0.75, callEarly=true })`, `bot.update(dt)` each step. Builds on the
-tiles covering most path, upgrades/branches, builds an Arcane Beacon when stealth is on the field (`wantsDetection()`),
-calls waves early and casts spells at clusters. Never moves the hero. Used by `tools/simulate.mjs`, the tests and the
-menu backdrop.
+tiles covering most path, upgrades/branches, respects `mods.maxTowers`, builds an Arcane Beacon when stealth is on the field
+(`wantsDetection()`: only while a beacon could be built but for gold — available, under the tower cap and the beacon limit —
+so it never stalls at the cap), calls waves early, casts damage spells at clusters (Gold Rush during fights, Healing Light
+once lives are lost, global spells on crowds/bosses), parks the hero where its attack covers the most road and fires its
+ability at packs. Never sells or re-targets. Used by `tools/simulate.mjs`, the tests and the menu backdrop.
 
 ---
 
@@ -622,7 +624,8 @@ Enemy hp = `def.hp × group.hpMul × wave.hpMul × mods.enemyHp` (rounded). `sum
   `glass goldRush fog ironclad austerity frenzy interest noRefunds glassCore eliteFew arcaneStorm heroesJourney inflation longShots
   bossRush motherLode cataclysm hasteDay`.
 - Generated levels are not in `LEVELS`: start them with `app.startLevel(level.id, { level, mode: 'daily', dailyKey, extraMods })`
-  or `{ level, mode: 'random', seed }` (random results are not recorded).
+  or `{ level, mode: 'random', seed }`. Random results are recorded into lifetime stats (`randomPlays randomWins`, games/wins)
+  but never create level or star records.
 
 ---
 
@@ -709,7 +712,9 @@ Hero `state` read by views: `charge` (Kael), `mark markUntil` (Lyra), `cursed[]`
 ```
 
 `game.spellbook.slots[i] = { id, def, cooldown, casts }`; `maxCooldown(slot)`, `ready(i)`, `cast(i, x, z)`. Cooldowns scale with
-`mods.spellCooldown`, strength with `mods.spellPower`. Up to `MAX_EQUIPPED_SPELLS = 3` are equipped (hotkeys Z/X/C).
+`mods.spellCooldown`, strength with `mods.spellPower`. Cooldowns only run while `state === 'playing'` (Game.update), so in `ready`
+every spell waits at its initial cooldown: `cast` then emits `actionFailed { action: 'spell', reason: 'Spells charge once the
+battle starts' }` and the HUD shows paused buttons (`.spell-btn.waiting`). The hero ability cooldown runs from level start. Up to `MAX_EQUIPPED_SPELLS = 3` are equipped (hotkeys Z/X/C).
 Spells deal damage through `spellSource(game, def)` (`{ kind: 'spell', type: id, id: 'spell:'+id, name, damageDealt, kills }`).
 Pulls (Black Hole, Healing Light knock-back) share the Gravity Well budget.
 
@@ -764,7 +769,8 @@ achievements{ id: timestamp }, stats{...}, seen{ enemies, towers, tips }, heroes
 | seen | `markSeen(kind, id)` (enemies on first spawn, tips `'<levelId>:<i>'`, `welcome`), `hasSeen(kind, id)` |
 
 Stars: 3 per campaign level + 1 per Heroic clear + achievement rewards (max **141** = 90 + 30 + 21). `recordResult` records
-campaign stars only for campaign levels; daily results go to `data.daily`, endless to `data.endless`; App skips it for `random`.
+campaign stars only for campaign levels; daily results go to `data.daily`, endless to `data.endless`, random maps only to
+lifetime stats (`randomPlays`, `randomWins`); App calls it for every mode.
 Lifetime `stats`: `kills bossKills goldEarned goldSpent towersBuilt towersSold upgrades wins losses abandoned games playTime realPlayTime
 spellsCast heroAbilities leaked damageDealt earlyCalls mineGold flawless heroicWins veteranWins winStreak bestWinStreak randomPlays
 randomWins endlessRuns killsByType{} killsByTower{} towersBuiltByType{} branches{'tower:a|b'} spellsById{} heroes{ id: { plays, wins, kills, bestLevel } }`.
@@ -917,7 +923,8 @@ audio.soundNames()  audio.trackIds()  audio.stats()  audio.renderOffline(name, o
 ```
 
 App-bus wiring: `levelStarted` → new `GameAudio(engine, game)` + world music; `levelExited` → menu music; `settingsChanged` →
-volumes; `pauseChanged` → duck `pause`; `gameResult` → duck `result`; `achievement` → `achievement` sound.
+volumes; `pauseChanged` → duck `pause`; `gameResult` → duck `result`. The `achievement` jingle is not on the bus: UI.js plays it
+when each queued achievement popup appears (`onShowAchievement`), so a battle's achievements wait for the result screen.
 `GameAudio` (`src/audio/GameAudio.js`) maps game events (`towerFired projectileHit enemyKilled enemyLeaked enemySpawn bossSpawn
 statusApplied shieldBroken towerBuilt towerUpgraded towerSold towerDisabled globalBuff goldChanged waveStart waveCleared spellCast
 heroAttack heroAbility heroLevelUp actionFailed victory defeat fx`) to sounds (fx kinds via `FX_SOUNDS`, spells via
@@ -988,7 +995,9 @@ Frost pine, Crystal crystalCluster, Void voidShard...).
 ### 12.4 Entity views & model contracts
 
 `EntityViews` (`src/view/EntityViews.js`) syncs entities by id every frame: enemies and projectiles are **pooled** per type / visual
-key; towers are rebuilt when `tier + branch` changes; zones get a generic disc + rim; the hero gets a selection ring; instanced
+key; regular enemies (not bosses, not stealth types) are drawn by `EnemyInstancer` (`src/view/EnemyInstancer.js`: the model is a
+detached proxy posed as usual, each part copied into one InstancedMesh per type × part × material variant, whose sort sphere is
+refreshed every frame; a stealth-hidden enemy draws its proxy); towers are rebuilt when `tier + branch` changes; zones get a generic disc + rim; the hero gets a selection ring; instanced
 health bars (with shield fill). `enemyModel(id)`, `towerModel(id)`.
 
 | Registry | Signature | Contract (`userData` hooks) |
@@ -1092,7 +1101,7 @@ renderer and `view.fx.settings`):
 | Key | Default | Effect |
 |---|---|---|
 | `masterVolume` `musicVolume` `sfxVolume` | `.8` `.5` `.8` | AudioEngine volumes |
-| `muted` | `false` | mute all (`M` in battle) |
+| `muted` | `false` | mute all (Settings toggle, `M` in battle; survives volume slider changes) |
 | `quality` | `'high'` | renderer tier + FX density (below) |
 | `damageNumbers` | `true` | floating damage numbers & combo texts |
 | `floatingGold` | `true` | floating bounty gold |
@@ -1100,8 +1109,8 @@ renderer and `view.fx.settings`):
 | `autoStartWaves` | `false` | HUD auto-calls each wave when its countdown starts |
 | `difficulty` | `'normal'` | default difficulty for new battles |
 | `tutorial` | `true` | level tip cards |
-| `showGrid` | `true` | stored but currently unused (the grid shows in build mode) |
-| `screenFlash`, `fxLights` | (absent = on) | optional, no UI toggle: `false` disables full-screen flashes/pulses and point-light flashes |
+| `screenFlash` | `true` | Settings "Screen flashes": `false` disables full-screen flashes, damage pulses, sky lightning and chromatic kicks |
+| `fxLights` | `true` | Settings "Light flashes": `false` disables the pooled point-light flashes from explosions (high quality) |
 
 | Quality | Renderer | FX |
 |---|---|---|
@@ -1119,9 +1128,9 @@ resolvable from Node (not a project dependency) and start their own Vite server.
 | Tool | Usage | What it does / exit code |
 |---|---|---|
 | `tools/check.mjs` | `node tools/check.mjs` (`npm run check`) | validates towers, enemies (abilities, splits, summons, immunities), levels (paths, terrain, waves, lanes, events, pools), heroes, spells, upgrades, achievements, `Profile.load({storage:null})`; smoke-runs every level 10 s with a hero and 3 spells. Prints counts + `OK`; exit 1 on errors |
-| `tools/simulate.mjs` | `node tools/simulate.mjs <levelId \| w1..w5 \| all \| endless> [--runs 3] [--skill 0.8] [--difficulty casual\|normal\|veteran] [--hero auto\|none\|<id>] [--spells a,b,c] [--maxTime 2400] [--waves 30] [--endless] [--verbose]` (`npm run sim`) | headless AutoPlayer balance runs (seed `1000 + r·7919`). `--hero auto` cycles heroes per run; default spells = first 3 SpellDefs; `wN --endless` plays world N's endless map; endless runs stop after `--waves`. Prints win/stars/lives/wave per level |
+| `tools/simulate.mjs` | `node tools/simulate.mjs <levelId[,levelId] \| w1..w5 \| all \| endless \| daily \| random \| random1..5> [--runs 3] [--skill 0.8] [--difficulty casual\|normal\|veteran] [--heroic] [--loadout progress\|fixed] [--hero progress\|auto\|none\|<id>] [--spells progress\|a,b,c] [--stars none\|low\|mid\|high\|r<x>\|<n>] [--hp 1] [--jobs N] [--maxTime 2400] [--waves 30] [--seed 0] [--endless] [--verbose] [--json file]` (`npm run sim`) | headless AutoPlayer balance runs in worker threads (run r: seed `1000 + (r + seed)·7919`). Default loadout `progress`: the heroes (cycled per run) and 3 best spells unlocked by that level; `--stars` buys star upgrades with the stars a player would have earned by then; `--heroic` plays each level's challenge (warns on levels without one); `wN --endless` plays world N's endless map, endless runs stop after `--waves`; `--hp` scales enemy health. Prints win/stars/lives/wave per level. Unknown, repeated or incomplete options and unknown levels/difficulties/heroes/spells/star budgets exit 1. Exports `modsFor buyUpgrades progressAt heroesAt spellsAt playOne` |
 | `tools/enemies-test.mjs` | `node tools/enemies-test.mjs [--verbose]` | one check per ability, summon/split wave bookkeeping, integration level with every enemy & boss that must reach `won`; exit 1 on failure |
-| `tools/towerbench.mjs` | `node tools/towerbench.mjs [--smoke \| --dps [towerId]]` | every tower × tier/branch on w1l1 (no exceptions, effect > 0, `describe()` returns string[] — see §16), 17 mechanics checks, DPS-per-gold table (single/crowd/armor/air/stream); exit 1 on failure |
+| `tools/towerbench.mjs` | `node tools/towerbench.mjs [--smoke \| --dps [towerId]]` | every tower × tier/branch on w1l1's map with every tower available (no exceptions, effect > 0, `describe()` returns string[]), 17 mechanics checks, DPS-per-gold table (single/crowd/armor/air/stream); exit 1 on failure |
 | `tools/heroes-test.mjs` | `node tools/heroes-test.mjs [--verbose]` | every hero (attacks, passive, ability, levelling, describe) and spell on a running wave + stress run; prints `OK`, exit 1 on failure |
 | `tools/test-meta.mjs` | `node tools/test-meta.mjs [--verbose]` | Profile load/migrate/validate/import/export/results, upgrade data & caps, achievements end-to-end with real AutoPlayer games (localStorage mock); exit 1 on failure |
 | `tools/audio-test.mjs` | `node tools/audio-test.mjs [--port 5230] [--quick] [--verbose] [--only sfx,music,realtime,level]` | browser: unlock, renders every SFX and track offline (silence/clipping), realtime playback, a 3× level with a boss; prints `AUDIO OK`, exit 1 on failure/page errors |
@@ -1168,15 +1177,11 @@ first-time `bossMessage` via `announce`, restore any global state (`rangeMul`) e
 
 Facts about the merged code that contributors should know (not necessarily bugs):
 
-- `App._onGameOver` skips `profile.recordResult` for `mode: 'random'`, so random-map kills/gold only reach lifetime stats through
-  the tracker's run details; `recordResult` itself already handles `random` safely.
 - `App.startLevel` reads `profile.data.heroes.selected` / `spells.equipped` directly when `heroId`/`spells` are not passed (the UI
   always passes them); `profile.selectedHeroId()` / `equippedSpells()` validate unlocks.
-- No UI or audio listener consumes the `worldEvent` game event yet (banners come from fx `bossMessage`).
-- `stats.maxCombo` is never written by the sim (kill combos are a view effect in `deathFx.js`); `settings.showGrid` is unused;
-  the railgun's `pierceLine: true` stat is a data marker; `Projectile.pierce` is stored but not consumed by `bullet`.
+- Only GameAudio consumes the `worldEvent` game event (warn / start sounds); banners come from fx `bossMessage`.
+- `stats.maxCombo` is never written by the sim (kill combos are a view effect in `deathFx.js`); the railgun's `pierceLine: true`
+  stat is a data marker; `Projectile.pierce` is stored but not consumed by `bullet`.
 - Zones of kind `thorns` and `warning` only get the generic disc + rim.
-- `tools/towerbench.mjs` smoke-tests on `w1l1`, which now only offers Ballista and Cannon, so at `58708c1` its smoke part reports
-  `build failed` for the other 11 towers (55 failures) while the 17 mechanics checks pass (they use their own test level).
-- The AutoPlayer never moves the hero and plays poorly with `maxTowers`/bans, so bot results on such Heroic challenges understate
-  what a human can do.
+- The AutoPlayer only parks the hero (no micro), never sells or re-targets and plays poorly with bans, so bot results on such
+  Heroic challenges understate what a human can do.

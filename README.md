@@ -94,7 +94,7 @@ npm run preview    # serve the production build locally
 | Command | Purpose |
 |---|---|
 | `node tools/check.mjs` (`npm run check`) | validate all data and registries, smoke-run every level — prints `OK` |
-| `node tools/simulate.mjs <levelId\|w1..w5\|all\|endless> [--runs N --skill 0..1 --difficulty casual\|normal\|veteran --hero id\|auto\|none --spells a,b,c --verbose]` (`npm run sim`) | headless balance simulation with the auto-player bot |
+| `node tools/simulate.mjs <levelId\|w1..w5\|all\|endless\|daily\|random> [--runs N --skill 0..1 --difficulty casual\|normal\|veteran --heroic --hero progress\|auto\|none\|id --spells progress\|a,b,c --stars none\|low\|mid\|high\|r<x> --verbose]` (`npm run sim`) | headless balance simulation with the auto-player bot (all options in the file header; unknown options exit 1) |
 | `node tools/enemies-test.mjs` | enemy & ability test suite |
 | `node tools/towerbench.mjs [--smoke \| --dps [towerId]]` | tower smoke tests, mechanics checks and DPS-per-gold table |
 | `node tools/heroes-test.mjs` | hero & spell tests |
