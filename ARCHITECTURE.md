@@ -73,7 +73,7 @@ data/sim/registries. `view`, `ui` and `audio` read everything but are never impo
 | `src/data/` | `towers.js` (`TOWERS`, `TOWER_ORDER`), `enemies.js` (`ENEMIES`, `ENEMY_ORDER`), `worlds.js` (`WORLDS`), `daily.js` (`generateDaily`, `generateRandomLevel`, `todayKey`, `MUTATORS`), `levels/` (`index.js`, `world1..5.js`, `endless.js`, `campaignKit.js`, `mapTools.js`) |
 | `src/content/` | `index.js` (registration entry), `towers/` (`common shooter chain flame beam support economy rail vortex`), `enemies/` (`util defense support movement death bosses`), `heroes.js` (`HERO_ORDER`), `spells.js` (`SPELL_ORDER`), `heroKit.js`, `worldEvents/` (`eventCycle eventKit verdant dunes frost crystal void`) |
 | `src/meta/` | `Profile.js`, `upgrades.js`, `achievementDefs.js`, `achievements.js` (`AchievementTracker`) |
-| `src/view/` | `Renderer.js`, `shaderGuards.js` (`GLSL_SAFE_ATAN`, `GLSL_FINITE`), `GameView.js`, `EntityViews.js`, `Interaction.js`, `CameraController.js`, `materials.js`, `models/` (towers, enemies, heroes, projectiles + kits), `map/` (`MapView terrain water sky scenery landmarks decor envMaterial batch viewFilter`), `fx/` (`Fx Particles FloatingText fxkit effects statusFx deathFx towerFx enemyFx heroFx worldFx`) |
+| `src/view/` | `Renderer.js`, `shaderGuards.js` (`GLSL_SAFE_ATAN`, `GLSL_FINITE`: `finite4`, `sane4`, `HDR_CEIL`), `GameView.js`, `EntityViews.js`, `Interaction.js`, `CameraController.js`, `materials.js`, `models/` (towers, enemies, heroes, projectiles + kits), `map/` (`MapView terrain water sky scenery landmarks decor envMaterial batch viewFilter`), `fx/` (`Fx Particles FloatingText fxkit effects statusFx deathFx towerFx enemyFx heroFx worldFx`) |
 | `src/ui/` | `UI.js`, `dom.js`, `fatal.js` (start-up error screen), `format.js`, `glossary.js`, `portraits.js`, `unlocks.js`, `components/` (`modal toasts tooltip widgets gfxNotice`), `hud/` (`Hud TopBar BuildBar TowerPanel HeroSpells BossBar Announcer Result`), `screens/` (§10), `styles/` (`base menus meta hud .css`), `fonts/` (Cinzel, Inter woff2) |
 | `src/audio/` | `AudioEngine.js`, `GameAudio.js`, `dsp.js`, `instruments.js`, `sfx/` (`combat.js`, `game.js`, `index.js`), `music/` (`TrackPlayer theory parts tracks`) |
 
@@ -992,7 +992,7 @@ aberrate }` (forwards to the live renderer, FX layer), `QUALITY_ORDER`, `lowerQu
 triangle (edge pixels), so a 0..1 varying extrapolates to slightly below 0 or above 1.** This was the High-only black screen:
 `pow(1.0 - d, 1.8)` in the fx ribbon and `pow(1.0 - vUv.y, 1.6)` in the landmark light shafts produced NaN edge pixels, bloom
 smeared them over whole mips and the Grade pass turned the frame black. Clamp the base (`pow(max(x, 0.0), y)`), use
-`safeAtan(y, x)` and the guards in `src/view/shaderGuards.js` (`GLSL_SAFE_ATAN`, `GLSL_FINITE`), and divide by
+`safeAtan(y, x)` and the guards in `src/view/shaderGuards.js` (`GLSL_SAFE_ATAN`, `GLSL_FINITE`: `finite4`, `sane4`, `HDR_CEIL`), and divide by
 `max(length(v), eps)` instead of normalizing a possibly-zero vector.
 
 **NaN / Inf firewall** (`renderer.firewall`, on by default). A single non-finite HDR texel must not be able to spread:
@@ -1002,7 +1002,9 @@ smeared them over whole mips and the Grade pass turned the frame black. Clamp th
 - Grade sanitizes every sample it takes (the aberration taps included) and its output.
 `finite4(v)` tests the exponent bits (`floatBitsToUint(v) & 0x7f800000u == 0x7f800000u`) and selects 0 with a boolean `mix`, a
 pure select that compilers can't fold away the way they may fold `isnan()` or `x != x` under fast-math. A bad pixel becomes
-black instead of the whole frame. CPU side: `setBloom/setExposure/setGrade/flash/pulse/aberrate` ignore non-finite input,
+black instead of the whole frame. The bright-pass and output reads use `sane4(v)` = `finite4(v)` clamped to ±`HDR_CEIL` (256):
+the garbage next to a NaN is not always non-finite (SwiftShader's MSAA resolve turns NaN samples into finite ~3·10⁴ values that
+bloom smears into a white-out), and real scene values peak far lower (~5 on the menu, tens with fx; ACES is flat above ~16). CPU side: `setBloom/setExposure/setGrade/flash/pulse/aberrate` ignore non-finite input,
 `render()` repairs non-finite Grade uniforms (`_sanitizeGrade`), the flash/pulse/aberration decays treat NaN as 0, and `uTime`
 wraps every hour.
 
@@ -1267,7 +1269,7 @@ Facts about the merged code that contributors should know (not necessarily bugs)
   Heroic challenges understate what a human can do.
 - Graphics robustness: the self-check only runs with post-processing (medium / high); Low draws straight to the canvas and
   has nothing to fall back to. It catches a frame that is (almost) entirely black or non-finite, not partial corruption
-  (a single NaN-black object, wrong colours). The firewall turns NaN pixels black, so a shader that still produces NaN shows
+  (a single NaN-black object, wrong colours) and not a white-out (the firewall's `HDR_CEIL` clamp is what prevents one). The firewall turns NaN pixels black, so a shader that still produces NaN shows
   as black specks instead of a black screen. Headless Chromium uses SwiftShader, which returns `|x|^y` for a negative
   `pow` base; the Direct3D behaviour is only reproduced by the shader-source emulation in the verification scripts, so new
   shaders must follow the §12.1 rule by inspection. Context loss is tested with `WEBGL_lose_context`, not a real driver

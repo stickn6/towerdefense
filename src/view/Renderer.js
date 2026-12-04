@@ -149,7 +149,7 @@ const SAFE_HIGH_PASS_FS = /* glsl */ `
   varying vec2 vUv;
   ${GLSL_FINITE}
   void main() {
-    vec4 texel = finite4(texture2D(tDiffuse, vUv));
+    vec4 texel = sane4(texture2D(tDiffuse, vUv));
     float v = luminance(texel.xyz);
     vec4 outputColor = vec4(defaultColor.rgb, defaultOpacity);
     float alpha = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, v);
@@ -181,7 +181,7 @@ const SAFE_OUTPUT_FS = /* glsl */ `
     // the scene target has the output's size: fetch exactly this pixel's texel (what a filtered read at
     // the pixel centre returns), so a NaN neighbour cannot leak in through bilinear weights
     ivec2 size = textureSize(tDiffuse, 0);
-    vec4 c = finite4(texelFetch(tDiffuse, clamp(ivec2(vUv * vec2(size)), ivec2(0), size - ivec2(1)), 0));
+    vec4 c = sane4(texelFetch(tDiffuse, clamp(ivec2(vUv * vec2(size)), ivec2(0), size - ivec2(1)), 0));
     #ifdef LINEAR_TONE_MAPPING
       c.rgb = LinearToneMapping(c.rgb);
     #elif defined(REINHARD_TONE_MAPPING)
