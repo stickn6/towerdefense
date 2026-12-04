@@ -142,7 +142,7 @@ export class Hud {
         this.top.flashLives();
         // red edge flash: the post-process grade pulses on leaks (medium/high); 'low' has no post chain
         const st = this.app.settings;
-        if (st.quality === 'low' && st.screenFlash !== false)
+        if (!this.app.renderer.composer && st.screenFlash !== false)
           this.vignette.animate?.([{ opacity: 0 }, { opacity: Math.min(1, 0.45 + -delta * 0.08), offset: 0.15 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' });
       }
     });

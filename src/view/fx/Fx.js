@@ -40,8 +40,10 @@ export const FxModules = [];
 const DENSITY = { low: 0.45, medium: 0.75, high: 1 };
 
 export class Fx {
-  constructor({ game, scene, camera, views, map, cameraController, layer, settings }) {
+  constructor({ game, scene, camera, views, map, cameraController, layer, settings, onError }) {
     this.game = game;
+    // (where, err): the app's rate-limited reporter (a broken module would otherwise log every frame)
+    this.onError = onError || ((where, err) => console.error(`[${where}]`, err));
     this.scene = scene;
     this.camera = camera;
     this.views = views;
@@ -84,7 +86,7 @@ export class Fx {
     try {
       fn(this, p);
     } catch (err) {
-      console.error('[Fx] handler error', err);
+      this.onError('fx.handler', err);
     }
   }
 
@@ -196,7 +198,7 @@ export class Fx {
       try {
         m.update(this, fdt);
       } catch (err) {
-        console.error(`[Fx] module ${m.name} update error`, err);
+        this.onError('fx.' + m.name, err);
       }
     }
     const list = this.transients;
@@ -208,7 +210,7 @@ export class Fx {
         try {
           tr.update(tr.obj, t, fdt);
         } catch (err) {
-          console.error('[Fx] transient error', err);
+          this.onError('fx.transient', err);
           tr.age = tr.life;
         }
       }
@@ -227,7 +229,7 @@ export class Fx {
       try {
         tr.onEnd(tr.obj);
       } catch (err) {
-        console.error('[Fx] transient end error', err);
+        this.onError('fx.transient', err);
       }
     }
     const o = tr.obj;

@@ -12,10 +12,13 @@ import { warmUpShaders } from './warmup.js';
  * Everything 3D for one running level. Created by App.startLevel(), disposed on exit.
  *   view.update(realDt, time)    — per animation frame (after the sim stepped)
  * Exposes: scene, camera, map, views, fx, interaction, cameraController, weather
+ * opts.onError(where, err): reporter for a sub-step that throws (each one is isolated, so one broken
+ * subsystem cannot stop the others or the frame); defaults to console.error.
  */
 export class GameView {
-  constructor({ game, renderer, appBus, fxLayer, settings }) {
+  constructor({ game, renderer, appBus, fxLayer, settings, onError }) {
     this.game = game;
+    this.onError = onError || ((where, err) => console.error(`[GameView] ${where}`, err));
     this.renderer = renderer;
     this.world = WORLDS[game.level.world] || WORLDS[0];
     const th = this.world.theme;
@@ -52,7 +55,7 @@ export class GameView {
     const portraitYaw = p0 && p0.end.x < p0.start.x ? -Math.PI / 2 : Math.PI / 2;
     this.cameraController = new CameraController(camera, renderer.canvas, { minX: -1, maxX: w + 1, minZ: -1, maxZ: h + 1 }, { portraitYaw });
     this.views = new EntityViews(game, scene, camera);
-    this.fx = new Fx({ game, scene, camera, views: this.views, map: this.map, cameraController: this.cameraController, layer: fxLayer, settings });
+    this.fx = new Fx({ game, scene, camera, views: this.views, map: this.map, cameraController: this.cameraController, layer: fxLayer, settings, onError: this.onError });
     this.interaction = new Interaction({
       game,
       scene,
@@ -80,11 +83,31 @@ export class GameView {
   update(dt, realDt = dt) {
     this.time += dt;
     const t = this.time;
-    this.cameraController.update(realDt);
-    this.map.update(dt, t);
-    this.views.update(dt, t);
-    this.interaction.update(realDt, t);
-    this.fx.update(dt, this.renderer.width, this.renderer.height);
+    try {
+      this.cameraController.update(realDt);
+    } catch (err) {
+      this.onError('camera', err);
+    }
+    try {
+      this.map.update(dt, t);
+    } catch (err) {
+      this.onError('map', err);
+    }
+    try {
+      this.views.update(dt, t);
+    } catch (err) {
+      this.onError('entities', err);
+    }
+    try {
+      this.interaction.update(realDt, t);
+    } catch (err) {
+      this.onError('interaction', err);
+    }
+    try {
+      this.fx.update(dt, this.renderer.width, this.renderer.height);
+    } catch (err) {
+      this.onError('fx', err);
+    }
   }
 
   /** project a world point to screen pixels (for DOM anchoring); returns null when behind camera */

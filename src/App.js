@@ -5,7 +5,8 @@ import { Game } from './sim/Game.js';
 import { SIM_DT, MAX_STEPS_PER_FRAME } from './sim/constants.js';
 import { AutoPlayer } from './sim/bot.js';
 import { getLevel, levelsOfWorld } from './data/levels/index.js';
-import { Renderer } from './view/Renderer.js';
+import { Renderer, lowerQuality, QUALITY_ORDER } from './view/Renderer.js';
+import { Diagnostics } from './core/diagnostics.js';
 import { GameView } from './view/GameView.js';
 import { Profile } from './meta/Profile.js';
 import { AudioEngine } from './audio/AudioEngine.js';
@@ -15,6 +16,21 @@ import { UI } from './ui/UI.js';
 /** the menu backdrop follows the player's settings, minus in-battle feedback */
 const BACKDROP_FX = { damageNumbers: false, floatingGold: false, screenShake: false };
 const backdropSettings = (settings) => ({ ...settings, ...BACKDROP_FX });
+const QUALITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
+/** repeated graphics-device resets step quality down: this many losses within the window */
+const LOSS_STEP = { count: 2, windowMs: 3 * 60 * 1000 };
+/** if a lost context is not back after this long, offer a reload */
+const LOSS_STUCK_MS = 5000;
+
+/** ?quality=low|medium|high: applies for this session without touching the saved setting */
+function qualityFromUrl() {
+  try {
+    const q = new URLSearchParams(window.location.search).get('quality');
+    return QUALITY_ORDER.includes(q) ? q : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Application shell: owns the renderer, the profile, audio, UI and the current level.
@@ -23,7 +39,14 @@ const backdropSettings = (settings) => ({ ...settings, ...BACKDROP_FX });
  *   'levelStarted'   { game, view, opts }      'levelExited' { game }
  *   'pauseChanged'   { paused }                'speedChanged' { speed }
  *   'settingsChanged'{ key, value }            'screen' { name, params }
+ *   'gfxContext'     { state: 'lost'|'stuck'|'restored' }   (graphics device reset notice)
+ *   'qualityChanged' { requested, quality, reason }         (effective renderer quality changed)
  *   + Interaction events: 'selectionChanged', 'modeChanged', 'hoverChanged', 'toast'
+ *
+ * Robustness: every per-frame stage (sim, view, UI, render) is isolated, so a throwing subsystem never
+ * stops the frame from being drawn; errors go through `app.diag` (rate-limited console, ring buffer for
+ * Settings > Graphics info, one toast for a persistent per-frame error). Renderer events drive the
+ * context-loss notice, the self-check / repeated-loss quality step-down and capability caps.
  */
 export class App {
   constructor(root) {
@@ -32,8 +55,15 @@ export class App {
     this.fxLayer = root.querySelector('#fx-layer');
     this.uiRoot = root.querySelector('#ui');
     this.bus = new EventBus();
+    this.diag = new Diagnostics();
+    this._notices = []; // toasts raised before the UI exists
+    this._lossTimes = [];
     this.profile = Profile.load();
-    this.renderer = new Renderer(this.canvas, { quality: this.profile.settings.quality });
+    this.qualityOverride = qualityFromUrl();
+    this.renderer = new Renderer(this.canvas, {
+      quality: this.qualityOverride || this.profile.settings.quality,
+      onEvent: (type, detail) => this._onRendererEvent(type, detail),
+    });
     this.audio = new AudioEngine(this);
     this.achievements = new AchievementTracker(this);
     this.game = null;
@@ -43,7 +73,9 @@ export class App {
     this.paused = false;
     this.acc = 0;
     this.backdrop = null;
+    this._onViewError = (where, err) => this._frameError('view.' + where, err);
     this.ui = new UI(this);
+    for (const n of this._notices.splice(0)) this.ui.toast(n.text, n.kind, n.ms);
     this.last = performance.now();
     this.frame = 0;
     this.fps = 60;
@@ -52,6 +84,9 @@ export class App {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.game && this.game.state === 'playing' && !this.paused) this.setPaused(true);
     });
+    // uncaught errors are already printed by the browser: only record them for Graphics info
+    window.addEventListener('error', (e) => this.diag.error('window', e.error || e.message, { silent: true }));
+    window.addEventListener('unhandledrejection', (e) => this.diag.error('promise', e.reason, { silent: true }));
   }
 
   get settings() {
@@ -60,10 +95,85 @@ export class App {
 
   setSetting(key, value) {
     this.profile.setSetting(key, value);
-    if (key === 'quality') this.renderer.setQuality(value);
-    if (this.view?.fx) this.view.fx.settings = this.settings;
-    if (this.backdrop?.view?.fx) this.backdrop.view.fx.settings = backdropSettings(this.settings);
+    if (key === 'quality') {
+      // an explicit choice replaces the session's ?quality= override
+      this.qualityOverride = null;
+      this.renderer.setQuality(value);
+    }
+    this._syncViewSettings();
     this.bus.emit('settingsChanged', { key, value });
+    if (key === 'quality') this.bus.emit('qualityChanged', { requested: this.renderer.requestedQuality, quality: this.renderer.quality, reason: 'setting' });
+  }
+
+  /** settings as the views see them: `quality` is the quality the renderer actually runs (override, caps) */
+  viewSettings() {
+    return { ...this.settings, quality: this.renderer.quality };
+  }
+
+  _syncViewSettings() {
+    if (this.view?.fx) this.view.fx.settings = this.viewSettings();
+    if (this.backdrop?.view?.fx) this.backdrop.view.fx.settings = backdropSettings(this.viewSettings());
+  }
+
+  // ---------------------------------------------------------------- robustness
+  /** toast now, or as soon as the UI exists */
+  notify(text, kind = 'info', ms = 2200) {
+    if (this.ui) this.ui.toast(text, kind, ms);
+    else this._notices.push({ text, kind, ms });
+  }
+
+  /** a stage of the frame threw: rate-limited log + ring buffer; a per-frame failure surfaces once */
+  _frameError(where, err) {
+    const r = this.diag.error(where, err);
+    if (r.persistent) this.notify(`Part of the game (${where}) keeps failing. It keeps running; details are in Settings › Graphics info.`, 'warn', 6000);
+  }
+
+  /** step the saved graphics quality down one level (never below Low); returns the new quality or null */
+  _stepQualityDown(reason, text) {
+    const from = this.renderer.quality;
+    const to = lowerQuality(from);
+    if (!to) return null;
+    this.setSetting('quality', to);
+    this.diag.event('stepDown', { from, to, reason });
+    this.notify(text.replace('{q}', QUALITY_LABEL[to]), 'warn', 7000);
+    return to;
+  }
+
+  _onRendererEvent(type, detail) {
+    this.diag.event(type, detail);
+    if (type === 'qualityCapped') {
+      const why = detail.reason === 'no-float-color-buffer' ? "this device can't render the bloom and HDR effects" : "the graphics driver couldn't set up the effects";
+      this.notify(`Graphics quality limited to ${QUALITY_LABEL[detail.quality]}: ${why}.`, 'warn', 6000);
+      this._syncViewSettings();
+      this.bus.emit('qualityChanged', { requested: this.renderer.requestedQuality, quality: this.renderer.quality, reason: detail.reason });
+    } else if (type === 'selfCheckFailed') {
+      this._stepQualityDown('self-check: ' + detail.reasons.join(', '), "Graphics quality lowered to {q} because the picture wasn't rendering correctly. You can change it in Settings.");
+    } else if (type === 'contextLost') {
+      const now = performance.now();
+      this._lossTimes = this._lossTimes.filter((t) => now - t < LOSS_STEP.windowMs);
+      this._lossTimes.push(now);
+      // freeze the battle while nothing can be drawn (resumed on restore if we paused it)
+      if (this.game && this.game.state === 'playing' && !this.paused) {
+        this._pausedForGfx = true;
+        this.setPaused(true);
+      }
+      clearTimeout(this._lossTimer);
+      this._lossTimer = setTimeout(() => {
+        if (this.renderer.contextLost) this.bus.emit('gfxContext', { state: 'stuck' });
+      }, LOSS_STUCK_MS);
+      this.bus.emit('gfxContext', { state: 'lost' });
+    } else if (type === 'contextRestored') {
+      clearTimeout(this._lossTimer);
+      if (this._lossTimes.length >= LOSS_STEP.count) {
+        this._lossTimes = [];
+        this._stepQualityDown('repeated context loss', 'Graphics quality lowered to {q} after repeated graphics device resets. You can change it in Settings.');
+      }
+      if (this._pausedForGfx) {
+        this._pausedForGfx = false;
+        if (this.game && this.game.state === 'playing' && this.paused) this.setPaused(false);
+      }
+      this.bus.emit('gfxContext', { state: 'restored' });
+    }
   }
 
   // ---------------------------------------------------------------- level lifecycle
@@ -82,7 +192,7 @@ export class App {
     const game = new Game({ level, mods, heroId, spells, mode, seed: opts.seed ?? hashString(level.id + ':' + Date.now()) });
     this.game = game;
     this.levelOpts = { ...opts, levelId: level.id, mode };
-    this.view = new GameView({ game, renderer: this.renderer, appBus: this.bus, fxLayer: this.fxLayer, settings: this.settings });
+    this.view = new GameView({ game, renderer: this.renderer, appBus: this.bus, fxLayer: this.fxLayer, settings: this.viewSettings(), onError: this._onViewError });
     this.speed = 1;
     this.paused = false;
     this.acc = 0;
@@ -149,7 +259,7 @@ export class App {
     mods.startGold += 600;
     mods.lives += 1000;
     const game = new Game({ level, mods, heroId: null, spells: [], mode: 'campaign', seed: 7 });
-    const view = new GameView({ game, renderer: this.renderer, appBus: new EventBus(), fxLayer: this.fxLayer, settings: backdropSettings(this.settings) });
+    const view = new GameView({ game, renderer: this.renderer, appBus: new EventBus(), fxLayer: this.fxLayer, settings: backdropSettings(this.viewSettings()), onError: this._onViewError });
     view.interaction.enabled = false;
     view.cameraController.enabled = false;
     view.cameraController.goalDistance *= 0.8;
@@ -166,16 +276,19 @@ export class App {
   }
 
   // ---------------------------------------------------------------- main loop
+  /**
+   * One frame. Each stage is isolated: whatever throws (sim, view, UI), the frame is still rendered, so
+   * the picture never freezes on an update bug (a resize would then also leave the canvas black).
+   */
   loop(now) {
     requestAnimationFrame(this._loop);
     const realDt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.frame++;
     if (realDt > 0) this.fps = this.fps * 0.95 + (1 / realDt) * 0.05;
-    try {
-      if (this.game && this.view) {
-        let simDt = 0;
-        if (!this.paused) {
+    if (this.game && this.view) {
+      if (!this.paused) {
+        try {
           this.acc += realDt * this.speed;
           let steps = 0;
           while (this.acc >= SIM_DT && steps < MAX_STEPS_PER_FRAME) {
@@ -184,11 +297,19 @@ export class App {
             steps++;
           }
           if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
-          simDt = steps * SIM_DT;
+        } catch (err) {
+          this.acc = 0;
+          this._frameError('sim', err);
         }
+      }
+      try {
         this.view.update(this.paused ? 0 : realDt * this.speed, realDt);
-      } else if (this.backdrop) {
-        const b = this.backdrop;
+      } catch (err) {
+        this._frameError('view', err);
+      }
+    } else if (this.backdrop) {
+      const b = this.backdrop;
+      try {
         b.acc += realDt;
         let steps = 0;
         while (b.acc >= SIM_DT && steps < 4) {
@@ -198,14 +319,27 @@ export class App {
           steps++;
         }
         if (steps >= 4) b.acc = 0;
+      } catch (err) {
+        b.acc = 0;
+        this._frameError('backdrop', err);
+      }
+      try {
         b.view.cameraController.goalYaw += realDt * 0.04;
         b.view.update(realDt, realDt);
         if (b.game.state === 'won' || b.game.state === 'lost') this.startBackdrop(b.game.level.id);
+      } catch (err) {
+        this._frameError('backdrop.view', err);
       }
+    }
+    try {
       this.ui.update(realDt);
+    } catch (err) {
+      this._frameError('ui', err);
+    }
+    try {
       this.renderer.render();
     } catch (err) {
-      console.error('[App] frame error', err);
+      this._frameError('render', err);
     }
   }
 }
