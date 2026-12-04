@@ -7,14 +7,15 @@ import { openGraphicsInfo } from './graphicsInfo.js';
 
 const QUALITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
 
-/** hint under the Quality row: what actually runs when a ?quality= link or the device limits it */
+/** hint under the Quality row: what actually runs when a ?quality= link or the device limits it (or both) */
 function qualityHint(app) {
   const r = app.renderer;
-  if (app.qualityOverride) return `Using ${QUALITY_LABEL[app.qualityOverride]} for this visit only (from the link). Choose a quality to save it.`;
-  if (r.quality !== r.requestedQuality)
-    return r.capReason === 'no-float-color-buffer'
-      ? `This device can't run the glow effects, so ${QUALITY_LABEL[r.quality]} is used.`
-      : `The graphics driver couldn't set up the effects, so ${QUALITY_LABEL[r.quality]} is used.`;
+  const link = app.qualityOverride ? `From the link: ${QUALITY_LABEL[app.qualityOverride]}, for this visit only. ` : '';
+  if (r.quality !== r.requestedQuality) {
+    const why = r.capReason === 'no-float-color-buffer' ? "This device can't run the glow effects" : "The graphics driver couldn't set up the effects";
+    return `${link}${why}, so ${QUALITY_LABEL[r.quality]} is used.`;
+  }
+  if (link) return `${link}Choose a quality to save it.`;
   return 'Shadows, bloom glow and resolution';
 }
 

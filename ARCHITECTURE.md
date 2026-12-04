@@ -1241,8 +1241,9 @@ saves the choice and removes the parameter from the address bar, so a reload kee
 e.g. no float colour buffers → Low) or a failed framebuffer check. Views and FX density follow the effective quality
 (`app.viewSettings()`). The self-check and repeated context losses lower the *saved* setting (one step, with a toast), so the next
 launch starts where it works; during a `?quality=` session they lower only the session (and rewrite the parameter), never the
-saved setting. Settings shows the reason under the Quality buttons, and the buttons and hint follow every `qualityChanged`
-(automatic step-downs and caps included).
+saved setting. Settings shows the reason under the Quality buttons (both when a `?quality=` link asks for more than the device
+can run: "From the link: High, for this visit only. This device can't run the glow effects, so Low is used."), and the buttons
+and hint follow every `qualityChanged` (automatic step-downs and caps included).
 
 **Graphics info** (Settings > Graphics info, `src/ui/screens/graphicsInfo.js`): GPU vendor/renderer, WebGL version, requested /
 effective quality and cap reason, pixel ratio, canvas and drawing-buffer size, MSAA samples, float-buffer support, firewall,
