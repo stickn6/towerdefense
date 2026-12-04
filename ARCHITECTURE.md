@@ -68,13 +68,13 @@ data/sim/registries. `view`, `ui` and `audio` read everything but are never impo
 
 | Folder | Files (main exports) |
 |---|---|
-| `src/core/` | `EventBus.js` (`EventBus`: `on/once/off/emit/clear`, `'*'` wildcard), `rng.js` (`RNG`, `hashString`), `util.js` (`clamp lerp smoothstep dist dist2 angleDiff turnToward formatNumber formatTime uid deepClone`) |
+| `src/core/` | `EventBus.js` (`EventBus`: `on/once/off/emit/clear`, `'*'` wildcard), `rng.js` (`RNG`, `hashString`), `util.js` (`clamp lerp smoothstep dist dist2 angleDiff turnToward formatNumber formatTime uid deepClone`), `diagnostics.js` (`Diagnostics`, rate-limited error log + event ring buffer) |
 | `src/sim/` | `Game.js`, `Enemy.js`, `Tower.js` (`Tower`, `freshBuffs`, `modFor`), `Projectile.js` (`Projectile`, `targetPoint`, core projectile types), `Hero.js`, `SpellBook.js`, `waves.js` (`WaveManager`, `parseGroup`, `normalizeWave`, `summarizeWave`), `waveGen.js` (procedural waves), `Grid.js` (`Grid`, `buildGrid`), `Path.js`, `statuses.js` (core statuses, `DEBUFFS`), `towerHelpers.js` (core `projectile` behaviour + helpers), `mods.js`, `registry.js`, `constants.js`, `bot.js` (`AutoPlayer`) |
 | `src/data/` | `towers.js` (`TOWERS`, `TOWER_ORDER`), `enemies.js` (`ENEMIES`, `ENEMY_ORDER`), `worlds.js` (`WORLDS`), `daily.js` (`generateDaily`, `generateRandomLevel`, `todayKey`, `MUTATORS`), `levels/` (`index.js`, `world1..5.js`, `endless.js`, `campaignKit.js`, `mapTools.js`) |
 | `src/content/` | `index.js` (registration entry), `towers/` (`common shooter chain flame beam support economy rail vortex`), `enemies/` (`util defense support movement death bosses`), `heroes.js` (`HERO_ORDER`), `spells.js` (`SPELL_ORDER`), `heroKit.js`, `worldEvents/` (`eventCycle eventKit verdant dunes frost crystal void`) |
 | `src/meta/` | `Profile.js`, `upgrades.js`, `achievementDefs.js`, `achievements.js` (`AchievementTracker`) |
-| `src/view/` | `Renderer.js`, `GameView.js`, `EntityViews.js`, `Interaction.js`, `CameraController.js`, `materials.js`, `models/` (towers, enemies, heroes, projectiles + kits), `map/` (`MapView terrain water sky scenery landmarks decor envMaterial batch viewFilter`), `fx/` (`Fx Particles FloatingText fxkit effects statusFx deathFx towerFx enemyFx heroFx worldFx`) |
-| `src/ui/` | `UI.js`, `dom.js`, `format.js`, `glossary.js`, `portraits.js`, `unlocks.js`, `components/` (`modal toasts tooltip widgets`), `hud/` (`Hud TopBar BuildBar TowerPanel HeroSpells BossBar Announcer Result`), `screens/` (§10), `styles/` (`base menus meta hud .css`), `fonts/` (Cinzel, Inter woff2) |
+| `src/view/` | `Renderer.js`, `shaderGuards.js` (`GLSL_SAFE_ATAN`, `GLSL_FINITE`), `GameView.js`, `EntityViews.js`, `Interaction.js`, `CameraController.js`, `materials.js`, `models/` (towers, enemies, heroes, projectiles + kits), `map/` (`MapView terrain water sky scenery landmarks decor envMaterial batch viewFilter`), `fx/` (`Fx Particles FloatingText fxkit effects statusFx deathFx towerFx enemyFx heroFx worldFx`) |
+| `src/ui/` | `UI.js`, `dom.js`, `fatal.js` (start-up error screen), `format.js`, `glossary.js`, `portraits.js`, `unlocks.js`, `components/` (`modal toasts tooltip widgets gfxNotice`), `hud/` (`Hud TopBar BuildBar TowerPanel HeroSpells BossBar Announcer Result`), `screens/` (§10), `styles/` (`base menus meta hud .css`), `fonts/` (Cinzel, Inter woff2) |
 | `src/audio/` | `AudioEngine.js`, `GameAudio.js`, `dsp.js`, `instruments.js`, `sfx/` (`combat.js`, `game.js`, `index.js`), `music/` (`TrackPlayer theory parts tracks`) |
 
 ### Boot & registration
@@ -830,14 +830,31 @@ app.restartLevel()  app.exitLevel()  app.setSpeed(1|2|3)  app.setPaused(bool)  a
 app.setSetting(key, value)  app.startBackdrop(levelId?)  app.stopBackdrop()
 app.game  app.view  app.profile  app.audio  app.ui  app.achievements  app.bus  app.renderer  app.levelOpts  app.lastResult
 app.speed  app.paused  app.settings  app.backdrop  app.fps
+app.viewSettings()       // settings as the views see them: quality = the quality the renderer actually runs
+app.notify(text, kind?, ms?)   // toast now, or once the UI exists (start-up notices)
+app.diag                 // Diagnostics (src/core/diagnostics.js): recent errors + graphics events
+app.qualityOverride      // ?quality=low|medium|high for this session (null when absent); cleared by an explicit choice
 ```
+
+**Frame resilience.** The loop runs sim, view, backdrop, UI and render in separate `try` blocks (GameView also guards each of
+camera / map / entities / interaction / fx, and Fx each handler): a throwing stage is logged through `app.diag.error()` (first
+occurrence, then at most once per 10 s with a repeat count) and the other stages keep running. A stage that throws ~every frame
+surfaces once as a toast pointing to Settings > Graphics info. Uncaught `error` / `unhandledrejection` are recorded silently.
+`src/main.js` catches a failing `new App()` (e.g. `GraphicsUnavailableError`) and shows `src/ui/fatal.js` (WebGL 2 tips, Reload)
+instead of a black page.
+
+**Graphics events** (from `Renderer` `onEvent`, all recorded in `app.diag.events`): `qualityCapped` → toast, views follow the
+effective quality · `selfCheckFailed` → `setSetting('quality', one lower)` (persisted) + toast · `contextLost` → pause the battle
+(if playing), `gfxContext { state: 'lost' }` (top notice), `{ state: 'stuck' }` after 5 s without a restore (Reload / Reload on
+Low) · `contextRestored` → resume, `gfxContext { state: 'restored' }`; the second loss within 3 minutes also steps quality down.
 
 The menu backdrop is an attract-mode Game played by the AutoPlayer (casual, +600 gold, +1000 lives, no hero) with
 `interaction.enabled = false` and `cameraController.enabled = false` (so `fx.quiet` is true).
 
 **App bus events** (`app.bus`): `levelStarted { game, view, opts }` · `levelExited { game }` · `gameResult { result, progress, ctx, game }`
 (ctx = `{ heroic, difficulty, mode, dailyKey }`) · `pauseChanged { paused }` · `speedChanged { speed }` · `settingsChanged { key, value }` ·
-`screen { name, params }` (UI) · `achievement { def }` (tracker) · Interaction: `selectionChanged { selected }`,
+`screen { name, params }` (UI) · `achievement { def }` (tracker) · `gfxContext { state: 'lost'|'stuck'|'restored' }` ·
+`qualityChanged { requested, quality, reason }` (effective renderer quality changed) · Interaction: `selectionChanged { selected }`,
 `modeChanged { mode, buildType, spellSlot }`, `hoverChanged { tx, tz, x, z, inside }`, `toast { text, kind }`.
 
 ### UI (`src/ui/UI.js`, `app.ui`)
@@ -859,7 +876,7 @@ ui.closeModals()   ui.update(dt)   ui.hud   ui.modals   ui.layers { screen, hud,
 | `codex` | `{ tab: 'towers'\|'enemies'\|'glossary', id }` | screens/codex.js |
 | `achievements` | — | screens/achievements.js |
 | `records` | — | screens/records.js |
-| `settings` | — | screens/settings.js (`settingsPanel(ui, { inGame })` is reused by the pause menu) |
+| `settings` | — | screens/settings.js (`settingsPanel(ui, { inGame })` is reused by the pause menu; Graphics info modal from `screens/graphicsInfo.js`) |
 | `credits` | — | screens/credits.js |
 
 Screens are `(ui, params) => { el, destroy?, onKey?(e) -> handled, update?(dt), onBack?() }` registered in `screens/index.js` (`SCREENS`).
@@ -954,12 +971,63 @@ A world picks its track with `theme.music`.
 
 ### 12.1 Renderer (`src/view/Renderer.js`)
 
-One `WebGLRenderer` (ACES tone mapping, sRGB, PCF shadows) + post chain: RenderPass (HDR) → UnrealBloom → OutputPass → Grade
-(contrast, saturation, split-tone, vignette, screen flash, damage pulse, aberration, dither) → FXAA (medium).
-API: `setQuality(q) setScene(scene, camera) setBloom(strength, threshold, radius)` (threshold + `bloomBias` 0.17; kept across quality
+One `WebGLRenderer` (ACES tone mapping, sRGB, PCF shadows) + post chain (medium / high): RenderPass (HDR, RGBA16F, 4× MSAA on
+high) → UnrealBloom → HealthProbePass (check frames only) → SafeOutputPass (tone mapping + sRGB) → Grade (contrast, saturation,
+split-tone, vignette, screen flash, damage pulse, aberration, dither) → FXAA (medium). Low renders straight to the canvas.
+`render()` pins the ping-pong order every frame (the scene always lands in `renderTarget2`, the MSAA + depth target).
+
+API: `new Renderer(canvas, { quality, onEvent })` (throws `GraphicsUnavailableError` when no WebGL 2 context can be created)
+`setQuality(q) setScene(scene, camera) setBloom(strength, threshold, radius)` (threshold + `bloomBias` 0.17; kept across quality
 changes) `setExposure(v) setGrade({ contrast, saturation, vignette, shadowTint, highTint }) flash(color, amount) pulse(color, amount)
-aberrate(amount) resize() render() dispose()`, fields `renderer canvas width height quality`. Export `ScreenFx { flash, pulse, aberrate }`
-forwards to the live renderer (FX layer).
+aberrate(amount) resize() render() graphicsInfo() setFirewall(on) dispose()`, fields `renderer canvas width height quality`
+(effective) `requestedQuality qualityCap capReason caps firewall contextLost stats selfCheck`. Exports `ScreenFx { flash, pulse,
+aberrate }` (forwards to the live renderer, FX layer), `QUALITY_ORDER`, `lowerQuality(q)`, `GraphicsUnavailableError`.
+`onEvent(type, detail)` types: `qualityCapped { quality, reason }` · `selfCheckFailed { quality, reasons, hdr, ldr }` ·
+`contextLost { count }` · `contextRestored { count }` (App reacts, §10).
+
+**Shader rule: never `pow`, `log`, `sqrt`, `inversesqrt` or `normalize` a value that can go negative or zero, and never
+`atan(0, 0)`.** GLSL leaves these undefined, and drivers disagree: SwiftShader and most GL drivers return `|x|^y` for
+`pow(-x, y)`, while ANGLE on Direct3D (fxc, the default on Windows) compiles `pow` as `exp2(log2(x) * y)` and returns NaN.
+"Can't go negative" is not enough for a varying: **MSAA evaluates varyings at the pixel centre even when it lies outside the
+triangle (edge pixels), so a 0..1 varying extrapolates to slightly below 0 or above 1.** This was the High-only black screen:
+`pow(1.0 - d, 1.8)` in the fx ribbon and `pow(1.0 - vUv.y, 1.6)` in the landmark light shafts produced NaN edge pixels, bloom
+smeared them over whole mips and the Grade pass turned the frame black. Clamp the base (`pow(max(x, 0.0), y)`), use
+`safeAtan(y, x)` and the guards in `src/view/shaderGuards.js` (`GLSL_SAFE_ATAN`, `GLSL_FINITE`), and divide by
+`max(length(v), eps)` instead of normalizing a possibly-zero vector.
+
+**NaN / Inf firewall** (`renderer.firewall`, on by default). A single non-finite HDR texel must not be able to spread:
+- the bloom bright-pass (`SAFE_HIGH_PASS_FS`, replaces UnrealBloom's `materialHighPassFilter` shader) reads through `finite4()`;
+- `SafeOutputPass` (GLSL 3 `RawShaderMaterial`) reads the scene with `texelFetch` (one texel per pixel, so filtering can't blend a
+  NaN neighbour in) through `finite4()` before tone mapping;
+- Grade sanitizes every sample it takes (the aberration taps included) and its output.
+`finite4(v)` tests the exponent bits (`floatBitsToUint(v) & 0x7f800000u == 0x7f800000u`) and selects 0 with a boolean `mix`, a
+pure select that compilers can't fold away the way they may fold `isnan()` or `x != x` under fast-math. A bad pixel becomes
+black instead of the whole frame. CPU side: `setBloom/setExposure/setGrade/flash/pulse/aberrate` ignore non-finite input,
+`render()` repairs non-finite Grade uniforms (`_sanitizeGrade`), the flash/pulse/aberration decays treat NaN as 0, and `uTime`
+wraps every hour.
+
+**Self-check** (`renderer.selfCheck`, post chain only). Every 1.5 s (after a 2.5 s grace period following a scene, quality or
+context change) `HealthProbePass` summarises the HDR scene target and a second probe the tone-mapped `renderTarget1` into 16×9
+RGBA8 targets (16 `texelFetch` taps per cell: non-finite share, dark share, mean luminance) that are read back with
+`readRenderTargetPixelsAsync` (no pipeline stall). A check fails when ≥ 2 % of the HDR taps are non-finite or ≥ 97 % of the scene or
+output taps are black/non-finite (dark: HDR luminance × exposure < 0.004, output < 0.012 ≈ 3/255). Three failed checks in a row
+emit `selfCheckFailed`; App steps quality down one level (persisted) with a toast. Legitimately dark content (World 4 darkness
+events, night skies) stays far from the 97 % bar. Results are in `selfCheck.last` and Settings > Graphics info.
+
+**Capabilities** (`renderer.caps`, `_detectCaps`): vendor/renderer (unmasked when allowed), `MAX_SAMPLES`, `EXT_color_buffer_float`
+/ `_half_float`, the sample counts the driver supports for RGBA16F. No float colour buffer caps quality at Low (`qualityCapped`,
+reason `no-float-color-buffer`); MSAA uses the largest supported count ≤ 4 (0 when none). After building the post chain,
+`_verifyTargets()` initialises the scene, post and bloom targets and checks `checkFramebufferStatus`; an incomplete framebuffer caps
+quality one level lower (reason `framebuffer-incomplete`) and rebuilds. `setQuality(q)` stores `requestedQuality` and runs
+`min(q, qualityCap)`.
+
+**Context loss.** `webglcontextlost` sets `contextLost` (render() skips) and emits `contextLost`; `webglcontextrestored`
+re-detects caps, rebuilds the post chain, refreshes shadows, re-links the scene's programs (`renderer.compile`) and emits
+`contextRestored`. three re-creates GPU resources lazily from the CPU-side objects. The hero portrait renderer (`src/ui/portraits.js`)
+has its own canvas and context and never touches the main one.
+
+**Pixel ratio.** `min(devicePixelRatio, quality dpr cap)`, re-read on every `resize()` and on a `matchMedia('(resolution: …dppx)')`
+change (moving the window to another monitor or zooming the browser fires no resize on some platforms).
 
 ### 12.2 GameView (`src/view/GameView.js`)
 
@@ -1118,6 +1186,18 @@ renderer and `view.fx.settings`):
 | `medium` | half-res bloom, grade, FXAA, shadow map every 2nd frame, DPR ≤ 1.25 | density 0.75, weather 0.7, no FX lights |
 | `high` | full bloom, grade, 4× MSAA target, shadows, DPR ≤ 1.5 | density 1, weather 1, 2 pooled point lights |
 
+**Requested vs effective quality.** The saved setting is what the player asked for; `renderer.quality` is what runs and can be
+lower: a session override (`?quality=low|medium|high` in the URL, `app.qualityOverride`, never saved; picking a quality in Settings
+replaces it), a capability cap (`renderer.qualityCap`, e.g. no float colour buffers → Low) or a failed framebuffer check. Views and FX
+density follow the effective quality (`app.viewSettings()`). The self-check and repeated context losses lower the *saved* setting
+(one step, with a toast), so the next launch starts where it works. Settings shows the reason under the Quality buttons.
+
+**Graphics info** (Settings > Graphics info, `src/ui/screens/graphicsInfo.js`): GPU vendor/renderer, WebGL version, requested /
+effective quality and cap reason, pixel ratio, canvas and drawing-buffer size, MSAA samples, float-buffer support, firewall,
+context-loss / self-check counters with the last check, and the recent `app.diag` errors and events. "Copy" uses the
+Clipboard API, then `execCommand('copy')`, then selects the text in a textarea for manual copying (`graphicsReport(app)` builds
+the plain-text report).
+
 ---
 
 ## 14. Tools
@@ -1185,3 +1265,10 @@ Facts about the merged code that contributors should know (not necessarily bugs)
 - Zones of kind `thorns` and `warning` only get the generic disc + rim.
 - The AutoPlayer only parks the hero (no micro), never sells or re-targets and plays poorly with bans, so bot results on such
   Heroic challenges understate what a human can do.
+- Graphics robustness: the self-check only runs with post-processing (medium / high); Low draws straight to the canvas and
+  has nothing to fall back to. It catches a frame that is (almost) entirely black or non-finite, not partial corruption
+  (a single NaN-black object, wrong colours). The firewall turns NaN pixels black, so a shader that still produces NaN shows
+  as black specks instead of a black screen. Headless Chromium uses SwiftShader, which returns `|x|^y` for a negative
+  `pow` base; the Direct3D behaviour is only reproduced by the shader-source emulation in the verification scripts, so new
+  shaders must follow the §12.1 rule by inspection. Context loss is tested with `WEBGL_lose_context`, not a real driver
+  reset. The capability caps are not re-raised when a restored context reports better capabilities.
