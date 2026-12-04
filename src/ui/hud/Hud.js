@@ -431,7 +431,8 @@ export class Hud {
   }
 
   openSettings() {
-    openModal(this.ui, { title: 'Settings', icon: '⚙️', cls: 'settings-modal', body: settingsPanel(this.ui, { inGame: true }), actions: [{ label: 'Done', cls: 'primary' }] });
+    const body = settingsPanel(this.ui, { inGame: true });
+    openModal(this.ui, { title: 'Settings', icon: '⚙️', cls: 'settings-modal', body, actions: [{ label: 'Done', cls: 'primary' }], onClose: () => body.dispose() });
   }
 
   // ---------------------------------------------------------------- keyboard

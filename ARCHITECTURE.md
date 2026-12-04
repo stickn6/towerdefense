@@ -891,7 +891,7 @@ ui.closeModals()   ui.update(dt)   ui.hud   ui.modals   ui.layers { screen, hud,
 | `codex` | `{ tab: 'towers'\|'enemies'\|'glossary', id }` | screens/codex.js |
 | `achievements` | — | screens/achievements.js |
 | `records` | — | screens/records.js |
-| `settings` | — | screens/settings.js (`settingsPanel(ui, { inGame })` is reused by the pause menu; Graphics info modal from `screens/graphicsInfo.js`) |
+| `settings` | — | screens/settings.js (`settingsPanel(ui, { inGame })` is reused by the pause menu; its owner calls `panel.dispose()` when it drops it, which unsubscribes it from `qualityChanged`; Graphics info modal from `screens/graphicsInfo.js`) |
 | `credits` | — | screens/credits.js |
 
 Screens are `(ui, params) => { el, destroy?, onKey?(e) -> handled, update?(dt), onBack?() }` registered in `screens/index.js` (`SCREENS`).

@@ -57,8 +57,8 @@ export function settingsPanel(ui, opts = {}) {
   );
   const qualityRow = row('Quality', qualitySeg, qualityHint(app));
   // follow every change of the quality that runs, automatic ones too (self-check / device-reset step-downs, caps).
-  // The panel has no destroy hook (screen and pause-menu modal both just drop it): it unsubscribes on the first
-  // event after it left the page.
+  // The owner calls panel.dispose() when it drops the panel (Settings screen destroy, in-game modal onClose); a panel
+  // that left the page without it still unsubscribes on the first event after that.
   const offQuality = app.bus.on('qualityChanged', () => {
     if (!qualityRow.isConnected) return offQuality();
     qualitySeg.setValue(app.qualityOverride || app.settings.quality || 'high');
@@ -131,7 +131,9 @@ export function settingsPanel(ui, opts = {}) {
           'Start over from the very first island',
         ),
       );
-  return h('div.settings-panel', null, audio, gfx, play, data);
+  const panel = h('div.settings-panel', null, audio, gfx, play, data);
+  panel.dispose = offQuality;
+  return panel;
 }
 
 function exportSave(ui) {
@@ -200,6 +202,7 @@ function importSave(ui) {
 
 export function settingsScreen(ui) {
   const { el, body } = shell(ui, { title: 'Settings', icon: '⚙️', cls: 'settings' });
-  body.append(settingsPanel(ui));
-  return { el };
+  const panel = settingsPanel(ui);
+  body.append(panel);
+  return { el, destroy: () => panel.dispose() };
 }
