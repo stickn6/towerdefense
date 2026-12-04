@@ -326,7 +326,7 @@ export class MapView {
       this.group.add(rim, rim.target);
     }
     if (renderer) {
-      if (renderer.renderer) renderer.renderer.toneMappingExposure = th.exposure ?? 1;
+      renderer.setExposure?.(th.exposure ?? 1);
       if (th.bloom) renderer.setBloom?.(...th.bloom);
       this._bloomPass = renderer.bloom;
     }

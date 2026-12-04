@@ -714,6 +714,9 @@ export class Renderer {
     this._last = now;
     this._time += dt;
     const Q = QUALITY[this.quality];
+    // exposure scales every pixel inside the tone mapper (after the firewall): a NaN there blacks out any quality
+    const ex = this.renderer.toneMappingExposure;
+    if (!(Number.isFinite(ex) && ex > 0)) this.renderer.toneMappingExposure = this.exposure;
     const sm = this.renderer.shadowMap;
     if (sm.enabled && Q.shadowEvery > 1) {
       sm.autoUpdate = false;

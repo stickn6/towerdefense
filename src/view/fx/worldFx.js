@@ -432,7 +432,7 @@ class Weather {
       if (env.sun) env.sun.intensity = base.sunIntensity * dim;
       if (env.hemi) env.hemi.intensity = base.hemiIntensity * (0.35 + 0.65 * dim);
       if (env.rim) env.rim.intensity = base.rimIntensity * rim;
-      if (env.renderer?.renderer) env.renderer.renderer.toneMappingExposure = base.exposure * exposure;
+      env.renderer?.setExposure?.(base.exposure * exposure);
     }
     if (sky) {
       sky.uTintAmt.value = skyAmt;
