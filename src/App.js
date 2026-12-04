@@ -106,6 +106,11 @@ export class App {
     return this.profile.settings;
   }
 
+  /** the battle stands still: paused by the player, or held while the graphics context is lost (see loop()) */
+  get held() {
+    return this.paused || !!this.renderer?.contextLost;
+  }
+
   /**
    * opts.reason (quality only): 'setting' (the player's choice, default) or 'self-check' / 'context-loss' (an
    * automatic step-down); passed on in 'qualityChanged'.
@@ -198,8 +203,9 @@ export class App {
       const now = performance.now();
       this._lossTimes = this._lossTimes.filter((t) => now - t < LOSS_STEP.windowMs);
       this._lossTimes.push(now);
-      // the battle holds while nothing can be drawn: loop() skips the sim while renderer.contextLost. The pause
-      // state is not touched, so the player's own pause and the pause menu keep working as usual.
+      // the battle holds while nothing can be drawn: loop() skips the sim while renderer.contextLost (app.held; the
+      // game's audio loops and the real-time play clock follow it). The pause state is not touched, so the player's
+      // own pause and the pause menu keep working as usual.
       clearTimeout(this._lossTimer);
       this._lossTimer = setTimeout(() => {
         if (this.renderer.contextLost) this.bus.emit('gfxContext', { state: 'stuck' });
@@ -338,9 +344,9 @@ export class App {
     this.last = now;
     this.frame++;
     if (realDt > 0) this.fps = this.fps * 0.95 + (1 / realDt) * 0.05;
-    const held = this.renderer.contextLost;
+    const lost = this.renderer.contextLost;
     if (this.game && this.view) {
-      const running = !this.paused && !held;
+      const running = !this.held;
       if (running) {
         try {
           this.acc += realDt * this.speed;
@@ -361,7 +367,7 @@ export class App {
       } catch (err) {
         this._frameError('view', err);
       }
-    } else if (this.backdrop && !held) {
+    } else if (this.backdrop && !lost) {
       const b = this.backdrop;
       try {
         b.acc += realDt;

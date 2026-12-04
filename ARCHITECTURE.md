@@ -813,7 +813,8 @@ t.endlessBest()`. Predicates are wrapped in try/catch; a counter whose target is
 
 **`AchievementTracker`** (`app.achievements`): `unlock(id) isUnlocked(id) getProgress(id) -> { cur, max } | null progress(id) ->
 { value, target } | null list() -> [{ def, unlocked, at, progress }] summary() -> { unlocked, total, rewardStars, earnedStars }
-unlockedThisRun checkCounters() dispose()`. Listens to app bus `levelStarted gameResult levelExited pauseChanged` + profile changes;
+unlockedThisRun checkCounters() dispose()`. Listens to app bus `levelStarted gameResult levelExited pauseChanged gfxContext` + profile
+changes (the real-time play clock stops while the battle is paused or held by a lost graphics context);
 emits app bus `achievement { def }`. Quitting/restarting a battle records it as abandoned (kills/gold/time count; endless keeps
 the waves cleared).
 
@@ -830,7 +831,7 @@ app.restartLevel()  app.exitLevel()  app.setSpeed(1|2|3)  app.setPaused(bool)  a
 app.setSetting(key, value, { reason? })   // quality: reason 'setting' (default, the player's choice) | 'self-check' | 'context-loss'
 app.startBackdrop(levelId?)  app.stopBackdrop()
 app.game  app.view  app.profile  app.audio  app.ui  app.achievements  app.bus  app.renderer  app.levelOpts  app.lastResult
-app.speed  app.paused  app.settings  app.backdrop  app.fps
+app.speed  app.paused  app.held (paused, or held while the graphics context is lost)  app.settings  app.backdrop  app.fps
 app.viewSettings()       // settings as the views see them: quality = the quality the renderer actually runs
 app.notify(text, kind?, ms?)   // toast now, or once the UI exists (start-up notices)
 app.diag                 // Diagnostics (src/core/diagnostics.js): recent errors + graphics events
@@ -855,6 +856,8 @@ shows `src/ui/fatal.js` (WebGL 2 tips, Reload) instead of a black page.
 - `contextLost` → `gfxContext { state: 'lost' }` (top notice), `{ state: 'stuck' }` after 5 s without a restore (Reload / Reload
   on Low). While `renderer.contextLost` the loop skips the battle and backdrop sims (nothing can be drawn, so nothing may
   happen); `paused` is not touched, so Space, the pause menu and a level started meanwhile behave as usual and simply wait.
+  `app.held` (paused or context lost) is what stands still: the game's audio loops (flame / beam) stop with it, the music is
+  ducked (`gfx`) until `restored`, and the achievements' real-time play clock does not count it.
 - `contextRestored` → every live view re-runs its shader warm-up (`GameView.rewarm()`; three dropped all programs), then
   `gfxContext { state: 'restored' }`. The second loss within 3 minutes steps quality down (reason `context-loss`); an explicit
   quality choice in between resets that count.
@@ -946,13 +949,14 @@ audio.unlock()                       // auto-hooked on the first pointerdown / k
 audio.play(name, opts?) -> bool      // opts: { volume, pitch, pan, delay, x, y, z (world pos -> pan + attenuation), ...sound-specific }
 audio.playMusic(id | null)           // 'menu' | 'verdant' | 'dunes' | 'frost' | 'crystal' | 'void'
 audio.setIntensity(0 | 1 | 2)        // calm / wave / boss music layers (driven automatically in levels)
-audio.setDuck(key, on)               // duck music while any key is on (used: 'pause', 'result'; 'menu' is free for overlays)
+audio.setDuck(key, on)               // duck music while any key is on (used: 'pause', 'result', 'gfx'; 'menu' is free for overlays)
 audio.setVolumes({ master, music, sfx, muted }?)   audio.applySettings()
 audio.soundNames()  audio.trackIds()  audio.stats()  audio.renderOffline(name, opts)  audio.renderTrackOffline(id, opts)
 ```
 
 App-bus wiring: `levelStarted` → new `GameAudio(engine, game)` + world music; `levelExited` → menu music; `settingsChanged` →
-volumes; `pauseChanged` → duck `pause`; `gameResult` → duck `result`. The `achievement` jingle is not on the bus: UI.js plays it
+volumes; `pauseChanged` → duck `pause`; `gfxContext` → duck `gfx` until `{ state: 'restored' }`; `gameResult` → duck `result`.
+`GameAudio.tick` gets `app.held`, so its loops stop while the battle is paused or held by a lost context. The `achievement` jingle is not on the bus: UI.js plays it
 when each queued achievement popup appears (`onShowAchievement`), so a battle's achievements wait for the result screen.
 `GameAudio` (`src/audio/GameAudio.js`) maps game events (`towerFired projectileHit enemyKilled enemyLeaked enemySpawn bossSpawn
 statusApplied shieldBroken towerBuilt towerUpgraded towerSold towerDisabled globalBuff goldChanged waveStart waveCleared spellCast

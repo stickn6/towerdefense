@@ -87,6 +87,8 @@ export class AudioEngine {
       this.applySettings();
     });
     bus.on('pauseChanged', ({ paused }) => this.setDuck('pause', !!paused));
+    // a lost graphics context holds the battle (App.loop): duck the music like a pause until it is back
+    bus.on('gfxContext', ({ state }) => this.setDuck('gfx', state !== 'restored'));
     bus.on('gameResult', () => {
       this.setDuck('result', true);
       this.setIntensity(0);
@@ -471,7 +473,7 @@ export class AudioEngine {
     if (this.track) this.track.setIntensity(level, level === 2);
   }
 
-  /** duck the music while any key is set (pause, result screen, UI menus) */
+  /** duck the music while any key is set (pause, result screen, lost graphics context 'gfx', UI menus) */
   setDuck(key, on) {
     if (on) this.ducks.add(key);
     else this.ducks.delete(key);
@@ -520,7 +522,8 @@ export class AudioEngine {
     this._lastTick = nowMs;
     try {
       if (this.track) this.track.schedule(ctx.currentTime + LOOKAHEAD);
-      if (this.gameAudio && this.app.game === this.gameAudio.game) this.gameAudio.tick(dt, !!this.app.paused);
+      // held, not just paused: the flame / beam loops follow sim state, which stands still while the context is lost
+      if (this.gameAudio && this.app.game === this.gameAudio.game) this.gameAudio.tick(dt, !!this.app.held);
       this._reap(ctx.currentTime);
     } catch (err) {
       this.counters.errors++;

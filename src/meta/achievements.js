@@ -67,7 +67,9 @@ export class AchievementTracker {
       this._offs.push(bus.on('levelStarted', (p) => this._onLevelStarted(p?.game, p?.opts)));
       this._offs.push(bus.on('gameResult', (p) => this._onGameResult(p || {})));
       this._offs.push(bus.on('levelExited', (p) => this._onLevelExited(p?.game)));
-      this._offs.push(bus.on('pauseChanged', (p) => this._onPause(!!p?.paused)));
+      this._offs.push(bus.on('pauseChanged', (p) => this._onPause(!!p?.paused || this._gfxLost())));
+      // a lost graphics context holds the battle too (App.loop): the real-time clock stops with it
+      this._offs.push(bus.on('gfxContext', () => this._onPause(!!this.app.paused || this._gfxLost())));
     }
     this._offProfile = this.profile?.onChange?.(() => this._scheduleCheck()) || null;
     // catch up with progress made before this tracker existed (old saves, new achievements)
@@ -284,7 +286,7 @@ export class AchievementTracker {
       lastCounterCheck: 0,
       clock: nowSec(),
       realTime: 0,
-      paused: !!this.app.paused,
+      paused: !!this.app.paused || this._gfxLost(),
       recorded: false,
       offs: [],
     };
@@ -306,6 +308,12 @@ export class AchievementTracker {
     r.offs.length = 0;
   }
 
+  /** the App holds the battle while its graphics context is lost (absent in headless tests) */
+  _gfxLost() {
+    return !!this.app.renderer?.contextLost;
+  }
+
+  /** paused: the battle stands still (the player's pause or a held battle), so wall-clock time does not count */
   _onPause(paused) {
     const r = this.run;
     if (!r || r.recorded || r.paused === paused) return;
