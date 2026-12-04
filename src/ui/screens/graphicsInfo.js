@@ -9,6 +9,29 @@ import { version as APP_VERSION } from '../../../package.json';
  */
 const yes = (b) => (b ? 'yes' : 'no');
 const secs = (ms) => (ms / 1000).toFixed(1) + ' s';
+const LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
+const label = (q) => LABEL[q] || q;
+/** self-check reasons in player words (the report keeps the raw ones) */
+const PLAIN = { 'non-finite scene': 'corrupted picture', 'black scene': 'black picture', 'black output': 'black picture', 'no probe output': 'no picture' };
+const plainReasons = (reasons) => [...new Set(reasons.map((r) => PLAIN[r] || r))].join(', ');
+
+/** keyboard hint for a manual copy: long-press on touch screens, Cmd+C on Apple keyboards, Ctrl+C elsewhere */
+function copyHint() {
+  try {
+    if (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) return 'Long-press the selected text and choose Copy';
+  } catch {
+    /* no media queries: assume a keyboard */
+  }
+  const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '';
+  return /mac|iphone|ipad/i.test(platform) ? 'Select the text and press ⌘C to copy it' : 'Select the text and press Ctrl+C to copy it';
+}
+
+/** whether the self-check is running now: it needs the post chain (not on Low, not while the context is lost) */
+function selfCheckState(g) {
+  if (!g.selfCheck.enabled) return 'off';
+  if (g.contextLost) return 'waiting for the graphics device';
+  return g.post ? 'on' : 'off (Low quality)';
+}
 
 export function graphicsReport(app) {
   const g = app.renderer.graphicsInfo();
@@ -21,8 +44,11 @@ export function graphicsReport(app) {
     (app.qualityOverride ? ` [?quality=${app.qualityOverride} for this session]` : '') +
     ` · saved setting ${app.settings.quality}`;
   const sc = g.selfCheck;
-  const last = sc.last
-    ? `last @${secs(sc.last.t)}: scene non-finite ${sc.last.hdr.bad}, black ${sc.last.hdr.dark}, lum ${sc.last.hdr.lum} · output black ${sc.last.ldr.dark}, lum ${sc.last.ldr.lum}${sc.last.reasons.length ? ' · BAD: ' + sc.last.reasons.join(', ') : ' · ok'}`
+  const l = sc.last;
+  const last = l
+    ? `last @${secs(l.t)} on ${l.quality}: ` +
+      (l.failure ? l.failure : `scene non-finite ${l.hdr.bad}, black ${l.hdr.dark}, lum ${l.hdr.lum} · output black ${l.ldr.dark}, lum ${l.ldr.lum}`) +
+      (l.reasons.length ? ' · BAD: ' + l.reasons.join(', ') : ' · ok')
     : 'no check yet';
   const events = diag.events.slice(-12).map((e) => `  ${secs(e.t).padStart(8)}  ${e.kind}${Object.keys(e.detail || {}).length ? ' ' + JSON.stringify(e.detail) : ''}`);
   const steps = diag.events.filter((e) => e.kind === 'stepDown').map((e) => `${e.detail.from} -> ${e.detail.to} (${e.detail.reason})`);
@@ -40,7 +66,7 @@ export function graphicsReport(app) {
     `Float colour buffers: EXT_color_buffer_float ${yes(c.colorBufferFloat)} · EXT_color_buffer_half_float ${yes(c.colorBufferHalfFloat)}`,
     `Post-processing: ${g.post ? 'on' : 'off'} · NaN firewall ${g.firewall ? 'on' : 'OFF'}`,
     `Context: lost ${g.stats.contextLost}x, restored ${g.stats.contextRestored}x${g.contextLost ? ' · LOST NOW' : ''} · target fallbacks ${g.stats.fboFallbacks}`,
-    `Self-check: ${sc.enabled ? 'on' : 'off'} · ${sc.checks} checks · failures ${g.stats.selfCheckFailures} · ${last}`,
+    `Self-check: ${selfCheckState(g)} · ${sc.checks} checks · failures ${g.stats.selfCheckFailures} · probe failures ${sc.probeFailures} · ${last}`,
     `Quality step-downs: ${steps.length ? steps.join('; ') : 'none'}`,
     `Recent events:${events.length ? '\n' + events.join('\n') : ' none'}`,
     `Recent errors:${errors.length ? '\n' + errors.join('\n') : ' none'}`,
@@ -70,7 +96,21 @@ async function copyText(ui, text, ta) {
   }
   ta.focus();
   ta.select();
-  ui.toast('Select the text and copy it manually (Ctrl+C)', 'info', 3200);
+  ui.toast(copyHint(), 'info', 3600);
+}
+
+/** the summary's Self-check row: the live state, and the last result with the quality it was measured at */
+function selfCheckSummary(g) {
+  const sc = g.selfCheck.last;
+  const state = selfCheckState(g);
+  if (state !== 'on') {
+    // not checking now (Low, device lost): an earlier problem is history, so say where it happened
+    const past = sc && sc.reasons.length ? ` · last problem on ${label(sc.quality)}: ${plainReasons(sc.reasons)}` : '';
+    return state + past;
+  }
+  if (!sc) return 'starting…';
+  const where = sc.quality !== g.quality ? ` on ${label(sc.quality)}` : '';
+  return (sc.reasons.length ? `problem${where}: ${plainReasons(sc.reasons)}` : `picture OK${where}`) + ` · ${g.selfCheck.checks} checks`;
 }
 
 export function openGraphicsInfo(ui) {
@@ -79,17 +119,16 @@ export function openGraphicsInfo(ui) {
   const c = g.caps;
   const text = graphicsReport(app);
   const item = (k, v) => h('div.gi-row', null, h('span.gi-key', null, k), h('span.gi-val', null, v));
-  const sc = g.selfCheck.last;
   const summary = h(
     'div.gi-grid',
     null,
     item('GPU', c.unmaskedRenderer || c.renderer || '?'),
     item('WebGL', `${c.webgl2 ? 'WebGL 2' : 'WebGL ?'} · MSAA ${g.msaa}x (max ${c.maxSamples})`),
-    item('Quality', g.quality === g.requestedQuality ? g.quality : `${g.quality} (requested ${g.requestedQuality})`),
+    item('Quality', label(g.quality) + (g.quality === g.requestedQuality ? '' : ` · limited from ${label(g.requestedQuality)}`) + (app.qualityOverride ? ' · from the link, this visit only' : '')),
     item('Resolution', `${g.drawingBuffer.w}×${g.drawingBuffer.h} · pixel ratio ${g.pixelRatio}`),
     item('Float buffers', c.floatColorBuffer ? 'yes' : 'no (effects limited)'),
     item('Device resets', `${g.stats.contextLost} lost · ${g.stats.contextRestored} restored`),
-    item('Self-check', sc ? (sc.reasons.length ? 'problem: ' + sc.reasons.join(', ') : 'picture OK') + ` · ${g.selfCheck.checks} checks` : g.post ? 'starting…' : 'off (Low quality)'),
+    item('Self-check', selfCheckSummary(g)),
     item('Errors', app.diag.errors.length ? `${app.diag.errors.length} recent (see below)` : 'none'),
   );
   const ta = h('textarea.code-box.gi-report', { readonly: true, rows: 9, spellcheck: false }, text);

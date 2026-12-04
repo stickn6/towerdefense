@@ -296,13 +296,18 @@ kbd {
 .toast-icon { font-size: 14px; }
 
 /* ------------------------------------------------------------------ graphics device reset notice */
+/* centred with auto margins, not a transform: the toastIn animation (fill both) ends on `transform: none`.
+   Placed below the top bar, wave panel and tutorial tip slot (the 3D view under it is blank while the device is lost) */
 .gfx-notice {
-  position: absolute; left: 50%; top: calc(64px + var(--safe-t)); transform: translateX(-50%); z-index: 60; max-width: min(440px, calc(100% - 24px));
+  position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: calc(180px + var(--safe-t)); z-index: 60; max-width: min(440px, calc(100% - 24px));
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 9px 16px; border-radius: var(--r);
   font: 700 13px/1.3 var(--font-ui); text-align: center; background: rgba(14, 20, 40, 0.94); border: 1px solid var(--line-2); box-shadow: var(--shadow);
   animation: toastIn 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 .gfx-notice.stuck { border-color: rgba(255, 190, 80, 0.6); }
+/* phones: below the stacked top bar, wave panel and tip card; short landscape screens: below the corner tip card */
+@media (max-width: 700px) { .gfx-notice { top: calc(240px + var(--safe-t)); } }
+@media (max-height: 560px) and (orientation: landscape) { .gfx-notice { top: calc(160px + var(--safe-t)); } }
 .gfx-notice-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .gfx-notice-hint { font: 500 11.5px/1.35 var(--font-ui); color: var(--muted); }
 .gfx-spinner { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(94, 242, 255, 0.25); border-top-color: var(--cyan); animation: gfxSpin 0.8s linear infinite; flex: none; }

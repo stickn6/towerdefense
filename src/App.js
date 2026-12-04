@@ -151,7 +151,8 @@ export class App {
   /** a stage of the frame threw: rate-limited log + ring buffer; a per-frame failure surfaces once */
   _frameError(where, err) {
     const r = this.diag.error(where, err);
-    if (r.persistent) this.notify(`Part of the game (${where}) keeps failing. It keeps running; details are in Settings › Graphics info.`, 'warn', 6000);
+    // the stage name stays in the log and the Graphics info report: the toast is for players
+    if (r.persistent) this.notify('Something in the game keeps going wrong, but you can keep playing. To report it, copy Settings › Graphics info.', 'warn', 7000);
   }
 
   /**
