@@ -32,13 +32,15 @@ import { GLSL_FINITE } from './shaderGuards.js';
  *
  * Self-check: every ~1.5 s a 16x9 probe summarises the HDR scene target (before OutputPass) and the
  * tone-mapped image (after it) — non-finite and near-black tap fractions — and reads it back
- * asynchronously (PBO + fence, no stall). Three bad checks in a row (a probe that was not drawn or could
- * not be read counts as bad) emit 'selfCheckFailed'.
+ * asynchronously (PBO + fence, no stall). Three bad checks in a row emit 'selfCheckFailed'. A probe that
+ * could not be read or was not drawn says nothing about the picture: three of those in a row turn the
+ * self-check off ('selfCheckDisabled'), never the quality down.
  *
  * API: setQuality(q) setScene(scene, camera) setBloom(strength, threshold, radius) setExposure(v)
  *      setGrade({contrast, saturation, vignette, shadowTint, highTint}) flash(color, amount)
  *      pulse(color, amount) aberrate(amount) resize() render() setFirewall(on) graphicsInfo() dispose()
- * Events (opts.onEvent(type, detail)): contextLost, contextRestored, qualityCapped, selfCheckFailed.
+ * Events (opts.onEvent(type, detail)): contextLost, contextRestored, qualityCapped, selfCheckFailed,
+ * selfCheckDisabled.
  * ScreenFx (export) forwards flash/pulse/aberrate to the live renderer (used by the FX layer).
  */
 export const ScreenFx = {
@@ -332,6 +334,9 @@ const SELF_CHECK = {
   black: 0.97, // share of black (or non-finite) taps, HDR scene or tone-mapped output
   hdrDark: 0.004, // linear luminance x exposure (ACES maps < ~0.002 to 0)
   ldrDark: 0.012, // sRGB-encoded luminance (~3/255)
+  readFailLimit: 3, // probes in a row that could not be read / were not drawn before the self-check turns itself off
+  stallMs: 10000, // a readback still pending after this long (and stallFrames drawn frames) counts as not read
+  stallFrames: 60,
 };
 
 /**
@@ -377,7 +382,21 @@ export class Renderer {
     this.firewall = true;
     this.contextLost = false;
     this.stats = { contextLost: 0, contextRestored: 0, selfCheckFailures: 0, fboFallbacks: 0 };
-    this.selfCheck = { enabled: true, ...SELF_CHECK, nextAt: 0, pending: false, consecutive: 0, checks: 0, probeFailures: 0, last: null };
+    this.selfCheck = {
+      enabled: true,
+      ...SELF_CHECK,
+      nextAt: 0,
+      pending: false,
+      pendingSince: 0,
+      pendingFrames: 0,
+      consecutive: 0,
+      checks: 0,
+      probeFailures: 0, // probes that could not be read or were not drawn (total)
+      readFailures: 0, // ... in a row (reset by a probe that was read)
+      lastReadFailure: null, // { t, quality, why }
+      disabledReason: null, // why the self-check turned itself off (null: it did not)
+      last: null,
+    };
     this._gen = 0; // bumped on every change that invalidates an in-flight probe readback
     this._flash = 0;
     this._flashDecay = 4;
@@ -756,6 +775,7 @@ export class Renderer {
       u.uTime.value = this._time % 3600;
       this._sanitizeGrade(u);
       const sc = this.selfCheck;
+      if (sc.pending && ++sc.pendingFrames >= sc.stallFrames && now - sc.pendingSince > sc.stallMs) this._probeStalled();
       const probe = sc.enabled && !sc.pending && now >= sc.nextAt;
       this.probePass.enabled = probe;
       // pin the ping-pong order: the scene always lands in renderTarget2 (MSAA + depth), whatever the
@@ -803,6 +823,8 @@ export class Renderer {
     r.setRenderTarget(null);
     const gen = this._gen;
     sc.pending = true;
+    sc.pendingSince = now;
+    sc.pendingFrames = 0;
     // clear first (alpha 0): a readback that silently delivers nothing must not pass for a drawn probe
     this._bufHdr.fill(0);
     this._bufLdr.fill(0);
@@ -813,26 +835,58 @@ export class Renderer {
       (res) => {
         if (gen !== this._gen) return;
         sc.pending = false;
-        if (!this.contextLost) this._evaluate(res[0] && res[1] ? null : 'probe not drawn');
+        if (this.contextLost) return;
+        if (res[0] && res[1]) this._evaluate();
+        else this._readFailure('probe readback returned nothing');
       },
       (err) => {
         if (gen !== this._gen) return;
         sc.pending = false;
-        if (!this.contextLost) this._evaluate('probe readback failed: ' + (err?.message || err || 'rejected'));
+        if (!this.contextLost) this._readFailure('probe readback failed: ' + (err?.message || err || 'rejected'));
       },
     );
   }
 
+  /** a readback still pending long after it was issued (a fence that never signals): drop it, count it as not read */
+  _probeStalled() {
+    this._gen++;
+    this.selfCheck.pending = false;
+    this._readFailure('probe readback stalled');
+  }
+
   /**
-   * Judge one check. `failure` is set when the probes could not be read; a probe whose cells do not all carry
-   * alpha 255 (PROBE_FS always writes 1) was not drawn either. Both count as failed checks: a post chain that
-   * cannot even draw a 16x9 summary is not producing a picture.
+   * A probe that could not be read back or was not drawn measures the instrument, not the picture: it is neither a
+   * passed nor a failed check (`consecutive` is left alone) and never lowers the quality. After `readFailLimit` of
+   * them in a row the self-check turns itself off for the session ('selfCheckDisabled', shown in Graphics info),
+   * which also bounds the readbacks three cannot cancel (a stalled fence keeps polling, a failed one leaks its buffer).
    */
-  _evaluate(failure = null) {
+  _readFailure(why) {
+    const sc = this.selfCheck;
+    sc.probeFailures++;
+    sc.readFailures++;
+    sc.lastReadFailure = { t: Math.round(performance.now()), quality: this.quality, why };
+    if (sc.readFailures >= sc.readFailLimit && sc.enabled) {
+      sc.enabled = false;
+      sc.disabledReason = why;
+      this._emit('selfCheckDisabled', { reason: why, failures: sc.readFailures, quality: this.quality });
+    }
+  }
+
+  /**
+   * Judge one check. A probe target whose cells do not all carry alpha 255 (PROBE_FS always writes 1, and the buffers
+   * are zeroed before each read) was not delivered; one that reads 0 in every channel was not drawn (the target was
+   * cleared to opaque black, but a drawn cell always counts some taps as non-finite or dark, or has a luminance).
+   * Either is a read failure, not a picture failure.
+   */
+  _evaluate() {
     const sc = this.selfCheck;
     const drawn = (buf) => {
-      for (let i = 3; i < buf.length; i += 4) if (buf[i] !== 255) return false;
-      return true;
+      let sum = 0;
+      for (let i = 0; i < buf.length; i += 4) {
+        if (buf[i + 3] !== 255) return false;
+        sum += buf[i] + buf[i + 1] + buf[i + 2];
+      }
+      return sum > 0;
     };
     const agg = (buf) => {
       let bad = 0;
@@ -847,20 +901,16 @@ export class Renderer {
       const k = 1 / (255 * n);
       return { bad: +(bad * k).toFixed(4), dark: +(dark * k).toFixed(4), lum: +(lum * k).toFixed(4) };
     };
-    if (!failure && !(drawn(this._bufHdr) && drawn(this._bufLdr))) failure = 'probe not drawn';
+    if (!drawn(this._bufHdr) || !drawn(this._bufLdr)) return this._readFailure('probe not drawn');
+    sc.readFailures = 0;
     const hdr = agg(this._bufHdr);
     const ldr = agg(this._bufLdr);
     const reasons = [];
-    if (failure) {
-      reasons.push('no probe output');
-      sc.probeFailures++;
-    } else {
-      if (hdr.bad >= sc.nonFinite) reasons.push('non-finite scene');
-      if (hdr.bad + hdr.dark >= sc.black) reasons.push('black scene');
-      if (ldr.bad >= sc.nonFinite || ldr.bad + ldr.dark >= sc.black) reasons.push('black output');
-    }
+    if (hdr.bad >= sc.nonFinite) reasons.push('non-finite scene');
+    if (hdr.bad + hdr.dark >= sc.black) reasons.push('black scene');
+    if (ldr.bad >= sc.nonFinite || ldr.bad + ldr.dark >= sc.black) reasons.push('black output');
     sc.checks++;
-    sc.last = { t: Math.round(performance.now()), quality: this.quality, hdr, ldr, reasons, ...(failure ? { failure } : {}) };
+    sc.last = { t: Math.round(performance.now()), quality: this.quality, hdr, ldr, reasons };
     sc.consecutive = reasons.length ? sc.consecutive + 1 : 0;
     if (sc.consecutive >= sc.required) {
       sc.consecutive = 0;
@@ -875,6 +925,8 @@ export class Renderer {
     if (this.contextLost) return;
     this.contextLost = true;
     this.stats.contextLost++;
+    // a readback that failed as the context went away does not count against the self-check
+    this.selfCheck.readFailures = 0;
     // free the post chain now: deleting objects of a lost context is a silent no-op, while after the restore they
     // would be foreign to the new context (an INVALID_OPERATION warning each). _contextRestored() builds a new one.
     this._disposeComposer();
@@ -930,7 +982,15 @@ export class Renderer {
       firewall: this.firewall,
       contextLost: this.contextLost,
       stats: { ...this.stats },
-      selfCheck: { enabled: sc.enabled, checks: sc.checks, consecutive: sc.consecutive, probeFailures: sc.probeFailures, last: sc.last },
+      selfCheck: {
+        enabled: sc.enabled,
+        disabledReason: sc.disabledReason,
+        checks: sc.checks,
+        consecutive: sc.consecutive,
+        probeFailures: sc.probeFailures,
+        lastReadFailure: sc.lastReadFailure || null,
+        last: sc.last,
+      },
     };
   }
 

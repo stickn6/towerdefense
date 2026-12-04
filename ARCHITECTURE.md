@@ -850,6 +850,8 @@ shows `src/ui/fatal.js` (WebGL 2 tips, Reload) instead of a black page.
 - `selfCheckFailed` → quality one step below what runs + toast. Normally `setSetting('quality', lower, { reason: 'self-check' })`
   (saved). During a `?quality=` session only the session steps down: `qualityOverride` and the URL parameter
   (`history.replaceState`) follow, the saved setting stays the player's.
+- `selfCheckDisabled` (the self-check could not read its probe three times in a row and turned itself off, §12.1) → recorded
+  only: no toast, the quality stays.
 - `contextLost` → `gfxContext { state: 'lost' }` (top notice), `{ state: 'stuck' }` after 5 s without a restore (Reload / Reload
   on Low). While `renderer.contextLost` the loop skips the battle and backdrop sims (nothing can be drawn, so nothing may
   happen); `paused` is not touched, so Space, the pause menu and a level started meanwhile behave as usual and simply wait.
@@ -993,7 +995,7 @@ aberrate(amount) resize() render() graphicsInfo() setFirewall(on) dispose()`, fi
 (effective) `requestedQuality qualityCap capReason caps firewall contextLost stats selfCheck`. Exports `ScreenFx { flash, pulse,
 aberrate }` (forwards to the live renderer, FX layer), `QUALITY_ORDER`, `lowerQuality(q)`, `GraphicsUnavailableError`.
 `onEvent(type, detail)` types: `qualityCapped { quality, reason }` · `selfCheckFailed { quality, reasons, hdr, ldr }` ·
-`contextLost { count }` · `contextRestored { count }` (App reacts, §10).
+`selfCheckDisabled { reason, failures, quality }` · `contextLost { count }` · `contextRestored { count }` (App reacts, §10).
 
 **Shader rule: never `pow`, `log`, `sqrt`, `inversesqrt` or `normalize` a value that can go negative or zero, and never
 `atan(0, 0)`.** GLSL leaves these undefined, and drivers disagree: SwiftShader and most GL drivers return `|x|^y` for
@@ -1037,12 +1039,20 @@ non-finite Grade uniforms (`_sanitizeGrade`), the flash/pulse/aberration decays 
 context change) `HealthProbePass` summarises the HDR scene target and a second probe the tone-mapped `renderTarget1` into 16×9
 RGBA8 targets (16 `texelFetch` taps per cell: non-finite share, dark share, mean luminance) that are read back with
 `readRenderTargetPixelsAsync` (no pipeline stall). A check fails when ≥ 2 % of the HDR taps are non-finite or ≥ 97 % of the scene or
-output taps are black/non-finite (dark: HDR luminance × exposure < 0.004, output < 0.012 ≈ 3/255). A probe that could not be
-read (rejected or empty readback) or was not drawn (a cell's alpha is not 255; `PROBE_FS` always writes 1, and the buffers are
-cleared before each read) is a failed check too (`no probe output`, counted in `selfCheck.probeFailures`). Three failed checks in a
+output taps are black/non-finite (dark: HDR luminance × exposure < 0.004, output < 0.012 ≈ 3/255). Three failed checks in a
 row emit `selfCheckFailed`; App steps quality down one level with a toast (§10). Legitimately dark content (World 4 darkness
 events, night skies) stays far from the 97 % bar. Results are in `selfCheck.last` (with the quality they were measured at) and
 Settings > Graphics info.
+A probe that could not be read measures the instrument, not the picture, so it is never a failed check and never lowers the
+quality (`_readFailure`): a rejected readback (three's fence wait returned `WAIT_FAILED`), an empty one (no framebuffer), one
+still pending after 10 s and 60 drawn frames (a fence that never signals: `stallMs` / `stallFrames`; the late result is
+ignored), and a probe that was not drawn (a cell's alpha is not 255, or every channel of every cell is 0: `PROBE_FS` always
+writes alpha 1, the buffers are zeroed before each read, and a drawn cell always counts dark or non-finite taps or has a
+luminance). These count in `selfCheck.probeFailures` (`lastReadFailure { t, quality, why }`) and leave the failed-check run
+(`consecutive`) as it was; a probe that was read resets `readFailures`. After `readFailLimit` (3) in a row the self-check turns
+itself off for the session (`enabled = false`, `disabledReason`) and emits `selfCheckDisabled { reason, failures, quality }`,
+which App only records: no toast, no quality change. Turning off also bounds the readbacks three cannot cancel (a stalled fence
+keeps polling, a failed one leaks its buffer).
 
 **Capabilities** (`renderer.caps`, `_detectCaps`): vendor/renderer (unmasked when allowed), `MAX_SAMPLES`, `EXT_color_buffer_float`
 / `_half_float`, the sample counts the driver supports for RGBA16F. No float colour buffer caps quality at Low (`qualityCapped`,
@@ -1231,7 +1241,8 @@ saved setting. Settings shows the reason under the Quality buttons, and the butt
 **Graphics info** (Settings > Graphics info, `src/ui/screens/graphicsInfo.js`): GPU vendor/renderer, WebGL version, requested /
 effective quality and cap reason, pixel ratio, canvas and drawing-buffer size, MSAA samples, float-buffer support, firewall,
 context-loss / self-check counters with the last check (and the quality it ran at: on Low or while the context is lost the check
-is off and an earlier problem is shown as history), and the recent `app.diag` errors and events. The summary uses player words
+is off and an earlier problem is shown as history), the probe read failures (the last one, and why the self-check turned itself
+off, shown as "off (it couldn't read its results on this device)"), and the recent `app.diag` errors and events. The summary uses player words
 (capitalised qualities, "black picture" / "corrupted picture"); the report keeps the raw values. "Copy" uses the Clipboard API,
 then `execCommand('copy')`, then selects the text for manual copying with a hint for the input type (long-press on touch, ⌘C on
 Apple keyboards, Ctrl+C otherwise). `graphicsReport(app)` builds the plain-text report.
@@ -1305,7 +1316,8 @@ Facts about the merged code that contributors should know (not necessarily bugs)
 - The AutoPlayer only parks the hero (no micro), never sells or re-targets and plays poorly with bans, so bot results on such
   Heroic challenges understate what a human can do.
 - Graphics robustness: the self-check only runs with post-processing (medium / high); Low draws straight to the canvas and
-  has nothing to fall back to. It catches a frame that is (almost) entirely black or non-finite, not partial corruption
+  has nothing to fall back to. On a device whose async readback fails or never completes it turns itself off after three
+  probes (no quality change), so such a device has no automatic black-screen fallback. It catches a frame that is (almost) entirely black or non-finite, not partial corruption
   (a single NaN-black object, wrong colours) and not a white-out (the firewall's `HDR_CEIL` clamp and bright-pass limits are
   what prevent one; a dense field of large finite garbage can still brighten the bloom, and so can isolated finite garbage
   of ~12-48 per scene pixel, which reads like a plausible peak and gets the bright-pass floor; no source of either is known). The firewall turns NaN pixels black, so a shader that still produces NaN shows

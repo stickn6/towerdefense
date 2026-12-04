@@ -12,7 +12,7 @@ const secs = (ms) => (ms / 1000).toFixed(1) + ' s';
 const LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
 const label = (q) => LABEL[q] || q;
 /** self-check reasons in player words (the report keeps the raw ones) */
-const PLAIN = { 'non-finite scene': 'corrupted picture', 'black scene': 'black picture', 'black output': 'black picture', 'no probe output': 'no picture' };
+const PLAIN = { 'non-finite scene': 'corrupted picture', 'black scene': 'black picture', 'black output': 'black picture' };
 const plainReasons = (reasons) => [...new Set(reasons.map((r) => PLAIN[r] || r))].join(', ');
 
 /** keyboard hint for a manual copy: long-press on touch screens, Cmd+C on Apple keyboards, Ctrl+C elsewhere */
@@ -26,9 +26,12 @@ function copyHint() {
   return /mac|iphone|ipad/i.test(platform) ? 'Select the text and press ⌘C to copy it' : 'Select the text and press Ctrl+C to copy it';
 }
 
-/** whether the self-check is running now: it needs the post chain (not on Low, not while the context is lost) */
+/**
+ * whether the self-check is running now: it needs the post chain (not on Low, not while the context is lost), and it
+ * turns itself off when its probe cannot be read back on this device
+ */
 function selfCheckState(g) {
-  if (!g.selfCheck.enabled) return 'off';
+  if (!g.selfCheck.enabled) return g.selfCheck.disabledReason ? "off (it couldn't read its results on this device)" : 'off';
   if (g.contextLost) return 'waiting for the graphics device';
   return g.post ? 'on' : 'off (Low quality)';
 }
@@ -46,10 +49,14 @@ export function graphicsReport(app) {
   const sc = g.selfCheck;
   const l = sc.last;
   const last = l
-    ? `last @${secs(l.t)} on ${l.quality}: ` +
-      (l.failure ? l.failure : `scene non-finite ${l.hdr.bad}, black ${l.hdr.dark}, lum ${l.hdr.lum} · output black ${l.ldr.dark}, lum ${l.ldr.lum}`) +
+    ? `last @${secs(l.t)} on ${l.quality}: scene non-finite ${l.hdr.bad}, black ${l.hdr.dark}, lum ${l.hdr.lum} · output black ${l.ldr.dark}, lum ${l.ldr.lum}` +
       (l.reasons.length ? ' · BAD: ' + l.reasons.join(', ') : ' · ok')
     : 'no check yet';
+  const rf = sc.lastReadFailure;
+  const probe =
+    `probe failures ${sc.probeFailures}` +
+    (rf ? ` (last @${secs(rf.t)} on ${rf.quality}: ${rf.why})` : '') +
+    (sc.disabledReason ? ` · TURNED OFF: ${sc.disabledReason}` : '');
   const events = diag.events.slice(-12).map((e) => `  ${secs(e.t).padStart(8)}  ${e.kind}${Object.keys(e.detail || {}).length ? ' ' + JSON.stringify(e.detail) : ''}`);
   const steps = diag.events.filter((e) => e.kind === 'stepDown').map((e) => `${e.detail.from} -> ${e.detail.to} (${e.detail.reason})`);
   const errors = diag.errors
@@ -66,7 +73,7 @@ export function graphicsReport(app) {
     `Float colour buffers: EXT_color_buffer_float ${yes(c.colorBufferFloat)} · EXT_color_buffer_half_float ${yes(c.colorBufferHalfFloat)}`,
     `Post-processing: ${g.post ? 'on' : 'off'} · NaN firewall ${g.firewall ? 'on' : 'OFF'}`,
     `Context: lost ${g.stats.contextLost}x, restored ${g.stats.contextRestored}x${g.contextLost ? ' · LOST NOW' : ''} · target fallbacks ${g.stats.fboFallbacks}`,
-    `Self-check: ${selfCheckState(g)} · ${sc.checks} checks · failures ${g.stats.selfCheckFailures} · probe failures ${sc.probeFailures} · ${last}`,
+    `Self-check: ${selfCheckState(g)} · ${sc.checks} checks · failures ${g.stats.selfCheckFailures} · ${probe} · ${last}`,
     `Quality step-downs: ${steps.length ? steps.join('; ') : 'none'}`,
     `Recent events:${events.length ? '\n' + events.join('\n') : ' none'}`,
     `Recent errors:${errors.length ? '\n' + errors.join('\n') : ' none'}`,
