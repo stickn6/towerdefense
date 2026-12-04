@@ -3,6 +3,17 @@ import { shell } from './shell.js';
 import { slider, toggle, segmented } from '../components/widgets.js';
 import { openModal, confirmModal } from '../components/modal.js';
 import { difficultyPicker } from './loadout.js';
+import { openGraphicsInfo } from './graphicsInfo.js';
+
+const QUALITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
+
+/** hint under the Quality row: what actually runs when a ?quality= link or the device limits it */
+function qualityHint(app) {
+  const r = app.renderer;
+  if (app.qualityOverride) return `Set to ${QUALITY_LABEL[app.qualityOverride]} by the link (?quality=${app.qualityOverride}) for this session — pick one to keep it.`;
+  if (r.quality !== r.requestedQuality) return `This device runs at most ${QUALITY_LABEL[r.quality]} (${r.capReason === 'no-float-color-buffer' ? 'no HDR colour buffers' : 'effects could not be set up'}).`;
+  return 'Shadows, bloom glow and resolution';
+}
 
 /**
  * Settings panel (used by the Settings screen and the in-game pause menu).
@@ -31,27 +42,33 @@ export function settingsPanel(ui, opts = {}) {
     row('Sound effects', volume('sfxVolume')),
     row('Mute all', toggle(s.muted, (v) => set('muted', v)), 'Also: press M in battle'),
   );
+  const qualityRow = row(
+    'Quality',
+    segmented(
+      [
+        { value: 'low', label: 'Low', tip: 'No shadows or bloom — best for older devices' },
+        { value: 'medium', label: 'Medium' },
+        { value: 'high', label: 'High', tip: 'Shadows, bloom and full resolution' },
+      ],
+      app.qualityOverride || s.quality || 'high',
+      (v) => {
+        set('quality', v);
+        const hint = qualityRow.querySelector('.set-hint');
+        if (hint) hint.textContent = qualityHint(app);
+      },
+    ),
+    qualityHint(app),
+  );
   const gfx = section(
     'Graphics',
     '🎨',
-    row(
-      'Quality',
-      segmented(
-        [
-          { value: 'low', label: 'Low', tip: 'No shadows or bloom — best for older devices' },
-          { value: 'medium', label: 'Medium' },
-          { value: 'high', label: 'High', tip: 'Shadows, bloom and full resolution' },
-        ],
-        s.quality || 'high',
-        (v) => set('quality', v),
-      ),
-      'Shadows, bloom glow and resolution',
-    ),
+    qualityRow,
     row('Screen shake', toggle(s.screenShake !== false, (v) => set('screenShake', v))),
     row('Screen flashes', toggle(s.screenFlash !== false, (v) => set('screenFlash', v)), 'Lightning, boss deaths and damage pulses — turn off if flashing light bothers you'),
     row('Light flashes', toggle(s.fxLights !== false, (v) => set('fxLights', v)), 'Dynamic lights from explosions (High quality)'),
     row('Damage numbers', toggle(s.damageNumbers !== false, (v) => set('damageNumbers', v)), 'Critical hits and big blows'),
     row('Floating gold', toggle(s.floatingGold !== false, (v) => set('floatingGold', v)), 'Bounty popups on kills'),
+    row('Graphics info', h('button.btn.small', { type: 'button', onclick: () => openGraphicsInfo(ui) }, 'ⓘ Show'), 'GPU, quality and recent problems — copy it into a bug report'),
   );
   const play = section(
     'Gameplay',
