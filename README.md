@@ -109,11 +109,11 @@ dependency). In the browser console, `window.__app` exposes the running app. See
 
 - **Black or frozen picture.** Open **Settings > Graphics** and pick **Medium** or **Low**, or start once with
   `?quality=low` in the address bar (for example `http://localhost:5173/?quality=low`). The URL override applies to that
-  session only and doesn't change your saved setting. The game also checks its own output: if the picture stops rendering
-  correctly it lowers the quality one step by itself and tells you.
+  session only and doesn't change your saved setting (picking a quality in Settings replaces it and saves it). The game also
+  checks its own output: if the picture stops rendering correctly it lowers the quality one step by itself and tells you.
 - **"WebGL 2 is not available".** Turn on hardware acceleration in the browser settings, update the graphics driver or the
   browser, or try another browser. Remote desktops and some virtual machines don't expose WebGL 2.
-- **"Graphics device reset".** The GPU driver restarted (driver update, sleep, too many tabs using the GPU). The battle pauses
+- **"Graphics device reset".** The GPU driver restarted (driver update, sleep, too many tabs using the GPU). The battle waits
   and continues when the device is back. If it doesn't come back, use **Reload** or **Reload on Low quality**. Two resets
   within a few minutes lower the quality one step.
 - **Reporting a graphics problem.** **Settings > Graphics info** shows the GPU, the quality that is actually running (and why

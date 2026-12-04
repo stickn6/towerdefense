@@ -827,7 +827,8 @@ the waves cleared).
 app.startLevel(levelId, { difficulty?, heroic?, mode?: 'campaign'|'endless'|'daily'|'random', heroId?, spells?, extraMods?,
                           seed?, dailyKey?, level? (inline def for generated levels) }) -> Game
 app.restartLevel()  app.exitLevel()  app.setSpeed(1|2|3)  app.setPaused(bool)  app.togglePause()
-app.setSetting(key, value)  app.startBackdrop(levelId?)  app.stopBackdrop()
+app.setSetting(key, value, { reason? })   // quality: reason 'setting' (default, the player's choice) | 'self-check' | 'context-loss'
+app.startBackdrop(levelId?)  app.stopBackdrop()
 app.game  app.view  app.profile  app.audio  app.ui  app.achievements  app.bus  app.renderer  app.levelOpts  app.lastResult
 app.speed  app.paused  app.settings  app.backdrop  app.fps
 app.viewSettings()       // settings as the views see them: quality = the quality the renderer actually runs
@@ -839,14 +840,22 @@ app.qualityOverride      // ?quality=low|medium|high for this session (null when
 **Frame resilience.** The loop runs sim, view, backdrop, UI and render in separate `try` blocks (GameView also guards each of
 camera / map / entities / interaction / fx, and Fx each handler): a throwing stage is logged through `app.diag.error()` (first
 occurrence, then at most once per 10 s with a repeat count) and the other stages keep running. A stage that throws ~every frame
-surfaces once as a toast pointing to Settings > Graphics info. Uncaught `error` / `unhandledrejection` are recorded silently.
-`src/main.js` catches a failing `new App()` (e.g. `GraphicsUnavailableError`) and shows `src/ui/fatal.js` (WebGL 2 tips, Reload)
-instead of a black page.
+surfaces once as a toast (plain words; the stage name stays in the log and in Settings > Graphics info). Uncaught `error` /
+`unhandledrejection` are recorded silently. `src/main.js` catches a failing `new App()` (e.g. `GraphicsUnavailableError`) and
+shows `src/ui/fatal.js` (WebGL 2 tips, Reload) instead of a black page.
 
-**Graphics events** (from `Renderer` `onEvent`, all recorded in `app.diag.events`): `qualityCapped` → toast, views follow the
-effective quality · `selfCheckFailed` → `setSetting('quality', one lower)` (persisted) + toast · `contextLost` → pause the battle
-(if playing), `gfxContext { state: 'lost' }` (top notice), `{ state: 'stuck' }` after 5 s without a restore (Reload / Reload on
-Low) · `contextRestored` → resume, `gfxContext { state: 'restored' }`; the second loss within 3 minutes also steps quality down.
+**Graphics events** (from `Renderer` `onEvent`, all recorded in `app.diag.events`):
+- `qualityCapped` (sent once `renderer.quality` holds the capped value) → toast when it lowers what runs, views follow the
+  effective quality (`startLevel` / `startBackdrop` also sync a view whose own `setScene` raised the cap), `qualityChanged`.
+- `selfCheckFailed` → quality one step below what runs + toast. Normally `setSetting('quality', lower, { reason: 'self-check' })`
+  (saved). During a `?quality=` session only the session steps down: `qualityOverride` and the URL parameter
+  (`history.replaceState`) follow, the saved setting stays the player's.
+- `contextLost` → `gfxContext { state: 'lost' }` (top notice), `{ state: 'stuck' }` after 5 s without a restore (Reload / Reload
+  on Low). While `renderer.contextLost` the loop skips the battle and backdrop sims (nothing can be drawn, so nothing may
+  happen); `paused` is not touched, so Space, the pause menu and a level started meanwhile behave as usual and simply wait.
+- `contextRestored` → every live view re-runs its shader warm-up (`GameView.rewarm()`; three dropped all programs), then
+  `gfxContext { state: 'restored' }`. The second loss within 3 minutes steps quality down (reason `context-loss`); an explicit
+  quality choice in between resets that count.
 
 The menu backdrop is an attract-mode Game played by the AutoPlayer (casual, +600 gold, +1000 lives, no hero) with
 `interaction.enabled = false` and `cameraController.enabled = false` (so `fx.quiet` is true).
@@ -854,7 +863,8 @@ The menu backdrop is an attract-mode Game played by the AutoPlayer (casual, +600
 **App bus events** (`app.bus`): `levelStarted { game, view, opts }` · `levelExited { game }` · `gameResult { result, progress, ctx, game }`
 (ctx = `{ heroic, difficulty, mode, dailyKey }`) · `pauseChanged { paused }` · `speedChanged { speed }` · `settingsChanged { key, value }` ·
 `screen { name, params }` (UI) · `achievement { def }` (tracker) · `gfxContext { state: 'lost'|'stuck'|'restored' }` ·
-`qualityChanged { requested, quality, reason }` (effective renderer quality changed) · Interaction: `selectionChanged { selected }`,
+`qualityChanged { requested, quality, reason }` (effective renderer quality changed; reason `setting`, `self-check`, `context-loss`
+or a cap reason) · Interaction: `selectionChanged { selected }`,
 `modeChanged { mode, buildType, spellSlot }`, `hoverChanged { tx, tz, x, z, inside }`, `toast { text, kind }`.
 
 ### UI (`src/ui/UI.js`, `app.ui`)
@@ -996,7 +1006,10 @@ smeared them over whole mips and the Grade pass turned the frame black. Clamp th
 `max(length(v), eps)` instead of normalizing a possibly-zero vector.
 
 **NaN / Inf firewall** (`renderer.firewall`, on by default). A single non-finite HDR texel must not be able to spread:
-- the bloom bright-pass (`SAFE_HIGH_PASS_FS`, replaces UnrealBloom's `materialHighPassFilter` shader) reads through `finite4()`;
+- the bloom bright-pass (`SAFE_HIGH_PASS_FS`, replaces UnrealBloom's `materialHighPassFilter` shader) reads through `sane4()`,
+  drops negative colour and limits what one texel may feed into the bloom: at most `BLOOM_LUM_CEIL` (8) luminance and at most
+  `BLOOM_PEAK` (2) × the luminance of its second-brightest direct neighbour (firefly filter: a line such as an fx ribbon has two
+  bright neighbours, an isolated texel or pair does not). Only the bloom input changes, never the picture itself;
 - `SafeOutputPass` (GLSL 3 `RawShaderMaterial`) reads the scene with `texelFetch` (one texel per pixel, so filtering can't blend a
   NaN neighbour in) through `finite4()` before tone mapping;
 - Grade sanitizes every sample it takes (the aberration taps included) and its output.
@@ -1004,29 +1017,38 @@ smeared them over whole mips and the Grade pass turned the frame black. Clamp th
 pure select that compilers can't fold away the way they may fold `isnan()` or `x != x` under fast-math. A bad pixel becomes
 black instead of the whole frame. The bright-pass and output reads use `sane4(v)` = `finite4(v)` clamped to ±`HDR_CEIL` (64):
 the garbage next to a NaN is not always non-finite (SwiftShader's MSAA resolve turns NaN samples into finite ~3·10⁴ values that
-bloom smears into a white-out), and real scene values peak far lower (~5 on the menu, tens with fx; ACES is flat above ~16). CPU side: `setBloom/setExposure/setGrade/flash/pulse/aberrate` ignore non-finite input,
-`render()` repairs non-finite Grade uniforms (`_sanitizeGrade`), the flash/pulse/aberration decays treat NaN as 0, and `uTime`
-wraps every hour.
+bloom smears into a white-out), and real scene values peak far lower (measured: ≤ ~5.2 in battles with spells and bosses; ACES is
+flat above ~16). `HDR_CEIL` bounds one texel; the bright-pass limits bound a sparse field of them (0.5 % of the sky at +6·10⁴
+measured a mean canvas luminance of 230 with the ceiling alone, 169 with the limits, 161 clean). CPU side:
+`setBloom/setExposure/setGrade/flash/pulse/aberrate` ignore non-finite input (every exposure write goes through `setExposure`, and
+`render()` resets a non-finite or non-positive `toneMappingExposure`: the tone mapper runs after the firewall), `render()` repairs
+non-finite Grade uniforms (`_sanitizeGrade`), the flash/pulse/aberration decays treat NaN as 0, and `uTime` wraps every hour.
 
 **Self-check** (`renderer.selfCheck`, post chain only). Every 1.5 s (after a 2.5 s grace period following a scene, quality or
 context change) `HealthProbePass` summarises the HDR scene target and a second probe the tone-mapped `renderTarget1` into 16×9
 RGBA8 targets (16 `texelFetch` taps per cell: non-finite share, dark share, mean luminance) that are read back with
 `readRenderTargetPixelsAsync` (no pipeline stall). A check fails when ≥ 2 % of the HDR taps are non-finite or ≥ 97 % of the scene or
-output taps are black/non-finite (dark: HDR luminance × exposure < 0.004, output < 0.012 ≈ 3/255). Three failed checks in a row
-emit `selfCheckFailed`; App steps quality down one level (persisted) with a toast. Legitimately dark content (World 4 darkness
-events, night skies) stays far from the 97 % bar. Results are in `selfCheck.last` and Settings > Graphics info.
+output taps are black/non-finite (dark: HDR luminance × exposure < 0.004, output < 0.012 ≈ 3/255). A probe that could not be
+read (rejected or empty readback) or was not drawn (a cell's alpha is not 255; `PROBE_FS` always writes 1, and the buffers are
+cleared before each read) is a failed check too (`no probe output`, counted in `selfCheck.probeFailures`). Three failed checks in a
+row emit `selfCheckFailed`; App steps quality down one level with a toast (§10). Legitimately dark content (World 4 darkness
+events, night skies) stays far from the 97 % bar. Results are in `selfCheck.last` (with the quality they were measured at) and
+Settings > Graphics info.
 
 **Capabilities** (`renderer.caps`, `_detectCaps`): vendor/renderer (unmasked when allowed), `MAX_SAMPLES`, `EXT_color_buffer_float`
 / `_half_float`, the sample counts the driver supports for RGBA16F. No float colour buffer caps quality at Low (`qualityCapped`,
 reason `no-float-color-buffer`); MSAA uses the largest supported count ≤ 4 (0 when none). After building the post chain,
 `_verifyTargets()` initialises the scene, post and bloom targets and checks `checkFramebufferStatus`; an incomplete framebuffer caps
 quality one level lower (reason `framebuffer-incomplete`) and rebuilds. `setQuality(q)` stores `requestedQuality` and runs
-`min(q, qualityCap)`.
+`min(q, qualityCap)`. `qualityCapped { quality, requested, cap, reason }` is emitted at the end of the outermost `setQuality()`,
+once `quality` holds the capped value (a cap found while building the post chain re-enters `setQuality`).
 
-**Context loss.** `webglcontextlost` sets `contextLost` (render() skips) and emits `contextLost`; `webglcontextrestored`
-re-detects caps, rebuilds the post chain, refreshes shadows, re-links the scene's programs (`renderer.compile`) and emits
-`contextRestored`. three re-creates GPU resources lazily from the CPU-side objects. The hero portrait renderer (`src/ui/portraits.js`)
-has its own canvas and context and never touches the main one.
+**Context loss.** `webglcontextlost` sets `contextLost` (render() skips), disposes the post chain (deleting objects of a lost
+context is a silent no-op; after the restore they would be foreign objects of the new context, one `INVALID_OPERATION` warning
+each) and emits `contextLost`; `webglcontextrestored` re-detects caps, builds a new post chain, refreshes shadows, re-links the
+scene's programs (`renderer.compile`) and emits `contextRestored` (App then re-runs each view's warm-up, §10). three re-creates GPU
+resources lazily from the CPU-side objects. The hero portrait renderer (`src/ui/portraits.js`) has its own canvas and context and
+never touches the main one.
 
 **Pixel ratio.** `min(devicePixelRatio, quality dpr cap)`, re-read on every `resize()` and on a `matchMedia('(resolution: …dppx)')`
 change (moving the window to another monitor or zooming the browser fires no resize on some platforms).
@@ -1034,7 +1056,7 @@ change (moving the window to another monitor or zooming the browser fires no res
 ### 12.2 GameView (`src/view/GameView.js`)
 
 Created per level by App: `new GameView({ game, renderer, appBus, fxLayer, settings })`. Exposes `scene camera sun hemi map views fx
-interaction cameraController world`, `update(dt, realDt)`, `toScreen(x, y, z, out?) -> {x, y} | null`, `dispose()`. Calls
+interaction cameraController world`, `update(dt, realDt)`, `toScreen(x, y, z, out?) -> {x, y} | null`, `rewarm()` (re-runs the shader warm-up after a context restore), `dispose()`. Calls
 `map.applyEnvironment(this)` (biome fog, lights, exposure, bloom) after setting defaults.
 
 **CameraController**: orbit RTS camera; `enabled goalYaw goalPitch goalDistance consumedClick focus(x, z, distance?) addShake(amount)
@@ -1190,15 +1212,20 @@ renderer and `view.fx.settings`):
 
 **Requested vs effective quality.** The saved setting is what the player asked for; `renderer.quality` is what runs and can be
 lower: a session override (`?quality=low|medium|high` in the URL, `app.qualityOverride`, never saved; picking a quality in Settings
-replaces it), a capability cap (`renderer.qualityCap`, e.g. no float colour buffers → Low) or a failed framebuffer check. Views and FX
-density follow the effective quality (`app.viewSettings()`). The self-check and repeated context losses lower the *saved* setting
-(one step, with a toast), so the next launch starts where it works. Settings shows the reason under the Quality buttons.
+saves the choice and removes the parameter from the address bar, so a reload keeps it), a capability cap (`renderer.qualityCap`,
+e.g. no float colour buffers → Low) or a failed framebuffer check. Views and FX density follow the effective quality
+(`app.viewSettings()`). The self-check and repeated context losses lower the *saved* setting (one step, with a toast), so the next
+launch starts where it works; during a `?quality=` session they lower only the session (and rewrite the parameter), never the
+saved setting. Settings shows the reason under the Quality buttons, and the buttons and hint follow every `qualityChanged`
+(automatic step-downs and caps included).
 
 **Graphics info** (Settings > Graphics info, `src/ui/screens/graphicsInfo.js`): GPU vendor/renderer, WebGL version, requested /
 effective quality and cap reason, pixel ratio, canvas and drawing-buffer size, MSAA samples, float-buffer support, firewall,
-context-loss / self-check counters with the last check, and the recent `app.diag` errors and events. "Copy" uses the
-Clipboard API, then `execCommand('copy')`, then selects the text in a textarea for manual copying (`graphicsReport(app)` builds
-the plain-text report).
+context-loss / self-check counters with the last check (and the quality it ran at: on Low or while the context is lost the check
+is off and an earlier problem is shown as history), and the recent `app.diag` errors and events. The summary uses player words
+(capitalised qualities, "black picture" / "corrupted picture"); the report keeps the raw values. "Copy" uses the Clipboard API,
+then `execCommand('copy')`, then selects the text for manual copying with a hint for the input type (long-press on touch, ⌘C on
+Apple keyboards, Ctrl+C otherwise). `graphicsReport(app)` builds the plain-text report.
 
 ---
 
@@ -1269,7 +1296,8 @@ Facts about the merged code that contributors should know (not necessarily bugs)
   Heroic challenges understate what a human can do.
 - Graphics robustness: the self-check only runs with post-processing (medium / high); Low draws straight to the canvas and
   has nothing to fall back to. It catches a frame that is (almost) entirely black or non-finite, not partial corruption
-  (a single NaN-black object, wrong colours) and not a white-out (the firewall's `HDR_CEIL` clamp is what prevents one). The firewall turns NaN pixels black, so a shader that still produces NaN shows
+  (a single NaN-black object, wrong colours) and not a white-out (the firewall's `HDR_CEIL` clamp and bright-pass limits are
+  what prevent one; a dense field of large finite garbage can still brighten the bloom). The firewall turns NaN pixels black, so a shader that still produces NaN shows
   as black specks instead of a black screen. Headless Chromium uses SwiftShader, which returns `|x|^y` for a negative
   `pow` base; the Direct3D behaviour is only reproduced by the shader-source emulation in the verification scripts, so new
   shaders must follow the §12.1 rule by inspection. Context loss is tested with `WEBGL_lose_context`, not a real driver
