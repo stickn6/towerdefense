@@ -30,7 +30,8 @@ import { GLSL_FINITE } from './shaderGuards.js';
  *
  * Self-check: every ~1.5 s a 16x9 probe summarises the HDR scene target (before OutputPass) and the
  * tone-mapped image (after it) — non-finite and near-black tap fractions — and reads it back
- * asynchronously (PBO + fence, no stall). Three bad checks in a row emit 'selfCheckFailed'.
+ * asynchronously (PBO + fence, no stall). Three bad checks in a row (a probe that was not drawn or could
+ * not be read counts as bad) emit 'selfCheckFailed'.
  *
  * API: setQuality(q) setScene(scene, camera) setBloom(strength, threshold, radius) setExposure(v)
  *      setGrade({contrast, saturation, vignette, shadowTint, highTint}) flash(color, amount)
@@ -335,7 +336,7 @@ export class Renderer {
     this.firewall = true;
     this.contextLost = false;
     this.stats = { contextLost: 0, contextRestored: 0, selfCheckFailures: 0, fboFallbacks: 0 };
-    this.selfCheck = { enabled: true, ...SELF_CHECK, nextAt: 0, pending: false, consecutive: 0, checks: 0, last: null };
+    this.selfCheck = { enabled: true, ...SELF_CHECK, nextAt: 0, pending: false, consecutive: 0, checks: 0, probeFailures: 0, last: null };
     this._gen = 0; // bumped on every change that invalidates an in-flight probe readback
     this._flash = 0;
     this._flashDecay = 4;
@@ -758,6 +759,9 @@ export class Renderer {
     r.setRenderTarget(null);
     const gen = this._gen;
     sc.pending = true;
+    // clear first (alpha 0): a readback that silently delivers nothing must not pass for a drawn probe
+    this._bufHdr.fill(0);
+    this._bufLdr.fill(0);
     Promise.all([
       r.readRenderTargetPixelsAsync(this._probeHdr, 0, 0, PROBE_W, PROBE_H, this._bufHdr),
       r.readRenderTargetPixelsAsync(this._probeLdr, 0, 0, PROBE_W, PROBE_H, this._bufLdr),
@@ -765,16 +769,27 @@ export class Renderer {
       (res) => {
         if (gen !== this._gen) return;
         sc.pending = false;
-        if (res[0] && res[1] && !this.contextLost) this._evaluate();
+        if (!this.contextLost) this._evaluate(res[0] && res[1] ? null : 'probe not drawn');
       },
-      () => {
-        if (gen === this._gen) sc.pending = false;
+      (err) => {
+        if (gen !== this._gen) return;
+        sc.pending = false;
+        if (!this.contextLost) this._evaluate('probe readback failed: ' + (err?.message || err || 'rejected'));
       },
     );
   }
 
-  _evaluate() {
+  /**
+   * Judge one check. `failure` is set when the probes could not be read; a probe whose cells do not all carry
+   * alpha 255 (PROBE_FS always writes 1) was not drawn either. Both count as failed checks: a post chain that
+   * cannot even draw a 16x9 summary is not producing a picture.
+   */
+  _evaluate(failure = null) {
     const sc = this.selfCheck;
+    const drawn = (buf) => {
+      for (let i = 3; i < buf.length; i += 4) if (buf[i] !== 255) return false;
+      return true;
+    };
     const agg = (buf) => {
       let bad = 0;
       let dark = 0;
@@ -788,14 +803,20 @@ export class Renderer {
       const k = 1 / (255 * n);
       return { bad: +(bad * k).toFixed(4), dark: +(dark * k).toFixed(4), lum: +(lum * k).toFixed(4) };
     };
+    if (!failure && !(drawn(this._bufHdr) && drawn(this._bufLdr))) failure = 'probe not drawn';
     const hdr = agg(this._bufHdr);
     const ldr = agg(this._bufLdr);
     const reasons = [];
-    if (hdr.bad >= sc.nonFinite) reasons.push('non-finite scene');
-    if (hdr.bad + hdr.dark >= sc.black) reasons.push('black scene');
-    if (ldr.bad >= sc.nonFinite || ldr.bad + ldr.dark >= sc.black) reasons.push('black output');
+    if (failure) {
+      reasons.push('no probe output');
+      sc.probeFailures++;
+    } else {
+      if (hdr.bad >= sc.nonFinite) reasons.push('non-finite scene');
+      if (hdr.bad + hdr.dark >= sc.black) reasons.push('black scene');
+      if (ldr.bad >= sc.nonFinite || ldr.bad + ldr.dark >= sc.black) reasons.push('black output');
+    }
     sc.checks++;
-    sc.last = { t: Math.round(performance.now()), quality: this.quality, hdr, ldr, reasons };
+    sc.last = { t: Math.round(performance.now()), quality: this.quality, hdr, ldr, reasons, ...(failure ? { failure } : {}) };
     sc.consecutive = reasons.length ? sc.consecutive + 1 : 0;
     if (sc.consecutive >= sc.required) {
       sc.consecutive = 0;
@@ -865,7 +886,7 @@ export class Renderer {
       firewall: this.firewall,
       contextLost: this.contextLost,
       stats: { ...this.stats },
-      selfCheck: { enabled: sc.enabled, checks: sc.checks, consecutive: sc.consecutive, last: sc.last },
+      selfCheck: { enabled: sc.enabled, checks: sc.checks, consecutive: sc.consecutive, probeFailures: sc.probeFailures, last: sc.last },
     };
   }
 
