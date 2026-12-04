@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { FxHandlers, FxModules, ring, bolt, beam } from './Fx.js';
 import { envUniforms } from '../map/envMaterial.js';
 import { T } from '../../sim/constants.js';
+import { GLSL_SAFE_ATAN } from '../shaderGuards.js';
 
 // ====================================================================== GPU particle field
 const FIELD_VERT = /* glsl */ `
@@ -654,10 +655,11 @@ function riftMaterial(color) {
     vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform float uTime, uOpen; uniform vec3 uColor; varying vec2 vUv;
+      ${GLSL_SAFE_ATAN}
       void main(){
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
-        float a = atan(p.y, p.x);
+        float a = safeAtan(p.y, p.x);
         float sw = 0.5 + 0.5 * sin(a * 4.0 + r * 12.0 - uTime * 6.0);
         float edge = smoothstep(1.0, 0.8, r);
         float rim = smoothstep(0.7, 0.92, r) * edge;

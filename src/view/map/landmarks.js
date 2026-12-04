@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { compose, at, warp } from './decor.js';
 import { envMaterial } from './envMaterial.js';
+import { GLSL_SAFE_ATAN } from '../shaderGuards.js';
 
 /**
  * Landmarks: the spawn rift (portal), the Aether Core and power-node markers.
@@ -27,10 +28,11 @@ function swirlMaterial(color, opts = {}) {
     vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform float uTime, uOpen, uIntensity; uniform vec3 uColor, uColor2; varying vec2 vUv;
+      ${GLSL_SAFE_ATAN}
       void main(){
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
-        float a = atan(p.y, p.x);
+        float a = safeAtan(p.y, p.x);
         float sw = sin(a * 3.0 + r * 10.0 - uTime * 4.0) * 0.5 + 0.5;
         float sw2 = sin(a * 5.0 - r * 14.0 - uTime * 2.6) * 0.5 + 0.5;
         float edge = smoothstep(1.0, 0.72, r);
@@ -58,7 +60,8 @@ function shaftMaterial(color, strength = 0.6) {
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform float uTime, uStrength; varying vec2 vUv;
       void main(){
-        float fade = pow(1.0 - vUv.y, 1.6);
+        // vUv.y > 1 on MSAA edge pixels (extrapolated varying): pow() of a negative base is NaN on D3D
+        float fade = pow(max(1.0 - vUv.y, 0.0), 1.6);
         float bands = 0.75 + 0.25 * sin(vUv.y * 18.0 - uTime * 3.0 + vUv.x * 6.2831);
         gl_FragColor = vec4(uColor * uStrength * bands, fade * uStrength);
       }`,

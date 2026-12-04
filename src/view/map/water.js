@@ -70,7 +70,7 @@ function waterMaterial(theme) {
         col = mix(col, col * 0.82, smoothstep(0.45, 0.7, waves));
         // caustic ridges
         float ridge = 1.0 - abs(waves * 2.0 - 1.0);
-        col += uShallow * pow(ridge, 6.0) * 0.35;
+        col += uShallow * pow(max(ridge, 0.0), 6.0) * 0.35;
         // glints
         float g = wNoise(p * 11.0 + vec2(t * 0.9, -t * 0.7));
         col += uSun * smoothstep(0.9, 0.98, g) * 0.45 * (0.6 + 0.4 * sin(t * 3.0 + p.x * 4.0));

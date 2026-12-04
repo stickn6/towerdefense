@@ -3,6 +3,7 @@ import { envMaterial } from './envMaterial.js';
 import { GeoBatch, trs } from './batch.js';
 import { paint } from './decor.js';
 import { makeBoardOcclusionTest } from './viewFilter.js';
+import { GLSL_SAFE_ATAN } from '../shaderGuards.js';
 
 /**
  * Sky dome: a camera-centred sphere with a procedural gradient (zenith / horizon band / abyss),
@@ -69,6 +70,7 @@ export function buildSky(theme) {
       uniform float uMoonSize;
       uniform float uHorizonY, uSunSize, uSunGlow, uStars, uAurora, uNebula, uCloudSea, uTime, uTintAmt;
       varying vec3 vDir;
+      ${GLSL_SAFE_ATAN}
 
       float hash3(vec3 p) {
         p = fract(p * 0.3183099 + 0.1);
@@ -109,7 +111,10 @@ export function buildSky(theme) {
           float md = dot(d, uMoonDir);
           float disc = smoothstep(cos(uMoonSize), cos(uMoonSize * 0.92), md);
           // crescent: subtract a disc offset away from the sun side
-          vec3 off = normalize(uMoonDir + normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0))) * uMoonSize * 0.9);
+          // a moon straight overhead has no "side" (cross() = 0, normalize(0) = NaN): use +X there
+          vec3 side = cross(uMoonDir, vec3(0.0, 1.0, 0.0));
+          side = dot(side, side) > 1e-8 ? normalize(side) : vec3(1.0, 0.0, 0.0);
+          vec3 off = normalize(uMoonDir + side * uMoonSize * 0.9);
           float shadow = smoothstep(cos(uMoonSize * 0.95), cos(uMoonSize * 0.85), dot(d, off));
           col += uMoonColor * pow(max(md, 0.0), 900.0) * 0.35;
           col = mix(col, uMoonColor * 1.3, disc * (1.0 - shadow * 0.85));
@@ -130,7 +135,7 @@ export function buildSky(theme) {
 
         #ifdef USE_AURORA
         {
-          float az = atan(d.x, d.z);
+          float az = safeAtan(d.x, d.z);
           float centre = uHorizonY - 0.16 + 0.06 * sin(az * 3.0 + uTime * 0.12) + 0.035 * sin(az * 7.0 - uTime * 0.09);
           float dist = d.y - centre;
           float curtain = smoothstep(-0.025, 0.0, dist) * exp(-max(dist, 0.0) * 5.0);

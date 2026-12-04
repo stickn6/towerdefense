@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FxModules } from './Fx.js';
 import { fxGeo, rgb } from './fxkit.js';
+import { GLSL_SAFE_ATAN } from '../shaderGuards.js';
 
 /**
  * Status visuals + hit feedback for enemies (FxModule 'statusFx').
@@ -119,9 +120,10 @@ const RING_MAT = () =>
       void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform float uTime; varying vec2 vUv;
+      ${GLSL_SAFE_ATAN}
       void main() {
         float r = length(vUv);
-        float ang = atan(vUv.y, vUv.x);
+        float ang = safeAtan(vUv.y, vUv.x);
         float ring = max(0.0, 1.0 - abs(r - 0.85) / 0.1);
         float dash = 0.55 + 0.45 * step(0.5, fract(ang * 1.9099 + uTime * 0.6));
         float a = ring * ring * dash + max(0.0, 0.75 - r) * 0.18;

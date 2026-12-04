@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rgb } from './fxkit.js';
+import { GLSL_SAFE_ATAN } from '../shaderGuards.js';
 
 /**
  * GPU-friendly CPU-simulated particle system: ONE THREE.Points draw call per system.
@@ -64,6 +65,7 @@ export class Particles {
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vColor; varying float vAlpha; varying float vShape; varying float vRot;
+        ${GLSL_SAFE_ATAN}
         void main() {
           vec2 p = gl_PointCoord - 0.5;
           float s = vShape;
@@ -99,7 +101,7 @@ export class Particles {
             a = (1.0 - smoothstep(0.22, 0.3, bar)) * (1.0 - smoothstep(0.8, 0.92, max(q.x, q.y)));
             a = max(a, max(0.0, 1.0 - r) * 0.25);
           } else if (s < 5.5) {                // lumpy smoke puff
-            float ang = atan(p.y, p.x);
+            float ang = safeAtan(p.y, p.x); // p = (0, 0) at the centre of an odd-sized point
             float edge = 0.86 + 0.1 * sin(ang * 5.0 + vRot * 3.0) + 0.05 * sin(ang * 9.0 - vRot * 2.0);
             a = 1.0 - smoothstep(edge * 0.35, edge, r);
             col *= 0.88 + 0.24 * (0.5 - p.y);

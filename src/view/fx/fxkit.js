@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLSL_SAFE_ATAN } from '../shaderGuards.js';
 
 /**
  * FX kit: pooled, allocation-free building blocks shared by every FX module.
@@ -203,23 +204,25 @@ const GROUND_FS = /* glsl */ `
   uniform vec3 uColor; uniform vec3 uColor2; uniform float uOpacity; uniform float uMode; uniform float uThick;
   uniform float uTime; uniform float uInner; uniform float uBright;
   varying vec2 vUv;
+  ${GLSL_SAFE_ATAN}
   void main() {
     float r = length(vUv);
     if (r > 1.0) discard;
+    float thick = max(uThick, 0.001);
     float a = 0.0;
     vec3 col = uColor;
     if (uMode < 0.5) {
       float k = 1.0 - r;
       a = k * k * (0.4 + 0.6 * k);
     } else if (uMode < 1.5) {
-      float c = 1.0 - uThick;
-      float d = abs(r - c) / uThick;
+      float c = 1.0 - thick;
+      float d = abs(r - c) / thick;
       a = max(0.0, 1.0 - d);
       a = a * a;
       a += uInner * (1.0 - r) * (1.0 - r);
       col = mix(uColor2, uColor, clamp(a, 0.0, 1.0));
     } else if (uMode < 2.5) {
-      float ang = atan(vUv.y, vUv.x);
+      float ang = safeAtan(vUv.y, vUv.x);
       float ring1 = 1.0 - smoothstep(0.0, 0.035, abs(r - 0.93));
       float ring2 = 1.0 - smoothstep(0.0, 0.025, abs(r - 0.68));
       float band = step(0.7, r) * step(r, 0.9);
@@ -229,15 +232,15 @@ const GROUND_FS = /* glsl */ `
       a = max(a, tri1 * step(r, 0.69));
       a += (1.0 - r) * 0.18;
     } else if (uMode < 3.5) {
-      float ang = atan(vUv.y, vUv.x);
+      float ang = safeAtan(vUv.y, vUv.x);
       float arms = sin(ang * 3.0 + r * 9.0 - uTime * 5.0) * 0.5 + 0.5;
       float edge = 1.0 - smoothstep(0.75, 1.0, r);
       a = edge * (0.55 + 0.45 * arms);
       col = mix(uColor2, uColor, smoothstep(0.15, 0.95, r) * (0.5 + 0.5 * arms));
     } else {
-      float c = 1.0 - uThick;
-      float front = 1.0 - smoothstep(0.0, uThick * 0.35, abs(r - c));
-      float trail = smoothstep(c - uThick * 3.0, c, r) * step(r, c) * 0.45;
+      float c = 1.0 - thick;
+      float front = 1.0 - smoothstep(0.0, thick * 0.35, abs(r - c));
+      float trail = smoothstep(c - thick * 3.0, c, r) * step(r, c) * 0.45;
       a = front + trail;
       col = mix(uColor, vec3(1.0), front * 0.6);
     }
@@ -255,7 +258,7 @@ const BILL_FS = /* glsl */ `
     vec2 p = vUv;
     float r = length(p);
     if (r > 1.0) discard;
-    float glow = pow(1.0 - r, 2.6) * 0.8;
+    float glow = pow(max(1.0 - r, 0.0), 2.6) * 0.8;
     float core = pow(max(0.0, 1.0 - r * 3.2), 2.0);
     float a = glow + core;
     if (uMode > 0.5 && uMode < 1.5) {
@@ -264,7 +267,7 @@ const BILL_FS = /* glsl */ `
       float rays = max(0.0, 1.0 - q.x * 14.0) * (1.0 - q.y) + max(0.0, 1.0 - q.y * 14.0) * (1.0 - q.x);
       a += rays * 0.9;
     } else if (uMode > 1.5) {
-      a = pow(smoothstep(0.55, 0.97, r) * (1.0 - smoothstep(0.97, 1.0, r)), 1.5) * 1.4 + glow * 0.15;
+      a = pow(max(smoothstep(0.55, 0.97, r) * (1.0 - smoothstep(0.97, 1.0, r)), 0.0), 1.5) * 1.4 + glow * 0.15;
     }
     vec3 col = mix(uColor, vec3(1.0), clamp(core * 0.8, 0.0, 1.0)) * uBright;
     gl_FragColor = vec4(col, clamp(a, 0.0, 1.0) * uOpacity);
@@ -292,8 +295,9 @@ const FIRE_FS = /* glsl */ `
   varying vec3 vView; varying vec3 vObj; varying float vRand;
   void main() {
     if (vRand < uDissolve) discard;
-    vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
-    float facing = abs(n.z);
+    // facet normal from derivatives; a degenerate (zero) cross product must not normalize() to NaN
+    vec3 n = cross(dFdx(vView), dFdy(vView));
+    float facing = abs(n.z) / max(length(n), 1e-20);
     float h = clamp(uHeat * (0.72 + 0.5 * facing) + (vRand - 0.5) * 0.3 + vObj.y * 0.08, 0.0, 1.6);
     vec3 col = h > 0.5 ? mix(uMid, uHot, min(1.0, (h - 0.5) / 0.6)) : mix(uCool, uMid, h / 0.5);
     col *= 1.0 + max(0.0, h - 0.75) * 1.4;
@@ -317,10 +321,11 @@ const SHELL_FS = /* glsl */ `
   void main() {
     float a;
     if (uMode > 0.5) {
-      a = pow(1.0 - smoothstep(0.0, 1.0, vLen), 1.6) * 0.9;
+      a = pow(max(1.0 - smoothstep(0.0, 1.0, vLen), 0.0), 1.6) * 0.9;
     } else {
-      float f = 1.0 - abs(dot(normalize(vN), vV));
-      a = pow(f, 3.0) * 1.1 + 0.02;
+      // vN can interpolate to ~0 and |vV| > 1 under MSAA extrapolation: keep f >= 0 and finite
+      float f = 1.0 - abs(dot(vN, vV)) * inversesqrt(max(dot(vN, vN), 1e-12));
+      a = pow(max(f, 0.0), 3.0) * 1.1 + 0.02;
     }
     gl_FragColor = vec4(uColor * uBright, clamp(a, 0.0, 1.0) * uOpacity);
     ${OUT}
@@ -338,9 +343,10 @@ const RIBBON_FS = /* glsl */ `
   uniform vec3 uColor; uniform float uOpacity; uniform float uCore; uniform float uBright;
   varying float vSide;
   void main() {
+    // |vSide| > 1 on MSAA edge pixels (extrapolated varying): pow() of a negative base is NaN on D3D
     float d = abs(vSide);
     float core = 1.0 - smoothstep(0.0, 0.32, d);
-    float glow = pow(1.0 - d, 1.8);
+    float glow = pow(max(1.0 - d, 0.0), 1.8);
     vec3 col = uColor * glow * uBright + vec3(1.0) * core * uCore;
     gl_FragColor = vec4(col, clamp(glow * 0.85 + core, 0.0, 1.0) * uOpacity);
     ${OUT}
@@ -603,9 +609,10 @@ const DECAL_VS = /* glsl */ `
   }`;
 const DECAL_FS = /* glsl */ `
   varying vec2 vUv; varying float vAlpha; varying float vSeed; varying vec3 vColor; varying float vKind;
+  ${GLSL_SAFE_ATAN}
   void main() {
     float r = length(vUv);
-    float ang = atan(vUv.y, vUv.x);
+    float ang = safeAtan(vUv.y, vUv.x);
     float edge = 0.78 + 0.12 * sin(ang * 5.0 + vSeed * 6.3) + 0.07 * sin(ang * 11.0 + vSeed * 17.0) + 0.04 * sin(ang * 23.0 + vSeed * 3.0);
     float a;
     vec3 col = vColor;
