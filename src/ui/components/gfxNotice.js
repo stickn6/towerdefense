@@ -24,6 +24,17 @@ export class GfxNotice {
       } catch {
         /* reload anyway */
       }
+      // a ?quality= session override would win over the saved setting: drop it
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('quality')) {
+          url.searchParams.delete('quality');
+          window.location.replace(url.toString());
+          return;
+        }
+      } catch {
+        /* fall through */
+      }
       window.location.reload();
     };
     this.el = h(
@@ -38,7 +49,7 @@ export class GfxNotice {
             app.renderer.quality !== 'low' ? h('button.btn.small.primary', { type: 'button', onclick: reloadLow }, 'Reload on Low quality') : null,
           )
         : null,
-      stuck ? h('div.gfx-notice-hint', null, 'If this keeps happening, set Graphics quality to Low in Settings.') : null,
+      stuck ? h('div.gfx-notice-hint', null, app.renderer.quality !== 'low' ? 'If this keeps happening, set Graphics quality to Low in Settings.' : 'If this keeps happening, close other tabs or apps that use the GPU, or update the graphics driver.') : null,
     );
     this.root.append(this.el);
   }

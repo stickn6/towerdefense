@@ -144,6 +144,8 @@ export class App {
     if (type === 'qualityCapped') {
       const why = detail.reason === 'no-float-color-buffer' ? "this device can't render the bloom and HDR effects" : "the graphics driver couldn't set up the effects";
       this.notify(`Graphics quality limited to ${QUALITY_LABEL[detail.quality]}: ${why}.`, 'warn', 6000);
+      // a cap found while the Renderer is still being constructed: nothing to sync yet (the toast is queued)
+      if (!this.renderer) return;
       this._syncViewSettings();
       this.bus.emit('qualityChanged', { requested: this.renderer.requestedQuality, quality: this.renderer.quality, reason: detail.reason });
     } else if (type === 'selfCheckFailed') {
