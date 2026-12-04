@@ -32,6 +32,19 @@ function qualityFromUrl() {
   }
 }
 
+/** rewrite (or, with null, drop) the ?quality= parameter in the address bar without reloading */
+function setUrlQuality(q) {
+  try {
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get('quality') || null) === q) return;
+    if (q) url.searchParams.set('quality', q);
+    else url.searchParams.delete('quality');
+    window.history.replaceState(window.history.state, '', url.toString());
+  } catch {
+    /* no history API (or a sandboxed frame): the override still ends for this session */
+  }
+}
+
 /**
  * Application shell: owns the renderer, the profile, audio, UI and the current level.
  *
@@ -93,16 +106,29 @@ export class App {
     return this.profile.settings;
   }
 
-  setSetting(key, value) {
+  /**
+   * opts.reason (quality only): 'setting' (the player's choice, default) or 'self-check' / 'context-loss' (an
+   * automatic step-down); passed on in 'qualityChanged'.
+   */
+  setSetting(key, value, { reason = 'setting' } = {}) {
     this.profile.setSetting(key, value);
     if (key === 'quality') {
-      // an explicit choice replaces the session's ?quality= override
-      this.qualityOverride = null;
+      if (reason === 'setting') {
+        // an explicit choice replaces the session's ?quality= override, in the address bar too (a reload keeps it)
+        if (this.qualityOverride) setUrlQuality(null);
+        this.qualityOverride = null;
+        // graphics resets at the quality the player just replaced no longer count towards a step-down
+        this._lossTimes = [];
+      }
       this.renderer.setQuality(value);
     }
     this._syncViewSettings();
     this.bus.emit('settingsChanged', { key, value });
-    if (key === 'quality') this.bus.emit('qualityChanged', { requested: this.renderer.requestedQuality, quality: this.renderer.quality, reason: 'setting' });
+    if (key === 'quality') this._emitQualityChanged(reason);
+  }
+
+  _emitQualityChanged(reason) {
+    this.bus.emit('qualityChanged', { requested: this.renderer.requestedQuality, quality: this.renderer.quality, reason });
   }
 
   /** settings as the views see them: `quality` is the quality the renderer actually runs (override, caps) */
@@ -128,13 +154,26 @@ export class App {
     if (r.persistent) this.notify(`Part of the game (${where}) keeps failing. It keeps running; details are in Settings › Graphics info.`, 'warn', 6000);
   }
 
-  /** step the saved graphics quality down one level (never below Low); returns the new quality or null */
-  _stepQualityDown(reason, text) {
+  /**
+   * Step graphics quality down one level from what runs now (never below Low); returns the new quality or null.
+   * reason: 'self-check' | 'context-loss' (sent with qualityChanged); why: detail for the diagnostics log.
+   * Normally the saved setting changes, so the next launch starts where it works. During a ?quality= session only
+   * the session steps down (the saved setting is the player's and stays as it is), and the link's parameter follows,
+   * so a reload does not go straight back to the failing quality.
+   */
+  _stepQualityDown(reason, why, text) {
     const from = this.renderer.quality;
     const to = lowerQuality(from);
     if (!to) return null;
-    this.setSetting('quality', to);
-    this.diag.event('stepDown', { from, to, reason });
+    const session = !!this.qualityOverride;
+    if (session) {
+      this.qualityOverride = to;
+      setUrlQuality(to);
+      this.renderer.setQuality(to);
+      this._syncViewSettings();
+      this._emitQualityChanged(reason);
+    } else this.setSetting('quality', to, { reason });
+    this.diag.event('stepDown', { from, to, reason: why, ...(session ? { session } : {}) });
     this.notify(text.replace('{q}', QUALITY_LABEL[to]), 'warn', 7000);
     return to;
   }
@@ -142,14 +181,18 @@ export class App {
   _onRendererEvent(type, detail) {
     this.diag.event(type, detail);
     if (type === 'qualityCapped') {
-      const why = detail.reason === 'no-float-color-buffer' ? "this device can't render the bloom and HDR effects" : "the graphics driver couldn't set up the effects";
-      this.notify(`Graphics quality limited to ${QUALITY_LABEL[detail.quality]}: ${why}.`, 'warn', 6000);
-      // a cap found while the Renderer is still being constructed: nothing to sync yet (the toast is queued)
+      // emitted once the renderer runs the capped quality; a cap that does not lower what runs needs no toast
+      if (detail.quality !== detail.requested) {
+        const why = detail.reason === 'no-float-color-buffer' ? "this device can't run the glow effects" : "the graphics driver couldn't set up the effects";
+        this.notify(`Graphics quality limited to ${QUALITY_LABEL[detail.quality]}: ${why}.`, 'warn', 6000);
+      }
+      // a cap found while the Renderer is still being constructed: nothing to sync yet (the toast is queued).
+      // A view under construction (the cap fired from its setScene) is synced by startLevel / startBackdrop.
       if (!this.renderer) return;
       this._syncViewSettings();
-      this.bus.emit('qualityChanged', { requested: this.renderer.requestedQuality, quality: this.renderer.quality, reason: detail.reason });
+      this._emitQualityChanged(detail.reason);
     } else if (type === 'selfCheckFailed') {
-      this._stepQualityDown('self-check: ' + detail.reasons.join(', '), "Graphics quality lowered to {q} because the picture wasn't rendering correctly. You can change it in Settings.");
+      this._stepQualityDown('self-check', 'self-check: ' + detail.reasons.join(', '), "Graphics quality lowered to {q} because the picture wasn't rendering correctly. You can change it in Settings.");
     } else if (type === 'contextLost') {
       const now = performance.now();
       this._lossTimes = this._lossTimes.filter((t) => now - t < LOSS_STEP.windowMs);
@@ -173,7 +216,7 @@ export class App {
       }
       if (this._lossTimes.length >= LOSS_STEP.count) {
         this._lossTimes = [];
-        this._stepQualityDown('repeated context loss', 'Graphics quality lowered to {q} after repeated graphics device resets. You can change it in Settings.');
+        this._stepQualityDown('context-loss', 'repeated context loss', 'Graphics quality lowered to {q} after repeated graphics device resets. You can change it in Settings.');
       }
       this.bus.emit('gfxContext', { state: 'restored' });
     }
@@ -196,6 +239,8 @@ export class App {
     this.game = game;
     this.levelOpts = { ...opts, levelId: level.id, mode };
     this.view = new GameView({ game, renderer: this.renderer, appBus: this.bus, fxLayer: this.fxLayer, settings: this.viewSettings(), onError: this._onViewError });
+    // the view's setScene can cap the quality (post chain targets are checked when first built): follow what runs
+    this._syncViewSettings();
     this.speed = 1;
     this.paused = false;
     this.acc = 0;
@@ -269,6 +314,7 @@ export class App {
     view.cameraController.goalPitch = 0.75;
     const bot = new AutoPlayer(game, { skill: 1, thinkEvery: 0.5 });
     this.backdrop = { game, view, bot, acc: 0 };
+    this._syncViewSettings();
   }
 
   stopBackdrop() {

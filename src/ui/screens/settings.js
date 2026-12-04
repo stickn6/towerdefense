@@ -10,8 +10,11 @@ const QUALITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
 /** hint under the Quality row: what actually runs when a ?quality= link or the device limits it */
 function qualityHint(app) {
   const r = app.renderer;
-  if (app.qualityOverride) return `Set to ${QUALITY_LABEL[app.qualityOverride]} by the link (?quality=${app.qualityOverride}) for this session — pick one to keep it.`;
-  if (r.quality !== r.requestedQuality) return `This device runs at most ${QUALITY_LABEL[r.quality]} (${r.capReason === 'no-float-color-buffer' ? 'no HDR colour buffers' : 'effects could not be set up'}).`;
+  if (app.qualityOverride) return `Using ${QUALITY_LABEL[app.qualityOverride]} for this visit only (from the link). Choose a quality to save it.`;
+  if (r.quality !== r.requestedQuality)
+    return r.capReason === 'no-float-color-buffer'
+      ? `This device can't run the glow effects, so ${QUALITY_LABEL[r.quality]} is used.`
+      : `The graphics driver couldn't set up the effects, so ${QUALITY_LABEL[r.quality]} is used.`;
   return 'Shadows, bloom glow and resolution';
 }
 
@@ -42,23 +45,25 @@ export function settingsPanel(ui, opts = {}) {
     row('Sound effects', volume('sfxVolume')),
     row('Mute all', toggle(s.muted, (v) => set('muted', v)), 'Also: press M in battle'),
   );
-  const qualityRow = row(
-    'Quality',
-    segmented(
-      [
-        { value: 'low', label: 'Low', tip: 'No shadows or bloom — best for older devices' },
-        { value: 'medium', label: 'Medium' },
-        { value: 'high', label: 'High', tip: 'Shadows, bloom and full resolution' },
-      ],
-      app.qualityOverride || s.quality || 'high',
-      (v) => {
-        set('quality', v);
-        const hint = qualityRow.querySelector('.set-hint');
-        if (hint) hint.textContent = qualityHint(app);
-      },
-    ),
-    qualityHint(app),
+  const qualitySeg = segmented(
+    [
+      { value: 'low', label: 'Low', tip: 'No shadows or bloom — best for older devices' },
+      { value: 'medium', label: 'Medium' },
+      { value: 'high', label: 'High', tip: 'Shadows, bloom and full resolution' },
+    ],
+    app.qualityOverride || s.quality || 'high',
+    (v) => set('quality', v), // the qualityChanged listener below refreshes the hint
   );
+  const qualityRow = row('Quality', qualitySeg, qualityHint(app));
+  // follow every change of the quality that runs, automatic ones too (self-check / device-reset step-downs, caps).
+  // The panel has no destroy hook (screen and pause-menu modal both just drop it): it unsubscribes on the first
+  // event after it left the page.
+  const offQuality = app.bus.on('qualityChanged', () => {
+    if (!qualityRow.isConnected) return offQuality();
+    qualitySeg.setValue(app.qualityOverride || app.settings.quality || 'high');
+    const hint = qualityRow.querySelector('.set-hint');
+    if (hint) hint.textContent = qualityHint(app);
+  });
   const gfx = section(
     'Graphics',
     '🎨',

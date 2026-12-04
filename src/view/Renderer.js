@@ -421,31 +421,46 @@ export class Renderer {
     return ok.length ? Math.max(...ok) : 0;
   }
 
+  /**
+   * Lower the cap. 'qualityCapped' is announced by the outermost setQuality() once `quality` holds the capped
+   * value (listeners read renderer.quality), not here: a cap found while building the post chain re-enters
+   * setQuality before the quality has moved.
+   */
   _cap(q, reason, detail = {}) {
     this.qualityCap = minQuality(this.qualityCap, q);
     this.capReason = reason;
-    this._emit('qualityCapped', { quality: this.qualityCap, reason, ...detail });
+    this._capNotice = { reason, ...detail };
   }
 
   // ---------------------------------------------------------------- quality / scene
   setQuality(q) {
-    if (!QUALITY[q]) q = 'high';
-    this.requestedQuality = q;
-    q = minQuality(q, this.qualityCap);
-    this.quality = q;
-    const Q = QUALITY[q];
-    this.renderer.setPixelRatio(this._pixelRatio());
-    if (this.renderer.shadowMap.enabled !== Q.shadows) {
-      this.renderer.shadowMap.enabled = Q.shadows;
-      // shadow-receiving programs differ: force a recompile of live materials
-      this.scene?.traverse((o) => {
-        if (!o.material) return;
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
-      });
+    this._qualityDepth = (this._qualityDepth || 0) + 1;
+    try {
+      if (!QUALITY[q]) q = 'high';
+      this.requestedQuality = q;
+      q = minQuality(q, this.qualityCap);
+      this.quality = q;
+      const Q = QUALITY[q];
+      this.renderer.setPixelRatio(this._pixelRatio());
+      if (this.renderer.shadowMap.enabled !== Q.shadows) {
+        this.renderer.shadowMap.enabled = Q.shadows;
+        // shadow-receiving programs differ: force a recompile of live materials
+        this.scene?.traverse((o) => {
+          if (!o.material) return;
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
+        });
+      }
+      this.bloomEnabled = Q.post;
+      this._rebuildComposer();
+      this.resize();
+    } finally {
+      this._qualityDepth--;
     }
-    this.bloomEnabled = Q.post;
-    this._rebuildComposer();
-    this.resize();
+    if (!this._qualityDepth && this._capNotice) {
+      const n = this._capNotice;
+      this._capNotice = null;
+      this._emit('qualityCapped', { ...n, quality: this.quality, requested: this.requestedQuality, cap: this.qualityCap });
+    }
   }
 
   setScene(scene, camera) {
