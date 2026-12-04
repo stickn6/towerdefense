@@ -143,14 +143,28 @@ const GRADE_DEFAULTS = Object.fromEntries(
 );
 
 /**
- * Bloom firefly limits (bright-pass only; the picture itself is untouched). A texel may feed the bloom with at most
- * BLOOM_LUM_CEIL luminance, and at most BLOOM_PEAK x the luminance of its second-brightest direct neighbour.
- * Measured scene peaks are <= ~5.2 and bright features (fx, emissive trims, ribbons) span several pixels, so the
- * look is unchanged; what they stop is isolated hot texels: a sparse field of large finite garbage values (each
- * already clamped to HDR_CEIL) otherwise blurs into a white-out over the whole frame.
+ * Bloom firefly limits (bright-pass only; the picture itself is untouched). They stop isolated hot texels: a sparse
+ * field of large finite garbage values (each already clamped to HDR_CEIL) otherwise blurs into a white-out over the
+ * whole frame. A bright-pass texel may feed the bloom with at most
+ * - BLOOM_LUM_CEIL luminance, and
+ * - the larger of BLOOM_PEAK x the luminance of its second-brightest direct neighbour (a line such as an fx ribbon has
+ *   two bright neighbours, an isolated texel or pair does not) and a floor of BLOOM_FLOOR. The floor lets plausible
+ *   scene values bloom whatever their neighbours, and fades out over BLOOM_FADE (the texel's own luminance): garbage
+ *   reads far above it (one HDR_CEIL pixel is a quarter of its bright-pass texel: 16), real scene peaks below it
+ *   (measured <= ~5.2).
+ * The neighbour taps are one bright-pass texel apart: 2 scene pixels on High, 4 on Medium (quarter-resolution bright
+ * target), so on Medium the neighbour test alone took about 15-35 % of the glow off thin emissives (rings, the Aether
+ * Core, portals, trims, glints). With the floor, the glow on screen matches no limits on High and Medium (13 shots per
+ * tier, worst 32 px tile 96.5 %), and the sky-poison / D3D-emulation tests brighten no more than with the neighbour test
+ * alone (tools/bloom-check.mjs measures the glow kept and the garbage stopped). Residual: an isolated finite garbage value that reads between ~3 and 12
+ * here (12-48 per scene pixel) can still bloom with up to BLOOM_FLOOR; no source of such values is known (a NaN becomes
+ * 0, SwiftShader's resolve garbage ~3e4 is clamped to HDR_CEIL).
+ * Tests can switch the limits off with the NO_BLOOM_LIMITS define on `bloom.materialHighPassFilter`.
  */
 const BLOOM_LUM_CEIL = 8;
 const BLOOM_PEAK = 2;
+const BLOOM_FLOOR = 3;
+const BLOOM_FADE = [6, 12];
 
 /** UnrealBloom's bright-pass (LuminosityHighPassShader) with the firewall on its scene reads + the firefly limits */
 const SAFE_HIGH_PASS_FS = /* glsl */ `
@@ -165,6 +179,7 @@ const SAFE_HIGH_PASS_FS = /* glsl */ `
   vec3 tap(vec2 uv) { return max(sane4(texture2D(tDiffuse, uv)).rgb, vec3(0.0)); }
   void main() {
     vec4 texel = vec4(tap(vUv), 1.0);
+    #ifndef NO_BLOOM_LIMITS
     // one output texel in each direction (full-screen quad: the derivatives are constant)
     vec2 ox = vec2(dFdx(vUv.x), 0.0);
     vec2 oy = vec2(0.0, dFdy(vUv.y));
@@ -172,8 +187,11 @@ const SAFE_HIGH_PASS_FS = /* glsl */ `
     float c = luminance(tap(vUv + oy)), d = luminance(tap(vUv - oy));
     // the second brightest neighbour: a line (fx ribbon, trim) has two, an isolated texel or pair of texels does not
     float n2 = max(min(max(a, b), max(c, d)), max(min(a, b), min(c, d)));
-    float lim = min(${BLOOM_LUM_CEIL.toFixed(1)}, ${BLOOM_PEAK.toFixed(1)} * n2);
-    texel.rgb *= min(1.0, lim / max(luminance(texel.rgb), 1e-4));
+    float l = luminance(texel.rgb);
+    float floorLim = ${BLOOM_FLOOR.toFixed(1)} * clamp((${BLOOM_FADE[1].toFixed(1)} - l) / ${(BLOOM_FADE[1] - BLOOM_FADE[0]).toFixed(1)}, 0.0, 1.0);
+    float lim = min(${BLOOM_LUM_CEIL.toFixed(1)}, max(floorLim, ${BLOOM_PEAK.toFixed(1)} * n2));
+    texel.rgb *= min(1.0, lim / max(l, 1e-4));
+    #endif
     float v = luminance(texel.xyz);
     vec4 outputColor = vec4(defaultColor.rgb, defaultOpacity);
     float alpha = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, v);

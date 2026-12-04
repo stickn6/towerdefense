@@ -1007,9 +1007,17 @@ smeared them over whole mips and the Grade pass turned the frame black. Clamp th
 
 **NaN / Inf firewall** (`renderer.firewall`, on by default). A single non-finite HDR texel must not be able to spread:
 - the bloom bright-pass (`SAFE_HIGH_PASS_FS`, replaces UnrealBloom's `materialHighPassFilter` shader) reads through `sane4()`,
-  drops negative colour and limits what one texel may feed into the bloom: at most `BLOOM_LUM_CEIL` (8) luminance and at most
-  `BLOOM_PEAK` (2) × the luminance of its second-brightest direct neighbour (firefly filter: a line such as an fx ribbon has two
-  bright neighbours, an isolated texel or pair does not). Only the bloom input changes, never the picture itself;
+  drops negative colour and limits what one texel may feed into the bloom (firefly limits): at most `BLOOM_LUM_CEIL` (8)
+  luminance, and at most the larger of `BLOOM_PEAK` (2) × the luminance of its second-brightest direct neighbour (a line such
+  as an fx ribbon has two bright neighbours, an isolated texel or pair does not) and a floor of `BLOOM_FLOOR` (3) that fades
+  out as the texel's own luminance goes from 6 to 12 (`BLOOM_FADE`). The floor keeps plausible scene values blooming whatever
+  their neighbours (measured peaks ≤ ~5.2), while garbage reads far above it (one `HDR_CEIL` pixel is a quarter of a
+  bright-pass texel: 16). The neighbour taps are one bright-pass texel apart, i.e. 2 scene pixels on High and 4 on Medium
+  (quarter-resolution bright target), where thin emissives (rings, the Aether Core, portals, trims, glints) look isolated:
+  the neighbour test alone kept only ~81-85 % of the visible glow on Medium (~50 % on the core and portals) and ~97.7 % on
+  High; with the floor the glow matches no limits on both tiers (13 deterministic shots per tier, worst 32-px tile 96.5 %).
+  Measure with `tools/bloom-check.mjs` (bright-pass energy with vs without the limits, `NO_BLOOM_LIMITS` define), not with
+  the mean canvas luminance, which the sky dominates. Only the bloom input changes, never the picture itself;
 - `SafeOutputPass` (GLSL 3 `RawShaderMaterial`) reads the scene with `texelFetch` (one texel per pixel, so filtering can't blend a
   NaN neighbour in) through `finite4()` before tone mapping;
 - Grade sanitizes every sample it takes (the aberration taps included) and its output.
@@ -1018,8 +1026,9 @@ pure select that compilers can't fold away the way they may fold `isnan()` or `x
 black instead of the whole frame. The bright-pass and output reads use `sane4(v)` = `finite4(v)` clamped to ±`HDR_CEIL` (64):
 the garbage next to a NaN is not always non-finite (SwiftShader's MSAA resolve turns NaN samples into finite ~3·10⁴ values that
 bloom smears into a white-out), and real scene values peak far lower (measured: ≤ ~5.2 in battles with spells and bosses; ACES is
-flat above ~16). `HDR_CEIL` bounds one texel; the bright-pass limits bound a sparse field of them (0.5 % of the sky at +6·10⁴
-measured a mean canvas luminance of 230 with the ceiling alone, 169 with the limits, 161 clean). CPU side:
+flat above ~16). `HDR_CEIL` bounds one texel; the bright-pass limits bound a sparse field of them (0.5 % of the sky at +6·10⁴,
+High 1080p, mean canvas luminance with the ceiling alone / with the limits / clean: title backdrop 222 / 172 / 166, a dark
+world-5 battle 236 / 31 / 21). CPU side:
 `setBloom/setExposure/setGrade/flash/pulse/aberrate` ignore non-finite input (every exposure write goes through `setExposure`, and
 `render()` resets a non-finite or non-positive `toneMappingExposure`: the tone mapper runs after the firewall), `render()` repairs
 non-finite Grade uniforms (`_sanitizeGrade`), the flash/pulse/aberration decays treat NaN as 0, and `uTime` wraps every hour.
@@ -1244,6 +1253,7 @@ resolvable from Node (not a project dependency) and start their own Vite server.
 | `tools/test-meta.mjs` | `node tools/test-meta.mjs [--verbose]` | Profile load/migrate/validate/import/export/results, upgrade data & caps, achievements end-to-end with real AutoPlayer games (localStorage mock); exit 1 on failure |
 | `tools/audio-test.mjs` | `node tools/audio-test.mjs [--port 5230] [--quick] [--verbose] [--only sfx,music,realtime,level]` | browser: unlock, renders every SFX and track offline (silence/clipping), realtime playback, a 3× level with a boss; prints `AUDIO OK`, exit 1 on failure/page errors |
 | `tools/shot.mjs` | `node tools/shot.mjs [--port 5173] [--out screenshots/shot.png] [--wait 2500] [--eval "<js>" \| --evalFile f.js] [--then "<js>" --wait2 2000 --out2 screenshots/b.png] [--size 1400x850] [--mobile]` | headless Chromium (SwiftShader WebGL, ~15 fps): runs `--eval` with `app = window.__app`, screenshots, reports fps; exit 1 with `=== PAGE ERRORS ===` on console errors, 2 on driver errors |
+| `tools/bloom-check.mjs` | `node tools/bloom-check.mjs [--port 5173] [--size 1280x720] [--dpr 1.5] [--seconds 25]` | browser: the bloom firefly limits (§12.1) on Medium and High, attract-mode w1l3 and w5l3 frames. Bright-pass energy with / without the limits on the same frame must stay ≥ 0.97 (real glow kept), and with 0.5 % of the scene pixels set to +60000 before the bloom the limits must remove ≥ 95 % of the energy the garbage adds; prints `BLOOM OK`, exit 1 on a failed check or page errors |
 
 Example: `node tools/shot.mjs --port 5441 --out screenshots/w3.png --wait 4000 --eval "app.ui.play('w3l2', {}); app.game.gold = 5000; app.game.callNextWave(); app.setSpeed(3)"`.
 `screenshots/` is git-ignored.
@@ -1297,7 +1307,8 @@ Facts about the merged code that contributors should know (not necessarily bugs)
 - Graphics robustness: the self-check only runs with post-processing (medium / high); Low draws straight to the canvas and
   has nothing to fall back to. It catches a frame that is (almost) entirely black or non-finite, not partial corruption
   (a single NaN-black object, wrong colours) and not a white-out (the firewall's `HDR_CEIL` clamp and bright-pass limits are
-  what prevent one; a dense field of large finite garbage can still brighten the bloom). The firewall turns NaN pixels black, so a shader that still produces NaN shows
+  what prevent one; a dense field of large finite garbage can still brighten the bloom, and so can isolated finite garbage
+  of ~12-48 per scene pixel, which reads like a plausible peak and gets the bright-pass floor; no source of either is known). The firewall turns NaN pixels black, so a shader that still produces NaN shows
   as black specks instead of a black screen. Headless Chromium uses SwiftShader, which returns `|x|^y` for a negative
   `pow` base; the Direct3D behaviour is only reproduced by the shader-source emulation in the verification scripts, so new
   shaders must follow the §12.1 rule by inspection. Context loss is tested with `WEBGL_lose_context`, not a real driver

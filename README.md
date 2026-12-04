@@ -101,8 +101,9 @@ npm run preview    # serve the production build locally
 | `node tools/test-meta.mjs` | profile, upgrades and achievements tests |
 | `node tools/audio-test.mjs --quick` | audio test in headless Chromium |
 | `node tools/shot.mjs --out screenshots/x.png --eval "app.startLevel('w1l1')"` | headless screenshot + console-error check |
+| `node tools/bloom-check.mjs` | bloom regression check in headless Chromium (glow kept, garbage stopped) |
 
-The two browser tools need [Playwright](https://playwright.dev) with Chromium available to Node (it is not a project
+The three browser tools need [Playwright](https://playwright.dev) with Chromium available to Node (it is not a project
 dependency). In the browser console, `window.__app` exposes the running app. See [ARCHITECTURE.md](ARCHITECTURE.md) §14 for every option.
 
 ### Troubleshooting
@@ -158,8 +159,8 @@ src/audio/            procedural sound effects and generative music
 tools/                validation, tests, balance simulator, headless browser tools
 ```
 
-The simulation runs without a browser, so validation, tests and balance runs are plain Node scripts; only the audio test and the
-screenshot tool drive a headless browser. [ARCHITECTURE.md](ARCHITECTURE.md) documents
+The simulation runs without a browser, so validation, tests and balance runs are plain Node scripts; only the audio test, the
+screenshot tool and the bloom check drive a headless browser. [ARCHITECTURE.md](ARCHITECTURE.md) documents
 the layering rules, the Game API, every registry, event, data format and fx kind, and how to add content.
 
 ---
