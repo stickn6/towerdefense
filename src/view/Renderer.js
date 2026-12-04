@@ -334,6 +334,9 @@ const SELF_CHECK = {
   black: 0.97, // share of black (or non-finite) taps, HDR scene or tone-mapped output
   hdrDark: 0.004, // linear luminance x exposure (ACES maps < ~0.002 to 0)
   ldrDark: 0.012, // sRGB-encoded luminance (~3/255)
+  // ... and the mean tap luminance (l / (1 + l)) stays under this: a frame that is black everywhere reads ~0, while a
+  // legitimately dark view with something lit in it (World 4 void views reach ~94 % black taps) reads several times more
+  blackLum: 0.001,
   readFailLimit: 3, // probes in a row that could not be read / were not drawn before the self-check turns itself off
   stallMs: 10000, // a readback still pending after this long (and stallFrames drawn frames) counts as not read
   stallFrames: 60,
@@ -907,8 +910,8 @@ export class Renderer {
     const ldr = agg(this._bufLdr);
     const reasons = [];
     if (hdr.bad >= sc.nonFinite) reasons.push('non-finite scene');
-    if (hdr.bad + hdr.dark >= sc.black) reasons.push('black scene');
-    if (ldr.bad >= sc.nonFinite || ldr.bad + ldr.dark >= sc.black) reasons.push('black output');
+    if (hdr.bad + hdr.dark >= sc.black && hdr.lum < sc.blackLum) reasons.push('black scene');
+    if (ldr.bad >= sc.nonFinite || (ldr.bad + ldr.dark >= sc.black && ldr.lum < sc.blackLum)) reasons.push('black output');
     sc.checks++;
     sc.last = { t: Math.round(performance.now()), quality: this.quality, hdr, ldr, reasons };
     sc.consecutive = reasons.length ? sc.consecutive + 1 : 0;

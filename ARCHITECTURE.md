@@ -1039,9 +1039,11 @@ non-finite Grade uniforms (`_sanitizeGrade`), the flash/pulse/aberration decays 
 context change) `HealthProbePass` summarises the HDR scene target and a second probe the tone-mapped `renderTarget1` into 16×9
 RGBA8 targets (16 `texelFetch` taps per cell: non-finite share, dark share, mean luminance) that are read back with
 `readRenderTargetPixelsAsync` (no pipeline stall). A check fails when ≥ 2 % of the HDR taps are non-finite or ≥ 97 % of the scene or
-output taps are black/non-finite (dark: HDR luminance × exposure < 0.004, output < 0.012 ≈ 3/255). Three failed checks in a
+output taps are black/non-finite (dark: HDR luminance × exposure < 0.004, output < 0.012 ≈ 3/255) while the mean tap luminance
+(`l / (1 + l)`) of that target is under `blackLum` (0.001; a frame black everywhere reads ~0). Three failed checks in a
 row emit `selfCheckFailed`; App steps quality down one level with a toast (§10). Legitimately dark content (World 4 darkness
-events, night skies) stays far from the 97 % bar. Results are in `selfCheck.last` (with the quality they were measured at) and
+events, night skies) stays below the 97 % bar (World 4 void views looking straight down reach ~94 %) and well above
+`blackLum`. Results are in `selfCheck.last` (with the quality they were measured at) and
 Settings > Graphics info.
 A probe that could not be read measures the instrument, not the picture, so it is never a failed check and never lowers the
 quality (`_readFailure`): a rejected readback (three's fence wait returned `WAIT_FAILED`), an empty one (no framebuffer), one
