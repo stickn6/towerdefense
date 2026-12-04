@@ -321,7 +321,10 @@ export class EntityViews {
     if (!this.heroView) {
       const model = buildHeroModel(h.def);
       model.traverse((o) => {
-        if (o.isMesh) o.castShadow = true;
+        if (!o.isMesh) return;
+        // glow parts (transparent / additive auras and shells) never cast shadows (§12.4 style rule)
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        o.castShadow = !mats.some((m) => m && (m.transparent || m.blending === THREE.AdditiveBlending));
       });
       // unlit and below the bloom threshold: a glowing ring bloomed into a blob that hid the hero
       // (especially next to a power node's light shaft)
