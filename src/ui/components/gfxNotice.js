@@ -1,0 +1,50 @@
+import { h } from '../dom.js';
+
+/**
+ * Small non-blocking notice for a lost WebGL context (app bus 'gfxContext' { state }):
+ *   lost     -> "Graphics device reset - recovering..." (the battle is paused meanwhile)
+ *   stuck    -> not back after ~5 s: Reload / "Reload on Low" buttons + a hint to use Low quality
+ *   restored -> hidden
+ */
+export class GfxNotice {
+  constructor(root, ui) {
+    this.ui = ui;
+    this.root = root;
+    this.el = null;
+  }
+
+  set(state) {
+    if (state === 'restored') return this.hide();
+    this.hide();
+    const app = this.ui.app;
+    const stuck = state === 'stuck';
+    const reloadLow = () => {
+      try {
+        app.setSetting('quality', 'low');
+      } catch {
+        /* reload anyway */
+      }
+      window.location.reload();
+    };
+    this.el = h(
+      'div.gfx-notice' + (stuck ? '.stuck' : ''),
+      { role: 'status' },
+      h('div.gfx-notice-row', null, stuck ? h('span.gfx-notice-icon', null, '⚠️') : h('span.gfx-spinner'), h('span', null, stuck ? 'The graphics device did not recover.' : 'Graphics device reset — recovering…')),
+      stuck
+        ? h(
+            'div.gfx-notice-row',
+            null,
+            h('button.btn.small', { type: 'button', onclick: () => window.location.reload() }, '↻ Reload'),
+            app.renderer.quality !== 'low' ? h('button.btn.small.primary', { type: 'button', onclick: reloadLow }, 'Reload on Low quality') : null,
+          )
+        : null,
+      stuck ? h('div.gfx-notice-hint', null, 'If this keeps happening, set Graphics quality to Low in Settings.') : null,
+    );
+    this.root.append(this.el);
+  }
+
+  hide() {
+    this.el?.remove();
+    this.el = null;
+  }
+}

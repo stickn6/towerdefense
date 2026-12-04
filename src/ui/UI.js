@@ -1,6 +1,7 @@
 import { h, clear } from './dom.js';
 import { Tooltip } from './components/tooltip.js';
 import { Toasts } from './components/toasts.js';
+import { GfxNotice } from './components/gfxNotice.js';
 import { Hud } from './hud/Hud.js';
 import { SCREENS } from './screens/index.js';
 import { snapshotUnlocks } from './unlocks.js';
@@ -18,7 +19,7 @@ import './styles/hud.css';
  *                           ui.sfx(name), ui.modals, ui.layers, ui.tooltip, ui.app
  * Emits on app.bus:         'screen' { name, params }
  * Listens on app.bus:       levelStarted levelExited gameResult toast achievement selectionChanged modeChanged
- *                           speedChanged pauseChanged
+ *                           speedChanged pauseChanged gfxContext (graphics device reset notice)
  * UI sound names (app.audio.play): click hover open error warning upgrade sell achievement victory defeat star
  * Screens: title campaign endless heroes spells upgrades codex achievements records settings credits
  *          (+ modals: level detail, daily challenge, random map, pause, settings, pickers, welcome)
@@ -44,6 +45,7 @@ export class UI {
         if (!this.hud && this.screenName !== 'achievements') this.go('achievements');
       },
     });
+    this.gfxNotice = new GfxNotice(this.layers.top, this);
     this.modals = [];
     this.screen = null;
     this.screenName = null;
@@ -55,6 +57,7 @@ export class UI {
     app.bus.on('levelStarted', ({ game, opts }) => this._onLevelStarted(game, opts));
     app.bus.on('levelExited', () => this._onLevelExited());
     app.bus.on('toast', ({ text, kind }) => this.toast(text, kind || 'info'));
+    app.bus.on('gfxContext', ({ state }) => this.gfxNotice.set(state));
     app.bus.on('achievement', ({ def }) => this.toasts.achievement(def));
     // achievements earned by a battle wait until the result screen has animated in
     app.bus.on('gameResult', () => this.toasts.holdAchievements(2600));
