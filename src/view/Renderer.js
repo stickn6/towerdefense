@@ -26,7 +26,9 @@ import { GLSL_FINITE } from './shaderGuards.js';
  * NaN/Inf firewall: a non-finite texel written by any scene shader is zeroed where the chain first reads
  * it — the bloom bright-pass (otherwise the blur + mip chain spreads one NaN texel over the whole frame)
  * and the OutputPass (which reads the scene per pixel with texelFetch, so filtering cannot leak a NaN
- * neighbour). Grade sanitises its (neighbour) samples too. A bad pixel stays a single black pixel.
+ * neighbour). Grade sanitises its (neighbour) samples too. A bad pixel stays a single black pixel. The
+ * bright-pass also limits what one texel may bloom with (firefly limits), so a sparse field of huge finite
+ * values cannot wash the frame out either.
  *
  * Self-check: every ~1.5 s a 16x9 probe summarises the HDR scene target (before OutputPass) and the
  * tone-mapped image (after it) — non-finite and near-black tap fractions — and reads it back
@@ -140,7 +142,17 @@ const GRADE_DEFAULTS = Object.fromEntries(
     .map(([k, u]) => [k, typeof u.value === 'number' ? u.value : u.value.clone()]),
 );
 
-/** UnrealBloom's bright-pass (LuminosityHighPassShader) with the firewall on its only scene read */
+/**
+ * Bloom firefly limits (bright-pass only; the picture itself is untouched). A texel may feed the bloom with at most
+ * BLOOM_LUM_CEIL luminance, and at most BLOOM_PEAK x the luminance of its second-brightest direct neighbour.
+ * Measured scene peaks are <= ~5.2 and bright features (fx, emissive trims, ribbons) span several pixels, so the
+ * look is unchanged; what they stop is isolated hot texels: a sparse field of large finite garbage values (each
+ * already clamped to HDR_CEIL) otherwise blurs into a white-out over the whole frame.
+ */
+const BLOOM_LUM_CEIL = 8;
+const BLOOM_PEAK = 2;
+
+/** UnrealBloom's bright-pass (LuminosityHighPassShader) with the firewall on its scene reads + the firefly limits */
 const SAFE_HIGH_PASS_FS = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform vec3 defaultColor;
@@ -149,8 +161,19 @@ const SAFE_HIGH_PASS_FS = /* glsl */ `
   uniform float smoothWidth;
   varying vec2 vUv;
   ${GLSL_FINITE}
+  // negative colour is garbage as well
+  vec3 tap(vec2 uv) { return max(sane4(texture2D(tDiffuse, uv)).rgb, vec3(0.0)); }
   void main() {
-    vec4 texel = sane4(texture2D(tDiffuse, vUv));
+    vec4 texel = vec4(tap(vUv), 1.0);
+    // one output texel in each direction (full-screen quad: the derivatives are constant)
+    vec2 ox = vec2(dFdx(vUv.x), 0.0);
+    vec2 oy = vec2(0.0, dFdy(vUv.y));
+    float a = luminance(tap(vUv + ox)), b = luminance(tap(vUv - ox));
+    float c = luminance(tap(vUv + oy)), d = luminance(tap(vUv - oy));
+    // the second brightest neighbour: a line (fx ribbon, trim) has two, an isolated texel or pair of texels does not
+    float n2 = max(min(max(a, b), max(c, d)), max(min(a, b), min(c, d)));
+    float lim = min(${BLOOM_LUM_CEIL.toFixed(1)}, ${BLOOM_PEAK.toFixed(1)} * n2);
+    texel.rgb *= min(1.0, lim / max(luminance(texel.rgb), 1e-4));
     float v = luminance(texel.xyz);
     vec4 outputColor = vec4(defaultColor.rgb, defaultOpacity);
     float alpha = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, v);
