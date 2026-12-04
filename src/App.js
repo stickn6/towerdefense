@@ -154,11 +154,8 @@ export class App {
       const now = performance.now();
       this._lossTimes = this._lossTimes.filter((t) => now - t < LOSS_STEP.windowMs);
       this._lossTimes.push(now);
-      // freeze the battle while nothing can be drawn (resumed on restore if we paused it)
-      if (this.game && this.game.state === 'playing' && !this.paused) {
-        this._pausedForGfx = true;
-        this.setPaused(true);
-      }
+      // the battle holds while nothing can be drawn: loop() skips the sim while renderer.contextLost. The pause
+      // state is not touched, so the player's own pause and the pause menu keep working as usual.
       clearTimeout(this._lossTimer);
       this._lossTimer = setTimeout(() => {
         if (this.renderer.contextLost) this.bus.emit('gfxContext', { state: 'stuck' });
@@ -166,13 +163,17 @@ export class App {
       this.bus.emit('gfxContext', { state: 'lost' });
     } else if (type === 'contextRestored') {
       clearTimeout(this._lossTimer);
+      // three dropped every program with the old context: re-link what the level can need now, not mid-battle
+      for (const v of [this.view, this.backdrop?.view]) {
+        try {
+          v?.rewarm();
+        } catch (err) {
+          this.diag.error('rewarm', err);
+        }
+      }
       if (this._lossTimes.length >= LOSS_STEP.count) {
         this._lossTimes = [];
         this._stepQualityDown('repeated context loss', 'Graphics quality lowered to {q} after repeated graphics device resets. You can change it in Settings.');
-      }
-      if (this._pausedForGfx) {
-        this._pausedForGfx = false;
-        if (this.game && this.game.state === 'playing' && this.paused) this.setPaused(false);
       }
       this.bus.emit('gfxContext', { state: 'restored' });
     }
@@ -281,6 +282,8 @@ export class App {
   /**
    * One frame. Each stage is isolated: whatever throws (sim, view, UI), the frame is still rendered, so
    * the picture never freezes on an update bug (a resize would then also leave the canvas black).
+   * While the graphics context is lost nothing can be drawn, so the battle and the backdrop hold (sim and
+   * animation time stand still) until it is restored; `paused` is left alone (see _onRendererEvent).
    */
   loop(now) {
     requestAnimationFrame(this._loop);
@@ -288,8 +291,10 @@ export class App {
     this.last = now;
     this.frame++;
     if (realDt > 0) this.fps = this.fps * 0.95 + (1 / realDt) * 0.05;
+    const held = this.renderer.contextLost;
     if (this.game && this.view) {
-      if (!this.paused) {
+      const running = !this.paused && !held;
+      if (running) {
         try {
           this.acc += realDt * this.speed;
           let steps = 0;
@@ -305,11 +310,11 @@ export class App {
         }
       }
       try {
-        this.view.update(this.paused ? 0 : realDt * this.speed, realDt);
+        this.view.update(running ? realDt * this.speed : 0, realDt);
       } catch (err) {
         this._frameError('view', err);
       }
-    } else if (this.backdrop) {
+    } else if (this.backdrop && !held) {
       const b = this.backdrop;
       try {
         b.acc += realDt;

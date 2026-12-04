@@ -110,6 +110,15 @@ export class GameView {
     }
   }
 
+  /**
+   * Re-run the shader warm-up (App calls it after a WebGL context restore: three dropped every program with the
+   * old context, and the warm-up objects are out of the scene, so the renderer's own re-compile misses them).
+   */
+  rewarm() {
+    this.warmup?.dispose();
+    this.warmup = warmUpShaders(this);
+  }
+
   /** project a world point to screen pixels (for DOM anchoring); returns null when behind camera */
   toScreen(x, y, z, out = { x: 0, y: 0 }) {
     const v = _v.set(x, y, z).project(this.camera);

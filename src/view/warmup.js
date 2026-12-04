@@ -7,7 +7,8 @@ import { ENEMIES } from '../data/enemies.js';
 import { WORLDS } from '../data/worlds.js';
 
 /**
- * Shader warm-up for one level view (called at the end of the GameView constructor).
+ * Shader warm-up for one level view (called at the end of the GameView constructor, and again by
+ * GameView.rewarm() after a WebGL context restore, which drops every linked program).
  *
  * Every program the battle can need is linked at load instead of mid-fight (first explosion, first
  * boss death, a spell, a world event...), and stays linked for the whole level: three frees a program
@@ -51,9 +52,16 @@ export function warmUpShaders(view) {
   const keepGeo = new THREE.PlaneGeometry(0.01, 0.01);
   for (const m of keepers) root.add(new THREE.Mesh(keepGeo, m));
 
-  // the level's enemies: one pooled model per type
+  // the level's enemies: one pooled model per type (built on the first run; a re-run after a context restore
+  // borrows one from the pool, since models already in play are compiled with the scene)
   const enemyDefs = rosterOf(game);
-  const enemyModels = views.prebuildEnemies(enemyDefs);
+  views.prebuildEnemies(enemyDefs);
+  const enemyModels = [];
+  for (const def of enemyDefs) {
+    const pool = views.enemyPool.get(def.id);
+    const m = pool && pool[pool.length - 1];
+    if (m && !m.parent) enemyModels.push(m);
+  }
   for (const m of enemyModels) root.add(m);
 
   // module objects (owned and disposed by Fx)

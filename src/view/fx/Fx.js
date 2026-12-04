@@ -268,6 +268,8 @@ export class Fx {
    * programs stay linked. ctx: { enemyDefs }.
    */
   warmup(ctx = {}) {
+    // a re-run (GameView.rewarm after a context restore) replaces the previous set
+    for (const o of this._warm || []) disposeDeep(o);
     const out = [];
     for (const m of FxModules) {
       if (!m.warmup) continue;

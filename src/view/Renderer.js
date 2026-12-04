@@ -795,6 +795,9 @@ export class Renderer {
     if (this.contextLost) return;
     this.contextLost = true;
     this.stats.contextLost++;
+    // free the post chain now: deleting objects of a lost context is a silent no-op, while after the restore they
+    // would be foreign to the new context (an INVALID_OPERATION warning each). _contextRestored() builds a new one.
+    this._disposeComposer();
     this._invalidateChecks();
     this._emit('contextLost', { count: this.stats.contextLost });
   }

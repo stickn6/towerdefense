@@ -2,8 +2,8 @@ import { h } from '../dom.js';
 
 /**
  * Small non-blocking notice for a lost WebGL context (app bus 'gfxContext' { state }):
- *   lost     -> "Graphics device reset - recovering..." (the battle is paused meanwhile)
- *   stuck    -> not back after ~5 s: Reload / "Reload on Low" buttons + a hint to use Low quality
+ *   lost     -> "Graphics device reset - recovering..." (a running battle holds meanwhile: App.loop skips the sim)
+ *   stuck    -> not back after ~5 s: Reload / "Reload on Low" buttons + a hint (Low quality, or the GPU / driver on Low)
  *   restored -> hidden
  */
 export class GfxNotice {
@@ -49,6 +49,7 @@ export class GfxNotice {
             app.renderer.quality !== 'low' ? h('button.btn.small.primary', { type: 'button', onclick: reloadLow }, 'Reload on Low quality') : null,
           )
         : null,
+      !stuck && app.game ? h('div.gfx-notice-hint', null, 'The battle waits until the picture is back.') : null,
       stuck ? h('div.gfx-notice-hint', null, app.renderer.quality !== 'low' ? 'If this keeps happening, set Graphics quality to Low in Settings.' : 'If this keeps happening, close other tabs or apps that use the GPU, or update the graphics driver.') : null,
     );
     this.root.append(this.el);
