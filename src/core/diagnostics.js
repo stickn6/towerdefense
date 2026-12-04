@@ -5,12 +5,12 @@
  *   diag.error(where, err, { silent })  -> { entry, first, persistent }
  *       logs the first occurrence of each distinct error (where + message), then at most one line per
  *       `logEvery` ms with a repeat count; `persistent` is true exactly once, when the same error repeats
- *       `burst` times within `burstWindow` ms (a per-frame failure) — the caller surfaces it once (toast).
+ *       `burst` times within `burstWindow` ms (a per-frame failure, even at a few fps) — the caller surfaces it once (toast).
  *   diag.event(kind, detail)            -> records a graphics / app event (context loss, self-check, ...)
  *   diag.errors  diag.events  diag.counts
  */
 export class Diagnostics {
-  constructor({ maxErrors = 12, maxEvents = 24, logEvery = 10000, burst = 20, burstWindow = 3000, log = console } = {}) {
+  constructor({ maxErrors = 12, maxEvents = 24, logEvery = 10000, burst = 20, burstWindow = 10000, log = console } = {}) {
     this.maxErrors = maxErrors;
     this.maxEvents = maxEvents;
     this.logEvery = logEvery;
