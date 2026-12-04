@@ -1002,7 +1002,7 @@ smeared them over whole mips and the Grade pass turned the frame black. Clamp th
 - Grade sanitizes every sample it takes (the aberration taps included) and its output.
 `finite4(v)` tests the exponent bits (`floatBitsToUint(v) & 0x7f800000u == 0x7f800000u`) and selects 0 with a boolean `mix`, a
 pure select that compilers can't fold away the way they may fold `isnan()` or `x != x` under fast-math. A bad pixel becomes
-black instead of the whole frame. The bright-pass and output reads use `sane4(v)` = `finite4(v)` clamped to ±`HDR_CEIL` (256):
+black instead of the whole frame. The bright-pass and output reads use `sane4(v)` = `finite4(v)` clamped to ±`HDR_CEIL` (64):
 the garbage next to a NaN is not always non-finite (SwiftShader's MSAA resolve turns NaN samples into finite ~3·10⁴ values that
 bloom smears into a white-out), and real scene values peak far lower (~5 on the menu, tens with fx; ACES is flat above ~16). CPU side: `setBloom/setExposure/setGrade/flash/pulse/aberrate` ignore non-finite input,
 `render()` repairs non-finite Grade uniforms (`_sanitizeGrade`), the flash/pulse/aberration decays treat NaN as 0, and `uTime`

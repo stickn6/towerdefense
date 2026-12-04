@@ -22,12 +22,13 @@ export const GLSL_SAFE_ATAN = /* glsl */ `
  * Needs GLSL ES 3.00 (WebGL2; three emits #version 300 es for every material).
  */
 /**
- * sane4(v): finite4(v), then clamped to +-HDR_CEIL. Real HDR scene values stay far below it (the scene
- * peaks around 5-60 with fx; ACES output is flat above ~16), but the garbage a driver can leave next to
- * a NaN is not always non-finite: SwiftShader's MSAA resolve turns NaN samples into finite values of
- * ~3e4, which bloom smears into a white-out. The ceiling bounds what any single texel can contribute.
+ * sane4(v): finite4(v), then clamped to +-HDR_CEIL. Real HDR scene values stay below it (the scene
+ * peaks around 5 on the menu, a few tens with fx; ACES output is flat above ~16), but the garbage
+ * a driver can leave next to a NaN is not always non-finite: SwiftShader's MSAA resolve turns NaN
+ * samples into finite values of ~3e4, which bloom smears into a white-out. The ceiling bounds what any
+ * single texel can contribute to the bloom (a small local glow instead of a white or black frame).
  */
-export const HDR_CEIL = 256;
+export const HDR_CEIL = 64;
 
 export const GLSL_FINITE = /* glsl */ `
   #ifndef HDR_CEIL
